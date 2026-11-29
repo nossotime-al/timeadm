@@ -1,9 +1,10 @@
 import { initializeApp } from 'firebase/app'
-import { EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
+import { EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type MultiFactorResolver, type User } from 'firebase/auth'
 import { get, getDatabase, ref, remove, set, update } from 'firebase/database'
 import { getDownloadURL, getMetadata, getStorage, listAll, ref as sref, uploadBytes, type StorageReference } from 'firebase/storage'
 import cfg from './firebase.config.json'
 import { comTrava } from './trava'
+import { pedeSegundaEtapa, resolvedorDe } from './segundaEtapa'
 
 /*
  * Time ADM (timeadm.site): painel mestre do dono. Mesmo projeto Firebase dos outros apps (timeoperacao-eb6d2).
@@ -23,13 +24,17 @@ export const SITE_NOSSOTIME = 'https://nossotime.site/'
 export const ehDono = (u: User | null) => Boolean(u && u.email === DONO && u.emailVerified)
 
 export const aoMudarSessao = (f: (u: User | null) => void) => onAuthStateChanged(auth, f)
-export const entrar = (email: string, senha: string) => comTrava(email, () => signInWithEmailAndPassword(auth, email.trim(), senha))
+/** Entra. Se o dono ligou as 2 etapas (no Nosso Time), devolve o resolvedor para a tela do código (SMS). */
+export const entrar = (email: string, senha: string) => comTrava(email, async (): Promise<MultiFactorResolver | null> => {
+  try { await signInWithEmailAndPassword(auth, email.trim(), senha); return null } catch (e) { if (pedeSegundaEtapa(e)) return resolvedorDe(e); throw e }
+})
 export const sair = () => signOut(auth)
 /** Confirma a senha do dono antes de ações graves (suspender cliente). */
 export async function confirmarSenha(senha: string) {
   const u = auth.currentUser
   if (!u?.email) throw new Error('Entre de novo.')
-  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, senha))
+  // com 2 etapas ligadas, o Firebase só pede o SMS depois de conferir a senha: senha certa basta aqui
+  try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, senha)) } catch (e) { if (!pedeSegundaEtapa(e)) throw e }
 }
 export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
 
@@ -316,6 +321,8 @@ export function traduzirErro(e: unknown): string {
   const m = (e as { message?: string })?.message ?? String(e)
   if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'E-mail ou senha incorretos.'
   if (c.includes('too-many-requests')) return 'Muitas tentativas. Espere alguns minutos.'
+  if (c.includes('invalid-verification-code')) return 'Código errado. Confira os 6 números do SMS.'
+  if (c.includes('code-expired')) return 'O código venceu. Toque em "Mandar de novo".'
   if (c.includes('network')) return 'Sem internet agora. Tente de novo.'
   if (/permission.denied|unauthorized/i.test(c + m)) return 'Sem permissão. Só o dono entra no Time ADM.'
   return m

@@ -4,7 +4,9 @@ import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
 import { BotaoAparencia } from './Aparencia'
 import { AoVivo, Registro, Torre, type Foco } from './Torre'
-import type { User } from 'firebase/auth'
+import type { MultiFactorResolver, User } from 'firebase/auth'
+import { TelaCodigo } from './DuasEtapas'
+import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
   MODELOS, MODULOS, aoMudarSessao, confirmarSenha, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
@@ -32,6 +34,7 @@ function Logo({ c, grande }: { c: Pick<Cliente, 'logo_url' | 'nome'>; grande?: b
 function Entrar({ usuario }: { usuario: User | null }) {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
+  const [resolvedor, setResolvedor] = useState<MultiFactorResolver | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -42,11 +45,17 @@ function Entrar({ usuario }: { usuario: User | null }) {
       <button onClick={() => void sair()}>Sair</button>
     </div></main>
   )
+  if (resolvedor) return (
+    <main className="entrada">
+      <TelaCodigo marca={<img className="logo-nt" src={logoNT} alt="Nosso Time" />} destino={celularDoLogin(resolvedor)} enviar={() => mandarCodigoLogin(resolvedor)}
+        confirmar={(vid, c) => confirmarLogin(resolvedor, vid, c)} voltar={() => setResolvedor(null)} />
+    </main>
+  )
   return (
     <main className="entrada">
       <form className="cartao" onSubmit={async (e) => {
         e.preventDefault(); setErro(''); setOcupado(true)
-        try { await entrar(email, senha) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
+        try { const r = await entrar(email, senha); if (r) setResolvedor(r) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
       }}>
         <img className="logo-nt" src={logoNT} alt="Nosso Time" />
         <h1>ADM</h1>
