@@ -28,4 +28,12 @@ jobs:
           done
           dest=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 30 http://timefiscaliza.site/ || true)
           case "$dest" in *timeoperacao.site*) echo "✅ timefiscaliza.site redireciona";; *) echo "::warning::timefiscaliza.site não redirecionou (foi para: $dest)";; esac
+          # vigia do DNS: os 3 domínios precisam apontar só para o GitHub Pages (se alguém mexer na GoDaddy, avisa)
+          for dom in timeoperacao.site nossotime.site timeadm.site; do
+            ips=$(dig +short A "$dom" | sort | tr '\n' ' ')
+            fora=$(for ip in $ips; do case "$ip" in 185.199.108.153|185.199.109.153|185.199.110.153|185.199.111.153) ;; *) echo "$ip";; esac; done)
+            if [ -z "$ips" ]; then echo "::error::❌ $dom sem endereço no DNS"; falhou=1
+            elif [ -n "$fora" ]; then echo "::error::❌ DNS de $dom aponta para endereço estranho: $fora"; falhou=1
+            else echo "✅ DNS de $dom certo ($ips)"; fi
+          done
           exit $falhou
