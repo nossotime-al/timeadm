@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DONO, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
-  inspecoesDoCliente, lixeiraDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, situacaoConvite, tamanho, traduzirErro,
+  inspecoesDoCliente, lixeiraDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type ChamadoOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
 } from './lib'
 import './torre.css'
@@ -42,7 +42,7 @@ async function carregarTudo(c: Cliente): Promise<Dados> {
 type Pessoa = { uid: string; nome: string; email?: string; papeis: string[]; ativo: boolean; op?: Usuario; p?: Presenca }
 function juntarPessoas(d: Dados): Pessoa[] {
   const m = new Map<string, Pessoa>()
-  for (const u of d.usuarios) m.set(u.uid, { uid: u.uid, nome: u.nome || u.email, email: u.email, papeis: [`${NOME_OP[u.role] ?? u.role} · Operação`], ativo: u.ativo, op: u })
+  for (const u of d.usuarios) m.set(u.uid, { uid: u.uid, nome: u.nome || u.email, email: u.email, papeis: [`${u.role !== 'adm_operacao' && u.modulos ? rotuloModulos(u.modulos) : NOME_OP[u.role] ?? u.role} · Operação`], ativo: u.ativo, op: u })
   for (const x of d.membros) {
     const papel = `${NOME_NT[x.tipo] ?? x.tipo}${x.adm ? ' · ADM' : ''} · Nosso Time`
     const a = m.get(x.uid)
@@ -52,6 +52,22 @@ function juntarPessoas(d: Dados): Pessoa[] {
   return [...m.values()].sort((a, b) => Number(estaOnline(b.p)) - Number(estaOnline(a.p)) || (b.p?.visto_em ?? 0) - (a.p?.visto_em ?? 0) || a.nome.localeCompare(b.nome, 'pt-BR'))
 }
 
+/* Os 3 modelos aprovados do painel do cliente (o dono escolhe no 🎨; Torre é o padrão). */
+export type Painel = 'torre' | 'espelho' | 'ficha'
+export const PAINEIS: { id: Painel; nome: string; dica: string }[] = [
+  { id: 'torre', nome: 'Torre de controle', dica: 'quadros grandes (padrão)' },
+  { id: 'espelho', nome: 'Espelho do cliente', dica: 'Resumo, Pessoas, Atividade, Ajustes' },
+  { id: 'ficha', nome: 'Ficha única', dica: 'tudo numa página, em linhas' },
+]
+export const lerPainel = (): Painel => { try { const p = localStorage.getItem('adm-painel') as Painel | null; if (p && PAINEIS.some((x) => x.id === p)) return p } catch { /* */ } return 'torre' }
+export function definirPainel(p: Painel) { try { localStorage.setItem('adm-painel', p) } catch { /* */ } window.dispatchEvent(new Event('adm-painel')) }
+function usePainel() {
+  const [p, setP] = useState<Painel>(lerPainel)
+  useEffect(() => { const f = () => setP(lerPainel()); window.addEventListener('adm-painel', f); return () => window.removeEventListener('adm-painel', f) }, [])
+  return p
+}
+const MODULOS_NOMES: [keyof Cliente['modulos'], string][] = [['inspecao', 'Inspeção'], ['chamados', 'Chamados'], ['nosso_time', 'Nosso Time']]
+
 export type Area = 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'reunioes' | 'conversas' | 'mais' | 'ajustes'
 
 export type Foco = { cli: string; area: Area | null; n: number }
@@ -60,6 +76,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
   const cli = clientes.find((c) => c.id === sel) ?? clientes[0]
   const [dados, setDados] = useState<Dados | null>(null)
   const [area, setArea] = useState<Area | null>(null)
+  const painel = usePainel()
   const [erro, setErro] = useState('')
   async function carregar() {
     if (!cli) return
@@ -93,36 +110,110 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
   const lixo = (dados?.lixeiraOp.length ?? 0) + (dados?.nt?.lixeira.length ?? 0)
   const nt = Boolean(cli.modulos.nosso_time)
 
+  const conteudo = (a: Area) => a === 'ajustes' ? ajustes(cli) : !dados ? <p className="dica">Carregando…</p> : (
+    <>
+      {a === 'pessoas' && <Pessoas cli={cli} pessoas={pessoas} recarregar={carregar} />}
+      {a === 'comandos' && <ListaComandos itens={itens} />}
+      {a === 'chamados' && <ListaChamados chamados={dados.chamados} />}
+      {a === 'inspecoes' && <ListaInspecoes l={dados.inspecoes} />}
+      {a === 'reunioes' && <ListaReunioes l={dados.nt?.reunioes ?? []} />}
+      {a === 'conversas' && <Conversas c={dados.nt?.conversas} />}
+      {a === 'mais' && <Mais cli={cli} dados={dados} />}
+    </>
+  )
+  const resolvidos = (dados?.chamados ?? []).filter((c) => c.status === 'resolvido').length
+  const pctRes = dados?.chamados.length ? Math.round((resolvidos / dados.chamados.length) * 100) : 0
+  // linhas usadas pela Ficha única e pela Atividade do Espelho
+  const LINHAS: [Area, string, string, string, string, string?][] = [
+    ['pessoas', '👥', 'Pessoas', 'ADM, secretário, equipe…', dados ? String(pessoas.filter((p) => p.ativo).length) : '…', `🟢 ${online} online`],
+    ...(nt ? [['comandos', '📌', 'Comandos e chamados', 'Nosso Time', dados ? String(cmdAbertos.length) : '…', `${cmdAtrasados.length} atrasados`] as [Area, string, string, string, string, string]] : []),
+    ...(cli.modulos.chamados ? [['chamados', '🛠️', 'Chamados das escolas', 'Time Operação', dados ? String(chAbertos.length) : '…', 'abertos'] as [Area, string, string, string, string, string]] : []),
+    ...(cli.modulos.inspecao ? [['inspecoes', '📋', 'Inspeções', '', dados ? String(inspMes) : '…', 'no mês'] as [Area, string, string, string, string, string]] : []),
+    ...(nt ? [['reunioes', '📅', 'Reuniões', '', dados ? String(reuSemana) : '…', 'na semana'] as [Area, string, string, string, string, string],
+      ['conversas', '💬', 'Conversas', 'só números, nunca o texto', dados ? String(dados.nt?.conversas.ativasHoje ?? 0) : '…', 'hoje'] as [Area, string, string, string, string, string]] : []),
+    ['mais', '📦', 'Espaço, convites e lixeira', '', dados ? String(lixo) : '…', 'na lixeira'],
+    ['ajustes', '⚙️', 'Ajustes', 'convidar, logo, módulos, suspender', '›'],
+  ]
+  const cab = (
+    <div className="torre-cab">
+      {cli.logo_url ? <img src={cli.logo_url} alt="" /> : <span className="torre-brasao">🏛️</span>}
+      <div><b>{cli.nome}</b><small>Nosso Time {marcaDe(cli)} · {cli.status === 'ativo' ? '● ativo' : cli.status === 'suspenso' ? '⏸️ suspenso' : '● implantando'}</small></div>
+      <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
+    </div>
+  )
+
   return (
-    <div className="torre">
+    <div className={'torre painel-' + painel}>
       <div className="torre-chips" role="tablist">
         {clientes.map((c) => <button key={c.id} className={'chip' + (c.id === cli.id ? ' on' : '')} onClick={() => setSel(c.id)}>{c.nome}{c.status === 'suspenso' ? ' ⏸️' : ''}</button>)}
         <button className="chip" onClick={novoCliente}>＋ Novo</button>
       </div>
       {erro && <p className="erro">{erro}</p>}
 
-      {area ? (
+      {painel === 'espelho' ? (
+        <>
+          <div className="espelho-faixa">
+            {cli.logo_url ? <img src={cli.logo_url} alt="" /> : <span className="torre-brasao">🏛️</span>}
+            <div><b>{cli.nome}</b><small>Você está vendo como ADM · acesso registrado</small></div>
+            <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
+          </div>
+          <div className="espelho-abas">
+            {([['resumo', 'Resumo'], ['pessoas', 'Pessoas'], ['atividade', 'Atividade'], ['ajustes', 'Ajustes']] as const).map(([k, t]) => {
+              const on = k === 'resumo' ? !area : k === 'atividade' ? Boolean(area && !['pessoas', 'ajustes'].includes(area)) : area === k
+              return <button key={k} className={on ? 'on' : ''} onClick={() => k === 'resumo' ? setArea(null) : abrir(k === 'atividade' ? (nt ? 'comandos' : 'chamados') : k)}>{t}</button>
+            })}
+          </div>
+          {!area ? (
+            <>
+              <button className="cockpit" onClick={() => abrir('pessoas')}>
+                <small>SALA DE COMANDO · AGORA</small>
+                <span className="g">
+                  <span><b>{dados ? pessoas.filter((p) => p.ativo).length : '…'}</b><i>pessoas · {online} online</i></span>
+                  <span><b className="amarelo">{dados ? (nt ? cmdAbertos.length : chAbertos.length) : '…'}</b><i>{nt ? 'comandos abertos' : 'chamados abertos'}</i></span>
+                  <span><b className="vermelho">{dados ? (nt ? cmdAtrasados.length : chUrg.length) : '…'}</b><i>{nt ? 'atrasados' : 'urgentes'}</i></span>
+                  <span><b className="verde">{dados ? pctRes + '%' : '…'}</b><i>chamados resolvidos</i></span>
+                </span>
+              </button>
+              <div className="tiles tres">
+                {cli.modulos.inspecao && <Tile n={dados ? inspMes : null} t="Inspeções" s="no mês" onClick={() => abrir('inspecoes')} />}
+                {nt && <Tile n={dados ? reuSemana : null} t="Reuniões" s="na semana" onClick={() => abrir('reunioes')} />}
+                {nt && <Tile n={dados ? dados.nt?.conversas.ativasHoje ?? 0 : null} t="Conversas" s="hoje" onClick={() => abrir('conversas')} />}
+              </div>
+              <button className="t w linha-mais" onClick={() => abrir('ajustes')}><span><small>Módulos ligados</small><b>{MODULOS_NOMES.filter(([k]) => cli.modulos[k]).map(([, t]) => t).join(' · ') || 'nenhum'}</b></span><i>›</i></button>
+              <button className="t w linha-mais" onClick={() => abrir('mais')}><span><small>Convites, lixeira e espaço</small><b>{dados ? `${lixo} na lixeira` : '…'}</b></span><i>›</i></button>
+            </>
+          ) : (
+            <section className="torre-area">
+              {!['pessoas', 'ajustes'].includes(area) && (
+                <div className="chips">{LINHAS.filter(([k]) => !['pessoas', 'ajustes'].includes(k)).map(([k, ic, t]) => <button key={k} className={'chip' + (area === k ? ' on' : '')} onClick={() => abrir(k)}>{ic} {t}</button>)}</div>
+              )}
+              {conteudo(area)}
+            </section>
+          )}
+        </>
+      ) : painel === 'ficha' ? (
+        <>
+          {cab}
+          <div className="ficha">
+            {LINHAS.map(([k, ic, t, sub, n, s2]) => (
+              <div key={k} className={'ficha-linha' + (area === k ? ' aberta' : '')}>
+                <button className="ficha-topo" onClick={() => area === k ? setArea(null) : abrir(k)}>
+                  <i>{ic}</i><span><b>{t}</b>{sub && <small>{sub}</small>}</span>
+                  <em>{n}{s2 && <small>{s2}</small>}</em>
+                </button>
+                {area === k && <div className="ficha-corpo">{conteudo(k)}</div>}
+              </div>
+            ))}
+          </div>
+        </>
+      ) : area ? (
         <section className="torre-area">
           <button className="quieto voltar" onClick={() => setArea(null)}>‹ {cli.nome}</button>
-          {area === 'ajustes' ? ajustes(cli) : !dados ? <p className="dica">Carregando…</p> : (
-            <>
-              {area === 'pessoas' && <Pessoas cli={cli} pessoas={pessoas} recarregar={carregar} />}
-              {area === 'comandos' && <ListaComandos itens={itens} />}
-              {area === 'chamados' && <ListaChamados chamados={dados.chamados} />}
-              {area === 'inspecoes' && <ListaInspecoes l={dados.inspecoes} />}
-              {area === 'reunioes' && <ListaReunioes l={dados.nt?.reunioes ?? []} />}
-              {area === 'conversas' && <Conversas c={dados.nt?.conversas} />}
-              {area === 'mais' && <Mais cli={cli} dados={dados} />}
-            </>
-          )}
+          {conteudo(area)}
         </section>
       ) : (
         <>
-          <div className="torre-cab">
-            {cli.logo_url ? <img src={cli.logo_url} alt="" /> : <span className="torre-brasao">🏛️</span>}
-            <div><b>{cli.nome}</b><small>Nosso Time {marcaDe(cli)} · {cli.status === 'ativo' ? '● ativo' : cli.status === 'suspenso' ? '⏸️ suspenso' : '● implantando'}</small></div>
-            <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
-          </div>
+          {cab}
           <div className="tiles">
             <Tile n={dados ? pessoas.filter((p) => p.ativo).length : null} t="Pessoas" s={`🟢 ${online} online agora`} onClick={() => abrir('pessoas')} />
             {nt && <Tile n={dados ? cmdAbertos.length : null} cor="amarelo" t="Comandos abertos" s={`${cmdAtrasados.length} atrasados`} onClick={() => abrir('comandos')} />}
@@ -286,7 +377,7 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
       <h2>✉️ Convites valendo</h2>
       {convites === null ? <p className="dica">Carregando…</p> : !valendo.length ? <p className="dica">Nenhum convite valendo agora.</p> : (
         <div className="lista">{valendo.map((c) => (
-          <div key={c.app + c.hash} className="li row"><span><b>{c.app === 'nt' ? 'Nosso Time' : 'Time Operação'} · {c.master ? 'ADM master' : c.adm || c.role === 'adm_operacao' ? 'ADM' : NOME_NT[c.role] ?? NOME_OP[c.role] ?? c.role}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''}</b><small>vale até {quando(c.expira_em)}</small></span>
+          <div key={c.app + c.hash} className="li row"><span><b>{c.app === 'nt' ? 'Nosso Time' : 'Time Operação'} · {c.master ? 'ADM master' : c.adm || c.role === 'adm_operacao' ? 'ADM' : c.modulos ? rotuloModulos(c.modulos) : NOME_NT[c.role] ?? NOME_OP[c.role] ?? c.role}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''}</b><small>vale até {quando(c.expira_em)}</small></span>
             <button className="suspender" onClick={async () => { await revogarConvite(cli, c); await carregarCv() }}>Revogar</button></div>
         ))}</div>
       )}

@@ -6,9 +6,9 @@ import { BotaoAparencia } from './Aparencia'
 import { AoVivo, Registro, Torre, type Foco } from './Torre'
 import type { User } from 'firebase/auth'
 import {
-  MODELOS, MODULOS, aoMudarSessao, confirmarSenha, apagarConvite, carregarClientes, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  MODELOS, MODULOS, aoMudarSessao, confirmarSenha, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
-  type Cliente, type Convite, type ModeloId, type Status,
+  type Cliente, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
 
 /*
@@ -131,13 +131,16 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [nome, setNome] = useState('')
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
+  const [mods, setMods] = useState<ModulosEquipe>({ inspecao: true, abrir: true, resolver: false })
+  const equipe = nivel.id === 'op-equipe'
+  const nomeMods = [mods.inspecao && 'Inspeção', mods.abrir && 'Abrir chamado', mods.resolver && 'Resolver chamados'].filter(Boolean).join(' + ')
   if (link) return (
     <div className="convite-pronto">
-      <p><b>Link de {nivel.t} de {c.nome} no {nomeApp}</b> (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
+      <p><b>Link de {equipe ? nomeMods : nivel.t} de {c.nome} no {nomeApp}</b> (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
       <code>{link}</code>
       <div className="linha">
         <button className="primario" onClick={async () => { await navigator.clipboard.writeText(link).catch(() => undefined); setCopiado(true) }}>{copiado ? '✓ Copiado' : 'Copiar link'}</button>
-        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso (${nivel.t}) ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso (${equipe ? nomeMods : nivel.t}) ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
         <button onClick={() => { setLink(''); setNome(''); setCopiado(false) }}>Fechar</button>
       </div>
     </div>
@@ -158,10 +161,18 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
           </button>
         ))}
       </div>
+      {equipe && (
+        <div className="niveis-convite">
+          {([['inspecao', '📝 Inspeção'], ['abrir', '🛠️ Abrir chamado'], ['resolver', '✅ Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
+            <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
+          ))}
+        </div>
+      )}
       <div className="linha quebra">
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" />
         <button className="primario" onClick={async () => {
-          try { setLink(await criarConvite(c, app, nivel, nome.trim())); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
+          if (equipe && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma permissão.')
+          try { setLink(await criarConvite(c, app, equipe ? { ...nivel, t: nomeMods, dados: dadosEquipe(mods) } : nivel, nome.trim())); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
         }}>✉️ Gerar convite</button>
       </div>
       {erro && <p className="erro">{erro}</p>}
@@ -294,7 +305,7 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
           <article key={c.cli.id + c.hash} className="cartao-cli">
             <div className="cli-info">
               <b>{c.cli.nome}</b>
-              <span className="dica">{c.app === 'nt' ? 'Nosso Time · ' : 'Time Operação · '}{c.master ? 'ADM master' : c.adm ? 'ADM' : ''}{(c.master || c.adm) && c.app === 'nt' ? ' · ' : ''}{c.role === 'adm_operacao' ? (c.master ? '' : 'ADM') : c.role === 'secretario' ? 'Secretário(a)' : c.role === 'gabinete' ? 'Equipe de Gabinete' : c.role === 'assessoria' ? 'Assessoria' : c.role === 'setor' ? 'Setor' : c.role === 'inspetor' ? 'Inspetor(a)' : c.app === 'nt' ? 'Membro' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
+              <span className="dica">{c.app === 'nt' ? 'Nosso Time · ' : 'Time Operação · '}{c.master ? 'ADM master' : c.adm ? 'ADM' : ''}{(c.master || c.adm) && c.app === 'nt' ? ' · ' : ''}{c.role === 'adm_operacao' ? (c.master ? '' : 'ADM') : c.role === 'secretario' ? 'Secretário(a)' : c.role === 'gabinete' ? 'Equipe de Gabinete' : c.role === 'assessoria' ? 'Assessoria' : c.role === 'setor' ? 'Setor' : c.modulos ? rotuloModulos(c.modulos) : c.role === 'inspetor' ? 'Inspetor(a)' : c.app === 'nt' ? 'Membro' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
               <span className={'status ' + (s === 'valendo' ? 'st-imp' : s === 'usado' ? 'st-ok' : 'st-sus')}>● {s === 'valendo' ? `Valendo até ${quando(c.expira_em)}` : s === 'usado' ? `Usado ${quando(c.usado_em)}` : s === 'vencido' ? 'Vencido' : 'Revogado'}</span>
             </div>
             <div className="linha">

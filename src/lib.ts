@@ -55,9 +55,9 @@ export type Cliente = {
   /** Nome que vai junto da marca: "Nosso Time Maceió", "Nosso Time Alagoas". */
   marca_nome?: string
 }
-export type Usuario = { uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
+export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type App = 'op' | 'nt'
-export type Convite = { app: App; hash: string; role: string; master?: boolean; adm?: boolean; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
+export type Convite = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; app: App; hash: string; role: string; master?: boolean; adm?: boolean; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
 
 /** Identificador do órgão a partir do nome: "SEMED Maceió" → "semed-maceio". */
 export const slug = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
@@ -182,8 +182,7 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
   op: [
     { id: 'op-master', t: 'ADM master (1º ADM)', desc: 'Dono do Time Operação do cliente: cuida de tudo e convida os outros.', dados: { role: 'adm_operacao', escopo_tela: 'ambos', master: true } },
     { id: 'op-adm', t: 'ADM', desc: 'Administra o Time Operação: escolas, acessos e convites.', dados: { role: 'adm_operacao', escopo_tela: 'ambos' } },
-    { id: 'op-insp', t: 'Inspetor(a)', desc: 'Faz as inspeções das escolas.', dados: { role: 'inspetor', escopo_tela: 'inspecao' } },
-    { id: 'op-ch', t: 'Operador(a) de chamados', desc: 'Recebe e resolve os chamados.', dados: { role: 'operador_chamados', escopo_tela: 'chamados' } },
+    { id: 'op-equipe', t: 'Equipe', desc: 'Escolha o que a pessoa pode fazer: Inspeção, Abrir chamado, Resolver chamados (pode marcar mais de um).', dados: {} },
   ],
   nt: [
     { id: 'nt-master', t: 'ADM master · Secretário(a)', desc: 'O 1º ADM do órgão no Nosso Time.', dados: { tipo: 'secretario', master: true } },
@@ -193,6 +192,15 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
     { id: 'nt-adm-set', t: 'ADM · Setor', desc: 'Pessoa de um setor com acesso de ADM (escolhe o setor no cadastro).', dados: { tipo: 'setor', adm: true } },
   ],
 }
+/** Permissões combináveis da equipe do Time Operação (orgaos/{org}/usuarios/{uid}/modulos). */
+export type ModulosEquipe = { inspecao: boolean; abrir: boolean; resolver: boolean }
+export const dadosEquipe = (m: ModulosEquipe) => ({
+  modulos: m,
+  role: m.resolver ? 'operador_chamados' : 'inspetor',
+  escopo_tela: m.inspecao && (m.abrir || m.resolver) ? 'ambos' : m.inspecao ? 'inspecao' : 'chamados',
+})
+export const rotuloModulos = (m: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }) =>
+  [m.inspecao && 'Inspeção', m.abrir && 'Abrir chamado', m.resolver && 'Resolver chamados'].filter(Boolean).join(' + ') || 'Equipe'
 /** Convite de ADM (master ou não) no Time Operação (op) ou no Nosso Time (nt). Uso único, vence em 72 h, pode ser revogado. */
 export async function criarConvite(c: Cliente, app: App, nivel: NivelConvite, nome = '', horas: 48 | 72 = 72): Promise<string> {
   const b = crypto.getRandomValues(new Uint8Array(24))

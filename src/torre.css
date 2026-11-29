@@ -52,3 +52,37 @@ details.pessoa .linha{padding:.55rem 0 .2rem 2.9rem}
 .feed .secao{text-transform:capitalize}
 .confirma-senha{display:flex;flex-direction:column;gap:.5rem;border:1px solid var(--linha);border-radius:12px;padding:.7rem}
 .feed .it{cursor:pointer}
+/* 🎨 menu: modelos do painel */
+.aparencia-sec{margin-top:.5rem;border-top:1px solid var(--linha);padding-top:.6rem}
+.amostra-p-torre{background:linear-gradient(135deg,#0b1830 50%,#D9A637 50%)}
+.amostra-p-espelho{background:linear-gradient(180deg,#1B3A8C 40%,#f4f6f9 40%)}
+.amostra-p-ficha{background:repeating-linear-gradient(180deg,#fff 0 8px,#cfd8e6 8px 9px)}
+.aparencia-menu{max-height:calc(100vh - 80px);overflow-y:auto}
+/* Modelo 1 · Espelho do cliente */
+.espelho-faixa{display:flex;align-items:center;gap:.7rem;background:linear-gradient(135deg,#0A2540,#1B3A8C);color:#fff;border-radius:16px;padding:.75rem .85rem}
+.espelho-faixa img,.espelho-faixa .torre-brasao{width:42px;height:42px;border-radius:10px;background:#fff;object-fit:contain;padding:3px;flex:none;display:grid;place-items:center;border:0}
+.espelho-faixa div{display:flex;flex-direction:column;min-width:0;flex:1}.espelho-faixa b{font-size:1.05rem}.espelho-faixa small{opacity:.8;font-size:.76rem}
+.espelho-faixa button{color:#fff}
+.espelho-abas{display:flex;border-bottom:1px solid var(--linha)}
+.espelho-abas button{flex:1;background:none;border:0;border-radius:0;color:var(--suave);padding:.65rem 0;font-size:.9rem}
+.espelho-abas button.on{color:var(--tinta);box-shadow:inset 0 -3px 0 #D9A637}
+.cockpit{all:unset;box-sizing:border-box;cursor:pointer;display:block;background:#0b1830;color:#fff;border-radius:18px;padding:.85rem}
+.cockpit>small{font-size:.7rem;letter-spacing:.12em;opacity:.7}
+.cockpit .g{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem}
+.cockpit .g>span{background:#13264a;border-radius:12px;padding:.6rem;display:flex;flex-direction:column}
+.cockpit b{font-size:1.7rem;font-family:Outfit,Inter,sans-serif}.cockpit i{font-style:normal;font-size:.75rem;opacity:.75}
+.cockpit .amarelo{color:#fbbf24}.cockpit .vermelho{color:#f87171}.cockpit .verde{color:#4ade80}
+.tiles.tres{grid-template-columns:repeat(3,1fr)} .tiles.tres .t{min-height:84px;padding:.7rem}.tiles.tres .t b{font-size:1.5rem}
+.linha-mais{all:unset;box-sizing:border-box;cursor:pointer;background:var(--cartao,#fff);border:1px solid var(--linha);border-radius:16px;padding:.75rem .9rem;display:flex;justify-content:space-between;align-items:center;color:var(--tinta)}
+.linha-mais span{display:flex;flex-direction:column}.linha-mais small{color:var(--suave);font-size:.78rem}.linha-mais i{font-style:normal;color:var(--suave);font-size:1.3rem}
+/* Modelo 2 · Ficha única */
+.ficha{background:var(--cartao,#fff);border:1px solid var(--linha);border-radius:18px;padding:.1rem .85rem}
+.ficha-linha{border-bottom:1px solid var(--linha)} .ficha-linha:last-child{border-bottom:0}
+.ficha-topo{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:.7rem;padding:.7rem 0;color:var(--tinta)}
+.ficha-topo>i{font-style:normal;font-size:1.25rem;width:1.6rem;text-align:center}
+.ficha-topo>span{display:flex;flex-direction:column;flex:1;min-width:0}.ficha-topo b{font-size:.95rem}.ficha-topo small{color:var(--suave);font-size:.78rem}
+.ficha-topo>em{font-style:normal;font-weight:800;text-align:right;display:flex;flex-direction:column;font-size:1.05rem}
+.ficha-topo>em small{font-weight:600}
+.ficha-linha.aberta .ficha-topo>em{color:#D9A637}
+.ficha-corpo{padding:0 0 .8rem;display:flex;flex-direction:column;gap:.55rem}
+.ficha-corpo .lista{border-radius:12px}
