@@ -353,25 +353,59 @@ export async function presencaDoCliente(c: Cliente): Promise<Record<string, Pres
 /** "online" só vale se foi visto nos últimos 5 minutos (protege contra app fechado sem avisar). */
 export const estaOnline = (p?: Presenca) => Boolean(p?.online && (p.visto_em ?? 0) > Date.now() - 5 * 60e3)
 
-/** Chamados das escolas (Time Operação). Sem fotos: só os dados para a lista. */
-export type ChamadoOp = { id: string; unidade_nome: string; ambiente: string; categoria_problema: string; descricao?: string; prioridade: string; status: string; prazo: number; aberto_em: number; aberto_por_nome?: string; responsavel_nome?: string; resolvido_em?: number; reincidente?: boolean }
+/** Chamados das escolas (Time Operação): tudo, com fotos antes/depois, relato, histórico e reincidências. */
+export type FotoOp = { url: string; em?: number; lat?: number; lng?: number }
+export type EventoOp = { em: number; nome: string; acao: string; texto?: string }
+export type ChamadoOp = {
+  id: string; unidade_id?: number; unidade_nome: string; ambiente: string; categoria_problema: string; situacao_ambiente?: string; descricao?: string
+  prioridade: string; status: string; prazo: number; aberto_em: number; aberto_por_nome?: string; responsavel_nome?: string; responsavel_uid?: string
+  iniciado_em?: number; resolvido_em?: number; resolvido_por_nome?: string; relato?: string; inspecao_id?: string
+  foto_antes?: FotoOp; foto_depois?: FotoOp; historico: EventoOp[]; reincidencias: { em: number; nome: string; descricao?: string; foto?: FotoOp }[]; reincidente: boolean
+}
 export async function chamadosDoCliente(orgao: string): Promise<ChamadoOp[]> {
   const s = await get(ref(db, `orgaos/${orgao}/chamados`))
-  return Object.entries((s.val() ?? {}) as Record<string, ChamadoOp & { reincidencias?: object }>)
-    .map(([id, x]) => ({ id, unidade_nome: x.unidade_nome, ambiente: x.ambiente, categoria_problema: x.categoria_problema, descricao: x.descricao, prioridade: x.prioridade, status: x.status, prazo: x.prazo, aberto_em: x.aberto_em, aberto_por_nome: x.aberto_por_nome, responsavel_nome: x.responsavel_nome, resolvido_em: x.resolvido_em, reincidente: Boolean(x.reincidencias && Object.keys(x.reincidencias).length) }))
-    .sort((a, b) => b.aberto_em - a.aberto_em)
+  type Bruto = Omit<ChamadoOp, 'id' | 'historico' | 'reincidencias' | 'reincidente'> & { historico?: Record<string, EventoOp>; reincidencias?: Record<string, ChamadoOp['reincidencias'][number]> }
+  return Object.entries((s.val() ?? {}) as Record<string, Bruto>).map(([id, x]) => {
+    const reinc = Object.values(x.reincidencias ?? {}).sort((a, b) => a.em - b.em)
+    return { ...x, id, historico: Object.values(x.historico ?? {}).sort((a, b) => a.em - b.em), reincidencias: reinc, reincidente: reinc.length > 0 }
+  }).sort((a, b) => b.aberto_em - a.aberto_em)
 }
 
-/** Inspeções (Time Operação): unidade, dia, quem fez e quantos ambientes péssimos. */
-export type InspecaoOp = { id: string; unidade: string; dia: string; inspetor: string; status: string; pessimos: number; ambientes: number }
+/** Inspeções (Time Operação): ambientes com situação, descrição, ocorrências e fotos; observações; PDF. */
+export type FotoInsp = { id: string; caption?: string; room?: string; drive?: string; tirada_em?: string; lat?: number; lng?: number }
+export type AmbienteInsp = { id: string; name: string; situacao?: string; descricao?: string; categoria_problema?: string; findings?: { item: string; issue: string; action: string; priority: string }[] }
+export type InspecaoOp = {
+  id: string; unidade: string; unit_id?: number; dia: string; inspetor: string; status: string; pessimos: number; regulares: number; ambientes: number
+  rooms: AmbienteInsp[]; fotos: FotoInsp[]; observacoes: { texto: string; quem: string; room?: string }[]; conclusao?: string; resumo?: { nivel?: string; problemas?: number; principais?: string[]; pdf?: string }; pdf?: string
+}
 export async function inspecoesDoCliente(orgao: string): Promise<InspecaoOp[]> {
-  const [i, u] = await Promise.all([get(ref(db, `orgaos/${orgao}/inspecoes`)), get(ref(db, `orgaos/${orgao}/unidades`)).catch(() => null)])
+  const [i, u, r] = await Promise.all([get(ref(db, `orgaos/${orgao}/inspecoes`)), get(ref(db, `orgaos/${orgao}/unidades`)).catch(() => null), get(ref(db, `orgaos/${orgao}/relatorios`)).catch(() => null)])
   const un = (u?.val() ?? {}) as Record<string, { name?: string }>
-  type V = { unit_id?: number | string; inspected_on?: string; inspector?: string; status?: string; rooms?: { situacao?: string }[] }
-  return Object.entries((i.val() ?? {}) as Record<string, V>).map(([id, v]) => ({
-    id, unidade: un[String(v.unit_id)]?.name ?? '—', dia: v.inspected_on ?? '', inspetor: v.inspector ?? '', status: v.status ?? '',
-    pessimos: (v.rooms ?? []).filter((r) => r?.situacao === 'Péssimo').length, ambientes: (v.rooms ?? []).length,
-  })).sort((a, b) => b.dia.localeCompare(a.dia))
+  const rel = (r?.val() ?? {}) as Record<string, { pdf_url?: string }>
+  type V = { unit_id?: number; inspected_on?: string; inspector?: string; status?: string; rooms?: AmbienteInsp[] | Record<string, AmbienteInsp>; photos?: FotoInsp[] | Record<string, FotoInsp>; observacoes?: InspecaoOp['observacoes'] | Record<string, InspecaoOp['observacoes'][number]>; general_reason?: string; summary?: InspecaoOp['resumo'] }
+  const lista = <T,>(x: T[] | Record<string, T> | undefined): T[] => (Array.isArray(x) ? x : Object.values(x ?? {})).filter(Boolean) as T[]
+  return Object.entries((i.val() ?? {}) as Record<string, V>).map(([id, v]) => {
+    const rooms = lista(v.rooms)
+    return {
+      id, unit_id: v.unit_id, unidade: un[String(v.unit_id)]?.name ?? `Unidade ${v.unit_id ?? '—'}`, dia: v.inspected_on ?? '', inspetor: v.inspector ?? '', status: v.status ?? '',
+      pessimos: rooms.filter((x) => x?.situacao === 'Péssimo').length, regulares: rooms.filter((x) => x?.situacao === 'Regular').length, ambientes: rooms.length,
+      rooms, fotos: lista(v.photos).filter((f) => f.drive), observacoes: lista(v.observacoes).filter((o) => o.texto?.trim()), conclusao: v.general_reason, resumo: v.summary,
+      pdf: rel[id]?.pdf_url || v.summary?.pdf,
+    }
+  }).sort((a, b) => b.dia.localeCompare(a.dia))
+}
+
+/** Escolas/unidades do cliente e pendências de reincidência (ambiente péssimo esperando chamado). */
+export type UnidadeOp = { id: string; nome: string; bairro?: string; tipo?: string; endereco?: string; arquivada?: boolean }
+export async function unidadesDoCliente(orgao: string): Promise<UnidadeOp[]> {
+  const s = await get(ref(db, `orgaos/${orgao}/unidades`)).catch(() => null)
+  return Object.entries((s?.val() ?? {}) as Record<string, { name?: string; district?: string; kind?: string; address?: string; arquivada?: boolean }>)
+    .map(([id, x]) => ({ id, nome: x?.name ?? id, bairro: x?.district, tipo: x?.kind, endereco: x?.address, arquivada: x?.arquivada }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+export async function pendenciasDoCliente(orgao: string): Promise<{ id: string; unidade_id?: number; ambiente?: string; categoria_problema?: string; status?: string; desde?: number; chamado_id?: string }[]> {
+  const s = await get(ref(db, `orgaos/${orgao}/pendencias`)).catch(() => null)
+  return Object.entries((s?.val() ?? {}) as Record<string, object>).map(([id, x]) => ({ id, ...(x as object) }))
 }
 
 /** Lixeira (30 dias) do Time Operação: só título e quem excluiu. */
@@ -384,24 +418,55 @@ export async function lixeiraDoCliente(orgao: string): Promise<ItemLixeira[]> {
 
 /* --------------------------------------------------------------- Nosso Time do cliente (só leitura) */
 const baseNT = (c: Pick<Cliente, 'id' | 'prefeitura'>) => `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
-export type ItemNT = { id: string; titulo: string; nivel?: string; status: string; criado_em: number; prazo?: number; atualizado_em?: number }
-export type ReuniaoNT = { id: string; assunto: string; quando: number; status: string; participantes: number }
-/** Comandos/chamados, reuniões, lixeira e conversas (só números: o texto das conversas nunca é lido). */
+export type RegistroNT = { uid?: string; nome: string; em: number; tipo: string; texto?: string; pct?: number; anexos?: { url: string; nome: string }[] }
+export type ParticipanteNT = { nome: string; papel: string; aceito?: boolean; concluiu?: boolean; justificativa?: string }
+export type ItemNT = {
+  id: string; tipo?: string; formato?: string; titulo: string; descricao?: string; nivel?: string; status: string; criado_em: number; prazo?: number; atualizado_em?: number
+  criador_nome?: string; criador_assinatura?: string; responsavel_nome?: string; progresso?: number; local?: string
+  participantes: ParticipanteNT[]; monitores: string[]; registros: RegistroNT[]
+  fechamento?: { nome: string; em: number; texto: string; anexos?: { url: string; nome: string }[] }; rejeicao?: { nome: string; em: number; texto: string }; cancelamento?: { nome: string; em: number; texto: string }
+  ultima_cobranca?: number; iniciado_em?: number; iniciado_nome?: string
+}
+export type ReuniaoNT = {
+  id: string; assunto: string; pauta?: string; quando: number; local?: string; link?: string; status: string; criador_nome?: string; criador_tipo?: string
+  convidados: { nome: string; status: string; justificativa?: string }[]; participantes: number; ata?: { texto: string; link?: string; em: number; por: string }
+}
+export type AgendaNT = { id: string; titulo: string; quando: number; local?: string; tipo?: string; obs?: string; por_nome?: string }
+export type BlocoNT = { id: string; titulo: string; url: string; tipo: string; quem: string }
+export type PedidoNT = { id: string; titulo: string; descricao?: string; nivel?: string; prazo?: number; de_nome?: string; criador_nome?: string; criado_em: number; status: string; resposta?: string }
+/** Percentual do item, mesma regra do Nosso Time. */
+export function percentualNT(i: ItemNT, bruto?: { responsavel?: string }) {
+  if (i.status === 'resolvido') return 100
+  if (i.formato === 'simples' || !i.formato) return 0
+  if (bruto?.responsavel || i.responsavel_nome) return Math.max(0, Math.min(100, i.progresso ?? 0))
+  if (!i.participantes.length) return 0
+  return Math.round((i.participantes.filter((p) => p.concluiu).length / i.participantes.length) * 100)
+}
+/** Tudo do Nosso Time do cliente. Conversas: só números (o texto nunca é lido). */
 export async function atividadeNT(c: Cliente) {
   const b = baseNT(c)
-  const [it, re, lx, cm] = await Promise.all([`${b}/itens`, `${b}/reunioes`, `${b}/lixeira`, `${b}/chats_meta`].map((p) => get(ref(db, p)).catch(() => null)))
-  const itens: ItemNT[] = Object.entries((it?.val() ?? {}) as Record<string, ItemNT>)
-    .map(([id, x]) => ({ id, titulo: x.titulo, nivel: x.nivel, status: x.status, criado_em: x.criado_em, prazo: x.prazo, atualizado_em: x.atualizado_em }))
-    .sort((a, b2) => (b2.atualizado_em ?? b2.criado_em) - (a.atualizado_em ?? a.criado_em))
-  const reunioes: ReuniaoNT[] = Object.entries((re?.val() ?? {}) as Record<string, { assunto?: string; quando?: number; status?: string; participantes?: object }>)
-    .map(([id, x]) => ({ id, assunto: x.assunto ?? '', quando: x.quando ?? 0, status: x.status ?? '', participantes: x.participantes ? Object.keys(x.participantes).length : 0 }))
-    .sort((a, b2) => b2.quando - a.quando)
-  const lixeira = Object.entries((lx?.val() ?? {}) as Record<string, { titulo?: string; assunto?: string; excluido_em?: number; em?: number }>)
-    .map(([id, x]) => ({ id, titulo: x.titulo ?? x.assunto ?? id, excluido_em: x.excluido_em ?? x.em ?? 0 }))
+  const nos = ['itens', 'reunioes', 'lixeira', 'chats_meta', 'agenda', 'setores', 'config/blocos', 'pedidos_externos']
+  const [it, re, lx, cm, ag, se, bl, pe] = await Promise.all(nos.map((n) => get(ref(db, `${b}/${n}`)).catch(() => null)))
+  type Bruto = Omit<ItemNT, 'id' | 'participantes' | 'monitores' | 'registros'> & { participantes?: Record<string, ParticipanteNT>; monitores?: Record<string, string>; registros?: Record<string, RegistroNT> }
+  const itens: ItemNT[] = Object.entries((it?.val() ?? {}) as Record<string, Bruto>).map(([id, x]) => ({
+    ...x, id, participantes: Object.values(x.participantes ?? {}), monitores: Object.values(x.monitores ?? {}),
+    registros: Object.values(x.registros ?? {}).map((r) => ({ ...r, anexos: r.anexos ? Object.values(r.anexos) : undefined })).sort((p, q) => p.em - q.em),
+  })).sort((p, q) => (q.atualizado_em ?? q.criado_em) - (p.atualizado_em ?? p.criado_em))
+  type RB = Omit<ReuniaoNT, 'id' | 'convidados' | 'participantes'> & { participantes?: Record<string, { nome: string; status: string; justificativa?: string }> }
+  const reunioes: ReuniaoNT[] = Object.entries((re?.val() ?? {}) as Record<string, RB>).map(([id, x]) => {
+    const conv = Object.values(x.participantes ?? {})
+    return { ...x, id, assunto: x.assunto ?? '', quando: x.quando ?? 0, status: x.status ?? '', convidados: conv, participantes: conv.length }
+  }).sort((p, q) => q.quando - p.quando)
+  const lixeira = Object.entries((lx?.val() ?? {}) as Record<string, { titulo?: string; assunto?: string; excluido_em?: number; em?: number; excluido_nome?: string }>)
+    .map(([id, x]) => ({ id, titulo: x.titulo ?? x.assunto ?? id, excluido_em: x.excluido_em ?? x.em ?? 0, excluido_nome: x.excluido_nome }))
   const meta = Object.values((cm?.val() ?? {}) as Record<string, { qtd?: number; em?: number }>)
+  const agenda: AgendaNT[] = Object.entries((ag?.val() ?? {}) as Record<string, Omit<AgendaNT, 'id'>>).map(([id, x]) => ({ ...x, id })).sort((p, q) => q.quando - p.quando)
+  const setores = Object.values((se?.val() ?? {}) as Record<string, { nome?: string }>).map((x) => x.nome ?? '').filter(Boolean).sort((p, q) => p.localeCompare(q, 'pt-BR'))
+  const blocos: BlocoNT[] = Object.entries((bl?.val() ?? {}) as Record<string, Omit<BlocoNT, 'id'>>).map(([id, x]) => ({ ...x, id }))
+  const pedidos: PedidoNT[] = Object.entries((pe?.val() ?? {}) as Record<string, Omit<PedidoNT, 'id'>>).map(([id, x]) => ({ ...x, id })).sort((p, q) => q.criado_em - p.criado_em)
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0)
   return {
-    itens, reunioes, lixeira,
+    itens, reunioes, lixeira, agenda, setores, blocos, pedidos,
     conversas: { pares: meta.length, mensagens: meta.reduce((n, x) => n + (x.qtd ?? 0), 0), ativasHoje: meta.filter((x) => (x.em ?? 0) >= hoje.getTime()).length, disponivel: Boolean(cm?.exists()) },
   }
 }

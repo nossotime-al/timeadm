@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DONO, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
-  inspecoesDoCliente, lixeiraDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
-  type Acesso, type ChamadoOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
+  inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
+  type Acesso, type AgendaNT, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
 } from './lib'
 import './torre.css'
 import { Seletor, lembrarRecente } from './Seletor'
@@ -26,17 +26,18 @@ const PRIO: Record<string, string> = { urgente: 'ru', Urgente: 'ru', regular: 'a
 
 type Dados = {
   usuarios: Usuario[]; membros: MembroNT[]; presenca: Record<string, Presenca>
-  chamados: ChamadoOp[]; inspecoes: InspecaoOp[]; lixeiraOp: ItemLixeira[]
+  chamados: ChamadoOp[]; inspecoes: InspecaoOp[]; lixeiraOp: ItemLixeira[]; unidades: UnidadeOp[]; pendencias: Awaited<ReturnType<typeof pendenciasDoCliente>>
   nt: Awaited<ReturnType<typeof atividadeNT>> | null
 }
 async function carregarTudo(c: Cliente): Promise<Dados> {
   const nt = Boolean(c.modulos.nosso_time)
-  const [usuarios, presenca, chamados, inspecoes, lixeiraOp, aud, ativ] = await Promise.all([
+  const [usuarios, presenca, chamados, inspecoes, lixeiraOp, aud, ativ, unidades, pendencias] = await Promise.all([
     carregarUsuarios(c.id).catch(() => []), presencaDoCliente(c).catch(() => ({})), chamadosDoCliente(c.id).catch(() => []),
     inspecoesDoCliente(c.id).catch(() => []), lixeiraDoCliente(c.id).catch(() => []),
     nt ? auditoriaNT(c).catch(() => null) : null, nt ? atividadeNT(c).catch(() => null) : null,
+    unidadesDoCliente(c.id).catch(() => []), pendenciasDoCliente(c.id).catch(() => []),
   ])
-  return { usuarios, membros: aud?.membros ?? [], presenca, chamados, inspecoes, lixeiraOp, nt: ativ }
+  return { usuarios, membros: aud?.membros ?? [], presenca, chamados, inspecoes, lixeiraOp, unidades, pendencias, nt: ativ }
 }
 
 /** Pessoas do cliente nos dois apps, juntas por uid (uma pessoa pode estar nos dois). */
@@ -69,7 +70,7 @@ function usePainel() {
 }
 const MODULOS_NOMES: [keyof Cliente['modulos'], string][] = [['inspecao', 'Inspeção'], ['chamados', 'Chamados'], ['nosso_time', 'Nosso Time']]
 
-export type Area = 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'reunioes' | 'conversas' | 'mais' | 'ajustes'
+export type Area = 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'escolas' | 'reunioes' | 'agenda' | 'estrutura' | 'conversas' | 'mais' | 'ajustes'
 
 export type Foco = { cli: string; area: Area | null; n: number }
 export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Cliente[]; ajustes: (c: Cliente) => ReactNode; novoCliente: () => void; foco?: Foco | null }) {
@@ -109,6 +110,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
   const inspMes = (dados?.inspecoes ?? []).filter((i) => i.status === 'completed' && i.dia >= inicioMes.toISOString().slice(0, 10)).length
   const semana = agora + 7 * 864e5
   const reuSemana = (dados?.nt?.reunioes ?? []).filter((r) => r.quando >= agora - 864e5 && r.quando <= semana).length
+  const agendaProx = (dados?.nt?.agenda ?? []).filter((x) => x.quando >= agora - 36e5 && x.quando <= agora + 7 * 864e5).length
   const lixo = (dados?.lixeiraOp.length ?? 0) + (dados?.nt?.lixeira.length ?? 0)
   const nt = Boolean(cli.modulos.nosso_time)
 
@@ -119,6 +121,9 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
       {a === 'chamados' && <ListaChamados chamados={dados.chamados} />}
       {a === 'inspecoes' && <ListaInspecoes l={dados.inspecoes} />}
       {a === 'reunioes' && <ListaReunioes l={dados.nt?.reunioes ?? []} />}
+      {a === 'agenda' && <ListaAgenda l={dados.nt?.agenda ?? []} />}
+      {a === 'escolas' && <Escolas dados={dados} />}
+      {a === 'estrutura' && <Estrutura nt={dados.nt} />}
       {a === 'conversas' && <Conversas c={dados.nt?.conversas} />}
       {a === 'mais' && <Mais cli={cli} dados={dados} />}
     </>
@@ -131,7 +136,10 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
     ...(nt ? [['comandos', '📌', 'Comandos e chamados', 'Nosso Time', dados ? String(cmdAbertos.length) : '…', `${cmdAtrasados.length} atrasados`] as [Area, string, string, string, string, string]] : []),
     ...(cli.modulos.chamados ? [['chamados', '🛠️', 'Chamados das escolas', 'Time Operação', dados ? String(chAbertos.length) : '…', 'abertos'] as [Area, string, string, string, string, string]] : []),
     ...(cli.modulos.inspecao ? [['inspecoes', '📋', 'Inspeções', '', dados ? String(inspMes) : '…', 'no mês'] as [Area, string, string, string, string, string]] : []),
-    ...(nt ? [['reunioes', '📅', 'Reuniões', '', dados ? String(reuSemana) : '…', 'na semana'] as [Area, string, string, string, string, string],
+    ...(cli.modulos.inspecao || cli.modulos.chamados ? [['escolas', '🏫', 'Escolas / unidades', 'inspeções, chamados e reincidências por unidade', dados ? String(dados.unidades.filter((u) => !u.arquivada).length) : '…', 'unidades'] as [Area, string, string, string, string, string]] : []),
+    ...(nt ? [['reunioes', '📅', 'Reuniões e atas', '', dados ? String(reuSemana) : '…', 'na semana'] as [Area, string, string, string, string, string],
+      ['agenda', '🗓️', 'Agenda', '', dados ? String(agendaProx) : '…', 'próximos 7 dias'] as [Area, string, string, string, string, string],
+      ['estrutura', '🧭', 'Setores, blocos e pedidos', 'Meus blocos e pedidos de outras secretarias', dados ? String(dados.nt?.setores.length ?? 0) : '…', 'setores'] as [Area, string, string, string, string, string],
       ['conversas', '💬', 'Conversas', 'só números, nunca o texto', dados ? String(dados.nt?.conversas.ativasHoje ?? 0) : '…', 'hoje'] as [Area, string, string, string, string, string]] : []),
     ['mais', '📦', 'Espaço, convites e lixeira', '', dados ? String(lixo) : '…', 'na lixeira'],
     ['ajustes', '⚙️', 'Ajustes', 'convidar, logo, módulos, suspender', '›'],
@@ -222,6 +230,9 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
             {cli.modulos.inspecao && <Tile n={dados ? inspMes : null} t="Inspeções" s="no mês" onClick={() => abrir('inspecoes')} />}
             {nt && <Tile n={dados ? reuSemana : null} t="Reuniões" s="nesta semana" onClick={() => abrir('reunioes')} />}
             {nt && <Tile n={dados ? dados.nt?.conversas.ativasHoje ?? 0 : null} t="Conversas hoje" s="só números" onClick={() => abrir('conversas')} />}
+            {(cli.modulos.inspecao || cli.modulos.chamados) && <Tile n={dados ? dados.unidades.filter((u) => !u.arquivada).length : null} t="Escolas / unidades" s={`${(dados?.pendencias ?? []).filter((x) => x.status === 'aberto').length} reincidências pendentes`} onClick={() => abrir('escolas')} />}
+            {nt && <Tile n={dados ? agendaProx : null} t="Agenda" s="próximos 7 dias" onClick={() => abrir('agenda')} />}
+            {nt && <button className="t w" onClick={() => abrir('estrutura')}><span><small>🧭 Setores · Meus blocos · Pedidos de outras secretarias</small><b>{dados ? `${dados.nt?.setores.length ?? 0} setores · ${dados.nt?.blocos.length ?? 0} blocos · ${dados.nt?.pedidos.length ?? 0} pedidos` : '…'}</b></span><i>›</i></button>}
             <button className="t w" onClick={() => abrir('mais')}>
               <span><small>📦 Espaço · ✉️ Convites · 🗑️ Lixeira</small><b>{dados ? `${lixo} na lixeira` : '…'}</b></span><i>›</i>
             </button>
@@ -276,63 +287,205 @@ function Pessoas({ cli, pessoas, recarregar }: { cli: Cliente; pessoas: Pessoa[]
   )
 }
 
-function ListaComandos({ itens }: { itens: NonNullable<Dados['nt']>['itens'] }) {
-  const [f, setF] = useState<'abertos' | 'atrasados' | 'resolvidos'>('abertos')
+const NOME_FORMATO = (i: ItemNT) => i.formato === 'obra' ? 'Obra' : i.formato === 'monitoramento' ? 'Monitoramento' : i.tipo === 'chamado' ? 'Chamado' : 'Comando'
+const NOME_REG: Record<string, string> = { comentario: '💬 Comentário', progresso: '📈 Progresso', validacao: '✔️ Validação', parte: '🧩 Parte concluída', fechamento: '✅ Concluído', rejeicao: '⛔ Rejeitado', cobranca: '📣 Cobrança', apoio: '🤝 Apoio', reaberto: '🔄 Reaberto', cancelamento: '🚫 Cancelado', edicao: '✏️ Edição', repasse: '➡️ Repasse', monitorar: '👁️ Monitorar', inicio: '▶️ Iniciou', recusa_apoio: '🙅 Recusou apoio' }
+const STATUS_NT: Record<string, string> = { aberto: 'Aberto', andamento: 'Fazendo', resolvido: 'Resolvido', rejeitado: 'Rejeitado', cancelado: 'Cancelado' }
+const Anexos = ({ l }: { l?: { url: string; nome: string }[] }) => l?.length ? <span className="anexos">{l.map((x, k) => <a key={k} href={x.url} target="_blank" rel="noopener noreferrer">📎 {x.nome || 'anexo'}</a>)}</span> : null
+
+function ListaComandos({ itens }: { itens: ItemNT[] }) {
+  const [f, setF] = useState<'abertos' | 'radar' | 'resolvidos' | 'todos'>('abertos')
+  const [fm, setFm] = useState<'' | 'Comando' | 'Chamado' | 'Monitoramento' | 'Obra'>('')
   const agora = Date.now()
-  const l = itens.filter((i) => f === 'resolvidos' ? i.status === 'resolvido' : ABERTO(i.status) && (f === 'abertos' || (i.prazo ?? Infinity) < agora))
+  const atras = (i: ItemNT) => ABERTO(i.status) && (i.prazo ?? Infinity) < agora
+  const l = itens.filter((i) => (!fm || NOME_FORMATO(i) === fm) && (f === 'todos' ? true : f === 'resolvidos' ? !ABERTO(i.status) : f === 'radar' ? atras(i) : ABERTO(i.status)))
+  const cobr = (i: ItemNT) => i.registros.filter((r) => r.tipo === 'cobranca').length
   return (
     <>
-      <h2>📌 Comandos e chamados · Nosso Time</h2>
-      <Filtros v={f} set={setF} op={[['abertos', 'Abertos'], ['atrasados', 'Atrasados'], ['resolvidos', 'Resolvidos']]} />
+      <h2>📌 Comandos, chamados, monitoramento e obras · Nosso Time</h2>
+      <Filtros v={f} set={setF} op={[['abertos', `Abertos ${itens.filter((i) => ABERTO(i.status)).length}`], ['radar', `🚨 Radar (atrasados) ${itens.filter(atras).length}`], ['resolvidos', 'Fechados'], ['todos', 'Todos']]} />
+      <Filtros v={fm} set={setFm} op={[['', 'Todos os tipos'], ['Comando', 'Comando'], ['Chamado', 'Chamado'], ['Monitoramento', 'Monitoramento'], ['Obra', 'Obras']]} />
       {!l.length && <p className="dica">Nada aqui.</p>}
-      <div className="lista">{l.slice(0, 100).map((i) => (
-        <details key={i.id} className="li"><summary><b>{i.nivel && <em className={'tag ' + (PRIO[i.nivel] ?? 'ci')}>{i.nivel}</em>} {i.titulo}</b>
-          <small>{i.status === 'andamento' ? 'Fazendo' : i.status === 'resolvido' ? 'Resolvido' : 'Aberto'}{i.prazo ? ` · prazo ${quando(i.prazo)}` : ''}</small></summary>
-          <p>Criado em {quando(i.criado_em)}{i.atualizado_em ? ` · última mudança ${quando(i.atualizado_em)}` : ''}{i.prazo && ABERTO(i.status) && i.prazo < Date.now() ? ' · ⚠️ atrasado' : ''}</p></details>
-      ))}</div>
+      <div className="lista">{l.slice(0, 150).map((i) => {
+        const pct = percentualNT(i)
+        return (
+          <details key={i.id} className="li"><summary><b>{i.nivel && <em className={'tag ' + (PRIO[i.nivel] ?? 'ci')}>{i.nivel === 'media' ? 'Média' : i.nivel}</em>} {i.titulo}</b>
+            <small>{NOME_FORMATO(i)} · {STATUS_NT[i.status] ?? i.status}{i.formato && i.formato !== 'simples' ? ` · ${pct}%` : ''}{i.prazo ? ` · prazo ${quando(i.prazo)}` : ''}{atras(i) ? ' · ⚠️ atrasado' : ''}{cobr(i) ? ` · 📣 ${cobr(i)} cobranças` : ''}</small>
+            {i.formato && i.formato !== 'simples' && <span className="barra"><i style={{ width: pct + '%' }} /></span>}</summary>
+            <div className="det">
+              {i.descricao && <p>{i.descricao}</p>}
+              <small>Criado por <b>{i.criador_assinatura || i.criador_nome || '—'}</b> em {quando(i.criado_em)}{i.local ? ` · 📍 ${i.local}` : ''}</small>
+              {i.responsavel_nome && <small>Responsável: <b>{i.responsavel_nome}</b></small>}
+              {i.participantes.length > 0 && <small>Pessoas: {i.participantes.map((p) => `${p.nome} (${p.papel === 'apoio' ? 'apoio' : 'destino'}${p.concluiu ? ', concluiu' : p.aceito === false ? ', recusou' : ''})`).join(' · ')}</small>}
+              {i.monitores.length > 0 && <small>👁️ Monitorando: {i.monitores.join(', ')}</small>}
+              {i.iniciado_em && <small>▶️ Iniciado por {i.iniciado_nome} em {quando(i.iniciado_em)}</small>}
+              {i.ultima_cobranca && <small>📣 Última cobrança: {quando(i.ultima_cobranca)}</small>}
+              {i.fechamento && <p className="caixa ok">✅ {i.fechamento.nome} · {quando(i.fechamento.em)}<br />{i.fechamento.texto}<Anexos l={i.fechamento.anexos ? Object.values(i.fechamento.anexos) : undefined} /></p>}
+              {i.rejeicao && <p className="caixa ru">⛔ {i.rejeicao.nome} · {quando(i.rejeicao.em)}<br />{i.rejeicao.texto}</p>}
+              {i.cancelamento && <p className="caixa ru">🚫 {i.cancelamento.nome} · {quando(i.cancelamento.em)}<br />{i.cancelamento.texto}</p>}
+              {i.registros.length > 0 && <div className="hist"><b>Histórico ({i.registros.length})</b>{i.registros.map((g, k) => (
+                <div key={k}><small>{quando(g.em)} · {NOME_REG[g.tipo] ?? g.tipo} · {g.nome}{g.pct != null ? ` · ${g.pct}%` : ''}</small>{g.texto && <span>{g.texto}</span>}<Anexos l={g.anexos} /></div>
+              ))}</div>}
+            </div>
+          </details>
+        )
+      })}</div>
     </>
   )
 }
 
+const Foto = ({ f, t }: { f?: { url: string; em?: number }; t: string }) => f?.url ? <a className="foto" href={f.url} target="_blank" rel="noopener noreferrer"><img src={f.url} alt={t} loading="lazy" /><small>{t}{f.em ? ` · ${quando(f.em)}` : ''}</small></a> : null
+
 function ListaChamados({ chamados }: { chamados: ChamadoOp[] }) {
-  const [f, setF] = useState<'aberto' | 'andamento' | 'resolvido'>('aberto')
-  const l = chamados.filter((c) => c.status === f)
+  const [f, setF] = useState<'aberto' | 'andamento' | 'resolvido' | 'fila' | 'reinc'>('aberto')
   const n = (s: string) => chamados.filter((c) => c.status === s).length
+  const abertos = chamados.filter((c) => ABERTO(c.status))
+  const fila = new Map<string, ChamadoOp[]>()
+  for (const c of abertos) { const k = c.responsavel_nome || 'Sem responsável'; fila.set(k, [...(fila.get(k) ?? []), c]) }
+  const l = f === 'reinc' ? chamados.filter((c) => c.reincidente) : chamados.filter((c) => c.status === f)
+  const resolvidos = chamados.filter((c) => c.status === 'resolvido' && c.resolvido_em)
+  const media = resolvidos.length ? Math.round(resolvidos.reduce((t, c) => t + (c.resolvido_em! - c.aberto_em), 0) / resolvidos.length / 36e5) : 0
+  const cartao = (c: ChamadoOp) => (
+    <details key={c.id} className="li"><summary><b><em className={'tag ' + (PRIO[c.prioridade] ?? 'ci')}>{c.prioridade}</em> {c.categoria_problema} · {c.ambiente}</b>
+      <small>{c.unidade_nome} · {c.responsavel_nome ? `com ${c.responsavel_nome}` : 'sem responsável'} · {c.status === 'resolvido' ? `resolvido ${quando(c.resolvido_em)}` : `prazo ${quando(c.prazo)}`}{ABERTO(c.status) && c.prazo < Date.now() ? ' · ⚠️ atrasado' : ''}{c.reincidente ? ` · 🔁 ${c.reincidencias.length + 1}ª vez` : ''}</small></summary>
+      <div className="det">
+        <p>{c.descricao || 'Sem descrição.'}</p>
+        <small>Aberto por {c.aberto_por_nome || '—'} em {quando(c.aberto_em)}{c.situacao_ambiente ? ` · ambiente ${c.situacao_ambiente}` : ''}{c.inspecao_id ? ' · veio de uma inspeção' : ''}</small>
+        {c.iniciado_em && <small>▶️ Começou em {quando(c.iniciado_em)}</small>}
+        <div className="fotos"><Foto f={c.foto_antes} t="Antes" /><Foto f={c.foto_depois} t="Depois" /></div>
+        {c.relato && <p className="caixa ok">✅ {c.resolvido_por_nome} · {quando(c.resolvido_em)}<br />{c.relato}</p>}
+        {c.reincidencias.length > 0 && <div className="hist"><b>🔁 Reincidências ({c.reincidencias.length})</b>{c.reincidencias.map((x, k) => <div key={k}><small>{quando(x.em)} · {x.nome}</small>{x.descricao && <span>{x.descricao}</span>}{x.foto && <Foto f={x.foto} t="Foto" />}</div>)}</div>}
+        {c.historico.length > 0 && <div className="hist"><b>Histórico ({c.historico.length})</b>{c.historico.map((g, k) => <div key={k}><small>{quando(g.em)} · {g.acao} · {g.nome}</small>{g.texto && <span>{g.texto}</span>}</div>)}</div>}
+      </div>
+    </details>
+  )
   return (
     <>
       <h2>🛠️ Chamados das escolas · Time Operação</h2>
-      <Filtros v={f} set={setF} op={[['aberto', `Abertos ${n('aberto')}`], ['andamento', `Fazendo ${n('andamento')}`], ['resolvido', `Resolvidos ${n('resolvido')}`]]} />
-      {!l.length && <p className="dica">Nada aqui.</p>}
-      <div className="lista">{l.slice(0, 100).map((c) => (
-        <details key={c.id} className="li"><summary><b><em className={'tag ' + (PRIO[c.prioridade] ?? 'ci')}>{c.prioridade}</em> {c.categoria_problema} · {c.ambiente}</b>
-          <small>{c.unidade_nome} · {c.responsavel_nome ? `com ${c.responsavel_nome}` : 'sem responsável'} · {c.status === 'resolvido' ? `resolvido ${quando(c.resolvido_em)}` : `prazo ${quando(c.prazo)}`}{c.reincidente ? ' · 🔁 reincidente' : ''}</small></summary>
-          <p>{c.descricao || 'Sem descrição.'}</p><small>Aberto por {c.aberto_por_nome || '—'} em {quando(c.aberto_em)}</small></details>
-      ))}</div>
+      <div className="tiles tres">
+        <div className="t"><b className="vermelho">{abertos.filter((c) => c.prazo < Date.now()).length}</b><span>Atrasados</span></div>
+        <div className="t"><b>{chamados.filter((c) => c.reincidente).length}</b><span>Reincidentes</span></div>
+        <div className="t"><b>{media ? `${media} h` : '—'}</b><span>Tempo médio p/ resolver</span></div>
+      </div>
+      <Filtros v={f} set={setF} op={[['aberto', `Abertos ${n('aberto')}`], ['andamento', `Fazendo ${n('andamento')}`], ['resolvido', `Resolvidos ${n('resolvido')}`], ['fila', '👷 Fila de resolução'], ['reinc', '🔁 Reincidentes']]} />
+      {f === 'fila' ? (
+        [...fila].sort((a, b) => b[1].length - a[1].length).map(([quem, cs]) => (
+          <div key={quem}><p className="secao">{quem} · {cs.length} {cs.length === 1 ? 'chamado' : 'chamados'}{cs.some((c) => c.prazo < Date.now()) ? ` · ${cs.filter((c) => c.prazo < Date.now()).length} atrasados` : ''}</p><div className="lista">{cs.map(cartao)}</div></div>
+        ))
+      ) : (
+        <>{!l.length && <p className="dica">Nada aqui.</p>}<div className="lista">{l.slice(0, 150).map(cartao)}</div></>
+      )}
+      {f === 'fila' && !abertos.length && <p className="dica">Nenhum chamado esperando resolução.</p>}
     </>
   )
 }
 
 function ListaInspecoes({ l }: { l: InspecaoOp[] }) {
+  const [f, setF] = useState<'completed' | 'draft'>('completed')
+  const v = l.filter((i) => i.status === f)
+  const SIT: Record<string, string> = { Bom: '🟢', Regular: '🟡', 'Péssimo': '🔴' }
   return (
     <>
-      <h2>📋 Inspeções</h2>
-      {!l.length && <p className="dica">Nenhuma inspeção ainda.</p>}
-      <div className="lista">{l.slice(0, 100).map((i) => (
-        <div key={i.id} className="li"><b>{i.unidade}</b>
-          <small>{i.dia.split('-').reverse().join('/')} · {i.inspetor} · {i.status === 'completed' ? 'concluída' : 'rascunho'} · {i.ambientes} ambientes{i.pessimos ? ` · ${i.pessimos} péssimos` : ''}</small></div>
+      <h2>📋 Inspeções · Time Operação</h2>
+      <Filtros v={f} set={setF} op={[['completed', `Concluídas ${l.filter((i) => i.status === 'completed').length}`], ['draft', `Rascunhos ${l.filter((i) => i.status === 'draft').length}`]]} />
+      {!v.length && <p className="dica">Nada aqui.</p>}
+      <div className="lista">{v.slice(0, 150).map((i) => (
+        <details key={i.id} className="li"><summary><b>{i.unidade}</b>
+          <small>{i.dia.split('-').reverse().join('/')} · {i.inspetor} · {i.ambientes} ambientes{i.regulares ? ` · 🟡 ${i.regulares}` : ''}{i.pessimos ? ` · 🔴 ${i.pessimos}` : ''}{i.fotos.length ? ` · 📷 ${i.fotos.length}` : ''}</small></summary>
+          <div className="det">
+            {i.pdf && <a className="botao" href={i.pdf} target="_blank" rel="noopener noreferrer">📄 Abrir relatório em PDF</a>}
+            {i.resumo?.nivel && <small>Resultado: <b>{i.resumo.nivel}</b>{i.resumo.problemas != null ? ` · ${i.resumo.problemas} problemas` : ''}</small>}
+            {i.rooms.map((r) => (
+              <div key={r.id} className="amb"><b>{SIT[r.situacao ?? ''] ?? '⚪'} {r.name}{r.situacao ? ` · ${r.situacao}` : ''}{r.categoria_problema ? ` · ${r.categoria_problema}` : ''}</b>
+                {r.descricao && <span>{r.descricao}</span>}
+                {(r.findings ?? []).map((o, k) => <small key={k}>• {o.item}: {o.issue}{o.action ? ` → ${o.action}` : ''}{o.priority ? ` (${o.priority})` : ''}</small>)}
+                {i.fotos.some((f2) => f2.room === r.id) && <div className="fotos">{i.fotos.filter((f2) => f2.room === r.id).map((f2) => <Foto key={f2.id} f={{ url: f2.drive! }} t={f2.caption || r.name} />)}</div>}
+              </div>
+            ))}
+            {i.fotos.some((f2) => !f2.room || !i.rooms.some((r) => r.id === f2.room)) && <div className="fotos">{i.fotos.filter((f2) => !f2.room || !i.rooms.some((r) => r.id === f2.room)).map((f2) => <Foto key={f2.id} f={{ url: f2.drive! }} t={f2.caption || 'Foto'} />)}</div>}
+            {i.observacoes.length > 0 && <div className="hist"><b>Observações</b>{i.observacoes.map((o, k) => <div key={k}><small>{o.quem}</small><span>{o.texto}</span></div>)}</div>}
+            {i.conclusao && <p className="caixa">{i.conclusao}</p>}
+          </div>
+        </details>
       ))}</div>
     </>
   )
 }
 
-function ListaReunioes({ l }: { l: NonNullable<Dados['nt']>['reunioes'] }) {
+function Escolas({ dados }: { dados: Dados }) {
+  const [busca, setBusca] = useState('')
+  const q = normal(busca)
+  const pend = dados.pendencias.filter((p) => p.status === 'aberto')
+  const l = dados.unidades.filter((u) => !q || normal(`${u.nome} ${u.bairro ?? ''}`).includes(q))
   return (
     <>
-      <h2>📅 Reuniões</h2>
+      <h2>🏫 Escolas / unidades</h2>
+      <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar escola ou bairro" />
+      {!l.length && <p className="dica">Nenhuma unidade.</p>}
+      <div className="lista">{l.slice(0, 200).map((u) => {
+        const ins = dados.inspecoes.filter((i) => String(i.unit_id) === u.id)
+        const ch = dados.chamados.filter((c) => String(c.unidade_id) === u.id)
+        const pe = pend.filter((p) => String(p.unidade_id) === u.id)
+        return (
+          <details key={u.id} className="li"><summary><b>{u.nome}{u.arquivada ? ' · arquivada' : ''}</b>
+            <small>{u.bairro ? `${u.bairro} · ` : ''}{ins.length} inspeções · {ch.filter((c) => ABERTO(c.status)).length} chamados abertos{pe.length ? ` · 🔁 ${pe.length} reincidências pendentes` : ''}</small></summary>
+            <div className="det">
+              {u.endereco && <small>📍 {u.endereco}{u.tipo ? ` · ${u.tipo}` : ''}</small>}
+              {ins[0] && <small>Última inspeção: {ins[0].dia.split('-').reverse().join('/')} por {ins[0].inspetor}</small>}
+              {pe.map((p) => <small key={p.id}>🔁 {p.ambiente} · {p.categoria_problema} · desde {quando(p.desde)}</small>)}
+              {ch.slice(0, 10).map((c) => <small key={c.id}>🛠️ {c.categoria_problema} · {c.ambiente} · {c.status === 'resolvido' ? 'resolvido' : c.status === 'andamento' ? 'fazendo' : 'aberto'}</small>)}
+            </div>
+          </details>
+        )
+      })}</div>
+    </>
+  )
+}
+
+function ListaReunioes({ l }: { l: ReuniaoNT[] }) {
+  const ST: Record<string, string> = { convidado: 'convidado', pedido: 'pediu para participar', ciente: 'ciente', aceito: 'aceitou', recusado: 'recusou', participando: 'participando' }
+  return (
+    <>
+      <h2>📅 Reuniões e atas · Nosso Time</h2>
       {!l.length && <p className="dica">Nenhuma reunião ainda.</p>}
-      <div className="lista">{l.slice(0, 100).map((r) => (
-        <div key={r.id} className="li"><b>{r.assunto || '(sem assunto)'}</b><small>{quando(r.quando)} · {r.status} · {r.participantes} participantes</small></div>
+      <div className="lista">{l.slice(0, 150).map((r) => (
+        <details key={r.id} className="li"><summary><b>{r.criador_tipo === 'secretario' ? '🟥' : '🟨'} {r.assunto || '(sem assunto)'}</b><small>{quando(r.quando)} · {r.status} · {r.participantes} convidados{r.ata ? ' · 📝 com ata' : ''}</small></summary>
+          <div className="det">
+            <small>Marcada por {r.criador_nome || '—'}{r.local ? ` · 📍 ${r.local}` : ''}</small>
+            {r.link && <a href={r.link} target="_blank" rel="noopener noreferrer">🔗 Link da reunião</a>}
+            {r.pauta && <p>{r.pauta}</p>}
+            {r.convidados.length > 0 && <div className="hist"><b>Convidados</b>{r.convidados.map((c, k) => <div key={k}><small>{c.nome} · {ST[c.status] ?? c.status}</small>{c.justificativa && <span>{c.justificativa}</span>}</div>)}</div>}
+            {r.ata ? <p className="caixa ok">📝 Ata · {quando(r.ata.em)}<br />{r.ata.texto}{r.ata.link && <><br /><a href={r.ata.link} target="_blank" rel="noopener noreferrer">🔗 anexo da ata</a></>}</p> : r.status === 'encerrada' && <p className="caixa ru">Encerrada sem ata.</p>}
+          </div>
+        </details>
       ))}</div>
+    </>
+  )
+}
+
+function ListaAgenda({ l }: { l: AgendaNT[] }) {
+  const agora = Date.now()
+  const [f, setF] = useState<'prox' | 'passado'>('prox')
+  const v = f === 'prox' ? l.filter((x) => x.quando >= agora - 36e5).reverse() : l.filter((x) => x.quando < agora - 36e5)
+  return (
+    <>
+      <h2>🗓️ Agenda · Nosso Time</h2>
+      <Filtros v={f} set={setF} op={[['prox', 'Próximos'], ['passado', 'Passados']]} />
+      {!v.length && <p className="dica">Nada na agenda.</p>}
+      <div className="lista">{v.slice(0, 150).map((x) => <details key={x.id} className="li"><summary><b>{x.titulo}</b><small>{quando(x.quando)}{x.local ? ` · 📍 ${x.local}` : ''}{x.tipo ? ` · ${x.tipo}` : ''}</small></summary><div className="det">{x.obs && <p>{x.obs}</p>}<small>Por {x.por_nome || '—'}</small></div></details>)}</div>
+    </>
+  )
+}
+
+function Estrutura({ nt }: { nt: Dados['nt'] }) {
+  if (!nt) return <p className="dica">Carregando…</p>
+  return (
+    <>
+      <h2>🧭 Setores</h2>
+      {!nt.setores.length ? <p className="dica">Nenhum setor criado.</p> : <div className="chips">{nt.setores.map((x) => <span key={x} className="chip">{x}</span>)}</div>}
+      <h2>🧱 Meus blocos (painel do cliente)</h2>
+      {!nt.blocos.length ? <p className="dica">Nenhum bloco.</p> : <div className="lista">{nt.blocos.map((b) => <div key={b.id} className="li"><b>{b.tipo === 'video' ? '📹' : b.tipo === 'pagina' ? '🖥️' : '🔗'} {b.titulo}</b><small>{b.quem === 'nucleo' ? 'só o Núcleo' : 'todos'} · <a href={b.url} target="_blank" rel="noopener noreferrer">abrir</a></small></div>)}</div>}
+      <h2>📨 Pedidos de outras secretarias</h2>
+      {!nt.pedidos.length ? <p className="dica">Nenhum pedido recebido.</p> : <div className="lista">{nt.pedidos.map((x) => <details key={x.id} className="li"><summary><b>{x.titulo}</b><small>de {x.de_nome || '—'} · {x.status} · {quando(x.criado_em)}</small></summary><div className="det">{x.descricao && <p>{x.descricao}</p>}<small>Por {x.criador_nome}{x.prazo ? ` · prazo ${quando(x.prazo)}` : ''}</small>{x.resposta && <p className="caixa">{x.resposta}</p>}</div></details>)}</div>}
     </>
   )
 }
@@ -451,7 +604,7 @@ export function AoVivo({ clientes, abrir }: { clientes: Cliente[]; abrir: (cli: 
 }
 
 /* ------------------------------------------------------------------ Registro de acessos do ADM (LGPD) */
-const NOME_AREA: Record<string, string> = { resumo: 'Quadros', pessoas: 'Pessoas', comandos: 'Comandos', chamados: 'Chamados', inspecoes: 'Inspeções', reunioes: 'Reuniões', conversas: 'Conversas (números)', mais: 'Espaço, convites e lixeira', espaco: 'Espaço usado', ajustes: 'Ajustes' }
+const NOME_AREA: Record<string, string> = { resumo: 'Quadros', pessoas: 'Pessoas', comandos: 'Comandos', chamados: 'Chamados', inspecoes: 'Inspeções', reunioes: 'Reuniões', conversas: 'Conversas (números)', escolas: 'Escolas', agenda: 'Agenda', estrutura: 'Setores, blocos e pedidos', mais: 'Espaço, convites e lixeira', espaco: 'Espaço usado', ajustes: 'Ajustes' }
 export function Registro() {
   const [l, setL] = useState<Acesso[] | null>(null)
   const [erro, setErro] = useState('')
