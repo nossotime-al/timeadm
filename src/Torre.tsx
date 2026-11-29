@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  DONO, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
+  DONO, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
   inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
 } from './lib'
@@ -150,6 +150,11 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
       <div><b>{cli.nome}</b><small>Nosso Time {marcaDe(cli)} · {cli.status === 'ativo' ? '● ativo' : cli.status === 'suspenso' ? '⏸️ suspenso' : '● implantando'}</small></div>
       <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
       <button className="quieto" title="Novo cliente" onClick={novoCliente}>＋</button>
+      <div className="entrar-telas">
+        <small>Entrar nas telas do cliente, como ADM</small>
+        {(cli.modulos.inspecao || cli.modulos.chamados) && <a className="btn" href={`${SITE_OPERACAO}?orgao=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Time Operação')}>Time Operação</a>}
+        {nt && <a className="btn" href={`${SITE_NOSSOTIME}?inst=${encodeURIComponent(instituicaoDe(cli))}&org=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Nosso Time')}>Nosso Time</a>}
+      </div>
     </div>
   )
 
