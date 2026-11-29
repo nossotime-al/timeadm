@@ -103,6 +103,22 @@ export function nomeDaMarca(nome = ''): string {
 }
 export const marcaDe = (c: Cliente) => c.marca_nome || nomeDaMarca(c.prefeitura || c.nome)
 
+/**
+ * Pedido do dono (29/11): o cliente é a Prefeitura de Maceió, com as secretarias ativas (Educação/SEMED e Saúde)
+ * dentro dela, tudo voltado para o Prefeito. Corrige sozinho o cadastro antigo (que tinha a SEMED como Secretaria Única).
+ */
+const DA_PREFEITURA_MACEIO = ['semed-maceio', 'sms-maceio']
+export async function corrigirMaceio(l: Cliente[]): Promise<Cliente[]> {
+  const out: Cliente[] = []
+  for (const c of l) {
+    if (DA_PREFEITURA_MACEIO.includes(c.id) && (c.modelo !== 'prefeitura' || c.prefeitura !== 'Prefeitura de Maceió' || c.instituicao !== 'prefeitura-maceio')) {
+      const n: Cliente = { ...c, modelo: 'prefeitura', prefeitura: 'Prefeitura de Maceió', instituicao: 'prefeitura-maceio', marca_nome: c.marca_nome || 'Maceió', modulos: { ...c.modulos, nosso_time: true } }
+      try { await salvarCliente(n); out.push(n) } catch { out.push(c) }
+    } else out.push(c)
+  }
+  return out
+}
+
 /** Grava o cliente no Time ADM e espelha o que os apps leem em orgaos/{id}/config. */
 export async function salvarCliente(c: Cliente) {
   const m = MODELOS.find((x) => x.id === c.modelo)!
@@ -122,7 +138,7 @@ export async function salvarCliente(c: Cliente) {
       [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/nome`]: c.nome,
       [`instituicoes/${instituicaoDe(c)}/config/orgaos/${c.id}`]: c.nome,
       [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/suspenso`]: c.status === 'suspenso',
-      ...(c.id === 'semed-maceio' ? {} : { [`instituicoes/${instituicaoDe(c)}/config/nome`]: c.prefeitura || c.nome }),
+      [`instituicoes/${instituicaoDe(c)}/config/nome`]: c.prefeitura || c.nome,
     } : {}),
   }))
 }
