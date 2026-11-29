@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
+import { EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { get, getDatabase, ref, remove, set, update } from 'firebase/database'
 import { getDownloadURL, getMetadata, getStorage, listAll, ref as sref, uploadBytes, type StorageReference } from 'firebase/storage'
 import cfg from './firebase.config.json'
@@ -25,6 +25,12 @@ export const ehDono = (u: User | null) => Boolean(u && u.email === DONO && u.ema
 export const aoMudarSessao = (f: (u: User | null) => void) => onAuthStateChanged(auth, f)
 export const entrar = (email: string, senha: string) => comTrava(email, () => signInWithEmailAndPassword(auth, email.trim(), senha))
 export const sair = () => signOut(auth)
+/** Confirma a senha do dono antes de ações graves (suspender cliente). */
+export async function confirmarSenha(senha: string) {
+  const u = auth.currentUser
+  if (!u?.email) throw new Error('Entre de novo.')
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, senha))
+}
 export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
 
 /* --------------------------------------------------------------- modelos prontos (matrizes) */
@@ -38,7 +44,7 @@ export type ModeloId = 'secretaria' | 'prefeitura' | 'governo'
 export const MODELOS: { id: ModeloId; numero: number; nome: string; desc: string; ativo: boolean; modulos: Modulo[] }[] = [
   { id: 'secretaria', numero: 3, nome: 'Secretaria Única', desc: 'Uma pasta isolada (ex.: SEMED). Abre direto em Inspeção e Chamados, com as unidades ligadas à pasta.', ativo: true, modulos: ['inspecao', 'chamados'] },
   { id: 'prefeitura', numero: 1, nome: 'Prefeitura (várias secretarias)', desc: 'Gabinete vê todas as pastas; cada secretaria opera isolada. Crie uma secretaria por vez dentro da prefeitura.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
-  { id: 'governo', numero: 2, nome: 'Governo do Estado', desc: 'Escopo futuro (Manual v17.1). Ainda não disponível.', ativo: false, modulos: [] },
+  { id: 'governo', numero: 2, nome: 'Governo do Estado', desc: 'Gabinete do Governador vê todos os órgãos do Estado; cada secretaria estadual opera isolada. Uma logo só: a do Governo. Crie um órgão por vez dentro do Governo.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
 ]
 
 /* --------------------------------------------------------------- clientes */
@@ -298,4 +304,96 @@ export function traduzirErro(e: unknown): string {
   if (c.includes('network')) return 'Sem internet agora. Tente de novo.'
   if (/permission.denied|unauthorized/i.test(c + m)) return 'Sem permissão. Só o dono entra no Time ADM.'
   return m
+}
+
+/* --------------------------------------------------------------- visão completa do cliente (só leitura) */
+/*
+ * LGPD: o dono vê o que o cliente vê para administrar, mas
+ *  - senha nunca (só "Redefinir senha");
+ *  - conversas privadas: só números (quantas mensagens, quando), nunca o texto nem os anexos;
+ *  - cada vez que o dono abre uma área de um cliente, fica gravado em timeadm/registro (Registro de acessos).
+ */
+export type AreaAcesso = 'resumo' | 'pessoas' | 'atividade' | 'ajustes' | 'convites' | 'lixeira' | 'espaco'
+export type Acesso = { id: string; cliente: string; cliente_nome: string; area: AreaAcesso | string; em: number; por: string }
+const ultimoRegistro = new Map<string, number>()
+/** Grava o acesso do dono (no máximo 1 por cliente+área a cada 10 min, para não encher). */
+export async function registrarAcesso(c: Pick<Cliente, 'id' | 'nome'>, area: AreaAcesso | string) {
+  const k = c.id + '|' + area, agora = Date.now()
+  if ((ultimoRegistro.get(k) ?? 0) > agora - 600e3) return
+  ultimoRegistro.set(k, agora)
+  const id = `${agora}_${Math.random().toString(36).slice(2, 7)}`
+  await set(ref(db, `timeadm/registro/${id}`), { cliente: c.id, cliente_nome: c.nome, area, em: agora, por: auth.currentUser?.email ?? '' }).catch(() => undefined)
+}
+export async function carregarRegistro(limite = 200): Promise<Acesso[]> {
+  const s = await get(ref(db, 'timeadm/registro'))
+  return Object.entries((s.val() ?? {}) as Record<string, Omit<Acesso, 'id'>>).map(([id, x]) => ({ ...x, id })).sort((a, b) => b.em - a.em).slice(0, limite)
+}
+
+/** Presença: quem está com o app aberto agora e quando foi visto por último (presenca/{uid}). */
+export type Presenca = { online?: boolean; visto_em?: number }
+export async function presencaDoCliente(c: Cliente): Promise<Record<string, Presenca>> {
+  const caminhos = [`orgaos/${c.id}/presenca`]
+  if (c.modulos.nosso_time) caminhos.push(`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/presenca`)
+  const snaps = await Promise.all(caminhos.map((p) => get(ref(db, p)).catch(() => null)))
+  const r: Record<string, Presenca> = {}
+  for (const s of snaps) for (const [uid, p] of Object.entries((s?.val() ?? {}) as Record<string, Presenca>)) {
+    const a = r[uid]
+    r[uid] = { online: Boolean(a?.online || p.online), visto_em: Math.max(a?.visto_em ?? 0, p.visto_em ?? 0) || undefined }
+  }
+  return r
+}
+/** "online" só vale se foi visto nos últimos 5 minutos (protege contra app fechado sem avisar). */
+export const estaOnline = (p?: Presenca) => Boolean(p?.online && (p.visto_em ?? 0) > Date.now() - 5 * 60e3)
+
+/** Chamados das escolas (Time Operação). Sem fotos: só os dados para a lista. */
+export type ChamadoOp = { id: string; unidade_nome: string; ambiente: string; categoria_problema: string; descricao?: string; prioridade: string; status: string; prazo: number; aberto_em: number; aberto_por_nome?: string; responsavel_nome?: string; resolvido_em?: number; reincidente?: boolean }
+export async function chamadosDoCliente(orgao: string): Promise<ChamadoOp[]> {
+  const s = await get(ref(db, `orgaos/${orgao}/chamados`))
+  return Object.entries((s.val() ?? {}) as Record<string, ChamadoOp & { reincidencias?: object }>)
+    .map(([id, x]) => ({ id, unidade_nome: x.unidade_nome, ambiente: x.ambiente, categoria_problema: x.categoria_problema, descricao: x.descricao, prioridade: x.prioridade, status: x.status, prazo: x.prazo, aberto_em: x.aberto_em, aberto_por_nome: x.aberto_por_nome, responsavel_nome: x.responsavel_nome, resolvido_em: x.resolvido_em, reincidente: Boolean(x.reincidencias && Object.keys(x.reincidencias).length) }))
+    .sort((a, b) => b.aberto_em - a.aberto_em)
+}
+
+/** Inspeções (Time Operação): unidade, dia, quem fez e quantos ambientes péssimos. */
+export type InspecaoOp = { id: string; unidade: string; dia: string; inspetor: string; status: string; pessimos: number; ambientes: number }
+export async function inspecoesDoCliente(orgao: string): Promise<InspecaoOp[]> {
+  const [i, u] = await Promise.all([get(ref(db, `orgaos/${orgao}/inspecoes`)), get(ref(db, `orgaos/${orgao}/unidades`)).catch(() => null)])
+  const un = (u?.val() ?? {}) as Record<string, { name?: string }>
+  type V = { unit_id?: number | string; inspected_on?: string; inspector?: string; status?: string; rooms?: { situacao?: string }[] }
+  return Object.entries((i.val() ?? {}) as Record<string, V>).map(([id, v]) => ({
+    id, unidade: un[String(v.unit_id)]?.name ?? '—', dia: v.inspected_on ?? '', inspetor: v.inspector ?? '', status: v.status ?? '',
+    pessimos: (v.rooms ?? []).filter((r) => r?.situacao === 'Péssimo').length, ambientes: (v.rooms ?? []).length,
+  })).sort((a, b) => b.dia.localeCompare(a.dia))
+}
+
+/** Lixeira (30 dias) do Time Operação: só título e quem excluiu. */
+export type ItemLixeira = { id: string; titulo: string; tipo: string; excluido_nome?: string; excluido_em: number }
+export async function lixeiraDoCliente(orgao: string): Promise<ItemLixeira[]> {
+  const s = await get(ref(db, `orgaos/${orgao}/lixeira`)).catch(() => null)
+  return Object.entries((s?.val() ?? {}) as Record<string, ItemLixeira>).map(([id, x]) => ({ id, titulo: x.titulo, tipo: x.tipo, excluido_nome: x.excluido_nome, excluido_em: x.excluido_em }))
+    .sort((a, b) => b.excluido_em - a.excluido_em)
+}
+
+/* --------------------------------------------------------------- Nosso Time do cliente (só leitura) */
+const baseNT = (c: Pick<Cliente, 'id' | 'prefeitura'>) => `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
+export type ItemNT = { id: string; titulo: string; nivel?: string; status: string; criado_em: number; prazo?: number; atualizado_em?: number }
+export type ReuniaoNT = { id: string; assunto: string; quando: number; status: string; participantes: number }
+/** Comandos/chamados, reuniões, lixeira e conversas (só números: o texto das conversas nunca é lido). */
+export async function atividadeNT(c: Cliente) {
+  const b = baseNT(c)
+  const [it, re, lx, cm] = await Promise.all([`${b}/itens`, `${b}/reunioes`, `${b}/lixeira`, `${b}/chats_meta`].map((p) => get(ref(db, p)).catch(() => null)))
+  const itens: ItemNT[] = Object.entries((it?.val() ?? {}) as Record<string, ItemNT>)
+    .map(([id, x]) => ({ id, titulo: x.titulo, nivel: x.nivel, status: x.status, criado_em: x.criado_em, prazo: x.prazo, atualizado_em: x.atualizado_em }))
+    .sort((a, b2) => (b2.atualizado_em ?? b2.criado_em) - (a.atualizado_em ?? a.criado_em))
+  const reunioes: ReuniaoNT[] = Object.entries((re?.val() ?? {}) as Record<string, { assunto?: string; quando?: number; status?: string; participantes?: object }>)
+    .map(([id, x]) => ({ id, assunto: x.assunto ?? '', quando: x.quando ?? 0, status: x.status ?? '', participantes: x.participantes ? Object.keys(x.participantes).length : 0 }))
+    .sort((a, b2) => b2.quando - a.quando)
+  const lixeira = Object.entries((lx?.val() ?? {}) as Record<string, { titulo?: string; assunto?: string; excluido_em?: number; em?: number }>)
+    .map(([id, x]) => ({ id, titulo: x.titulo ?? x.assunto ?? id, excluido_em: x.excluido_em ?? x.em ?? 0 }))
+  const meta = Object.values((cm?.val() ?? {}) as Record<string, { qtd?: number; em?: number }>)
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0)
+  return {
+    itens, reunioes, lixeira,
+    conversas: { pares: meta.length, mensagens: meta.reduce((n, x) => n + (x.qtd ?? 0), 0), ativasHoje: meta.filter((x) => (x.em ?? 0) >= hoje.getTime()).length, disponivel: Boolean(cm?.exists()) },
+  }
 }
