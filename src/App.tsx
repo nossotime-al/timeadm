@@ -119,25 +119,33 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
 /* ------------------------------------------------------------------ convite master (link aparece uma vez) */
 function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [link, setLink] = useState('')
+  const [app, setApp] = useState<'op' | 'nt'>('op')
+  const nomeApp = app === 'op' ? 'Time Operação' : `Nosso Time ${marcaDe(c)}`
   const [nome, setNome] = useState('')
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
   if (link) return (
     <div className="convite-pronto">
-      <p><b>Link do 1º ADM de {c.nome}</b> (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
+      <p><b>Link do 1º ADM de {c.nome} no {nomeApp}</b> (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
       <code>{link}</code>
       <div className="linha">
         <button className="primario" onClick={async () => { await navigator.clipboard.writeText(link).catch(() => undefined); setCopiado(true) }}>{copiado ? '✓ Copiado' : 'Copiar link'}</button>
-        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent('Seu acesso de ADM ao Time Operação (uso único, vence em 72 h): ' + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso de ADM ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
         <button onClick={() => { setLink(''); setNome('') }}>Fechar</button>
       </div>
     </div>
   )
   return (
     <div className="linha quebra">
+      {c.modulos.nosso_time && (
+        <div className="chips">
+          <button className={'chip' + (app === 'op' ? ' on' : '')} onClick={() => setApp('op')}>Time Operação</button>
+          <button className={'chip' + (app === 'nt' ? ' on' : '')} onClick={() => setApp('nt')}>Nosso Time</button>
+        </div>
+      )}
       <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" />
       <button className="primario" onClick={async () => {
-        try { setLink(await criarConviteMaster(c.id, nome.trim())); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
+        try { setLink(await criarConviteMaster(c, app, nome.trim())); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
       }}>✉️ Gerar convite master</button>
       {erro && <p className="erro">{erro}</p>}
     </div>
@@ -255,7 +263,7 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
   const [erro, setErro] = useState('')
   async function carregar() {
     try {
-      const l = await Promise.all(clientes.map(async (cli) => (await carregarConvites(cli.id)).map((c) => ({ ...c, cli }))))
+      const l = await Promise.all(clientes.map(async (cli) => (await carregarConvites(cli)).map((c) => ({ ...c, cli }))))
       setTodos(l.flat().sort((a, b) => b.criado_em - a.criado_em))
     } catch (x) { setErro(traduzirErro(x)) }
   }
@@ -277,12 +285,12 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
           <article key={c.cli.id + c.hash} className="cartao-cli">
             <div className="cli-info">
               <b>{c.cli.nome}</b>
-              <span className="dica">{c.role === 'adm_operacao' ? 'ADM' : c.role === 'inspetor' ? 'Inspetor(a)' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
+              <span className="dica">{c.app === 'nt' ? 'Nosso Time · ' : 'Time Operação · '}{c.role === 'adm_operacao' ? 'ADM' : c.role === 'secretario' ? 'Secretário(a), ADM' : c.role === 'inspetor' ? 'Inspetor(a)' : c.app === 'nt' ? 'Membro' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
               <span className={'status ' + (s === 'valendo' ? 'st-imp' : s === 'usado' ? 'st-ok' : 'st-sus')}>● {s === 'valendo' ? `Valendo até ${quando(c.expira_em)}` : s === 'usado' ? `Usado ${quando(c.usado_em)}` : s === 'vencido' ? 'Vencido' : 'Revogado'}</span>
             </div>
             <div className="linha">
-              {s === 'valendo' && <button className="suspender" onClick={async () => { await revogarConvite(c.cli.id, c.hash); await carregar() }}>Revogar</button>}
-              {s !== 'valendo' && s !== 'usado' && <button className="quieto" onClick={async () => { await apagarConvite(c.cli.id, c.hash); await carregar() }}>Apagar</button>}
+              {s === 'valendo' && <button className="suspender" onClick={async () => { await revogarConvite(c.cli, c); await carregar() }}>Revogar</button>}
+              {s !== 'valendo' && s !== 'usado' && <button className="quieto" onClick={async () => { await apagarConvite(c.cli, c); await carregar() }}>Apagar</button>}
             </div>
           </article>
         )

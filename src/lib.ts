@@ -18,6 +18,7 @@ const storage = getStorage(app)
 
 export const DONO = 'bene.jr84@gmail.com'
 export const SITE_OPERACAO = 'https://timeoperacao.site/'
+export const SITE_NOSSOTIME = 'https://nossotime.site/'
 export const ehDono = (u: User | null) => Boolean(u && u.email === DONO && u.emailVerified)
 
 export const aoMudarSessao = (f: (u: User | null) => void) => onAuthStateChanged(auth, f)
@@ -48,7 +49,8 @@ export type Cliente = {
   marca_nome?: string
 }
 export type Usuario = { uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
-export type Convite = { hash: string; role: string; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
+export type App = 'op' | 'nt'
+export type Convite = { app: App; hash: string; role: string; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
 
 /** Identificador do órgão a partir do nome: "SEMED Maceió" → "semed-maceio". */
 export const slug = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
@@ -93,7 +95,12 @@ export async function salvarCliente(c: Cliente) {
     [`orgaos/${c.id}/config/suspenso`]: c.status === 'suspenso',
     [`orgaos/${c.id}/config/prefeitura`]: c.prefeitura ?? null,
     [`orgaos/${c.id}/config/marca_nome`]: marcaDe(c),
-    ...(c.modulos.nosso_time ? { [`instituicoes/${instituicaoDe(c)}/config/marca_nome`]: marcaDe(c) } : {}),
+    ...(c.modulos.nosso_time ? {
+      [`instituicoes/${instituicaoDe(c)}/config/marca_nome`]: marcaDe(c),
+      [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/nome`]: c.nome,
+      [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/suspenso`]: c.status === 'suspenso',
+      ...(c.id === 'semed-maceio' ? {} : { [`instituicoes/${instituicaoDe(c)}/config/nome`]: c.prefeitura || c.nome }),
+    } : {}),
   }))
 }
 
@@ -150,23 +157,33 @@ async function resumo(t: string) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))
   return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 }
-/** Convite master: o 1º ADM do cliente. Uso único, vence em 72 h, pode ser revogado. */
-export async function criarConviteMaster(orgao: string, nome = '', horas: 48 | 72 = 72): Promise<string> {
+const caminhoConvites = (app: App, c: Pick<Cliente, 'id' | 'prefeitura'>) =>
+  app === 'op' ? `orgaos/${c.id}/convites` : `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/convites`
+
+/** Convite master: o 1º ADM do cliente, no Time Operação (op) ou no Nosso Time (nt). Uso único, vence em 72 h, pode ser revogado. */
+export async function criarConviteMaster(c: Cliente, app: App, nome = '', horas: 48 | 72 = 72): Promise<string> {
   const b = crypto.getRandomValues(new Uint8Array(24))
   const token = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   const agora = Date.now()
-  await set(ref(db, `orgaos/${orgao}/convites/${await resumo(token)}`), limpo({
-    role: 'adm_operacao', escopo_tela: 'ambos', criado_por: auth.currentUser?.uid, criado_em: agora, expira_em: agora + horas * 3600e3,
-    usado: false, revogado: false, nome_sugerido: nome || undefined, master: true,
+  const base = { criado_por: auth.currentUser?.uid, criado_em: agora, expira_em: agora + horas * 3600e3, usado: false, revogado: false, nome_sugerido: nome || undefined, master: true }
+  await set(ref(db, `${caminhoConvites(app, c)}/${await resumo(token)}`), limpo(app === 'op'
+    ? { ...base, role: 'adm_operacao', escopo_tela: 'ambos' }
+    : { ...base, tipo: 'secretario' }))
+  return app === 'op'
+    ? `${SITE_OPERACAO}?convite=${token}&orgao=${c.id}`
+    : `${SITE_NOSSOTIME}?convite=${token}&inst=${instituicaoDe(c)}&org=${c.id}`
+}
+export async function carregarConvites(c: Cliente): Promise<Convite[]> {
+  const apps: App[] = c.modulos.nosso_time ? ['op', 'nt'] : ['op']
+  const l = await Promise.all(apps.map(async (app) => {
+    const s = await get(ref(db, caminhoConvites(app, c))).catch(() => null)
+    return Object.entries((s?.val() ?? {}) as Record<string, Omit<Convite, 'hash' | 'app'> & { tipo?: string }>)
+      .map(([hash, x]) => ({ ...x, role: x.role ?? x.tipo ?? '', app, hash }))
   }))
-  return `${SITE_OPERACAO}?convite=${token}&orgao=${orgao}`
+  return l.flat().sort((a, b) => b.criado_em - a.criado_em)
 }
-export async function carregarConvites(orgao: string): Promise<Convite[]> {
-  const s = await get(ref(db, `orgaos/${orgao}/convites`))
-  return Object.entries((s.val() ?? {}) as Record<string, Omit<Convite, 'hash'>>).map(([hash, c]) => ({ ...c, hash })).sort((a, b) => b.criado_em - a.criado_em)
-}
-export const revogarConvite = (orgao: string, hash: string) => set(ref(db, `orgaos/${orgao}/convites/${hash}/revogado`), true)
-export const apagarConvite = (orgao: string, hash: string) => remove(ref(db, `orgaos/${orgao}/convites/${hash}`))
+export const revogarConvite = (c: Cliente, x: Convite) => set(ref(db, `${caminhoConvites(x.app, c)}/${x.hash}/revogado`), true)
+export const apagarConvite = (c: Cliente, x: Convite) => remove(ref(db, `${caminhoConvites(x.app, c)}/${x.hash}`))
 export const situacaoConvite = (c: Convite) => c.usado ? 'usado' : c.revogado ? 'revogado' : c.expira_em < Date.now() ? 'vencido' : 'valendo'
 
 export async function carregarUsuarios(orgao: string): Promise<Usuario[]> {
