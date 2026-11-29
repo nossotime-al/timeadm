@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
+import { EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { get, getDatabase, ref, remove, set, update } from 'firebase/database'
 import { getDownloadURL, getMetadata, getStorage, listAll, ref as sref, uploadBytes, type StorageReference } from 'firebase/storage'
 import cfg from './firebase.config.json'
@@ -25,6 +25,12 @@ export const ehDono = (u: User | null) => Boolean(u && u.email === DONO && u.ema
 export const aoMudarSessao = (f: (u: User | null) => void) => onAuthStateChanged(auth, f)
 export const entrar = (email: string, senha: string) => comTrava(email, () => signInWithEmailAndPassword(auth, email.trim(), senha))
 export const sair = () => signOut(auth)
+/** Confirma a senha do dono antes de ações graves (suspender cliente). */
+export async function confirmarSenha(senha: string) {
+  const u = auth.currentUser
+  if (!u?.email) throw new Error('Entre de novo.')
+  await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, senha))
+}
 export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
 
 /* --------------------------------------------------------------- modelos prontos (matrizes) */
@@ -38,7 +44,7 @@ export type ModeloId = 'secretaria' | 'prefeitura' | 'governo'
 export const MODELOS: { id: ModeloId; numero: number; nome: string; desc: string; ativo: boolean; modulos: Modulo[] }[] = [
   { id: 'secretaria', numero: 3, nome: 'Secretaria Única', desc: 'Uma pasta isolada (ex.: SEMED). Abre direto em Inspeção e Chamados, com as unidades ligadas à pasta.', ativo: true, modulos: ['inspecao', 'chamados'] },
   { id: 'prefeitura', numero: 1, nome: 'Prefeitura (várias secretarias)', desc: 'Gabinete vê todas as pastas; cada secretaria opera isolada. Crie uma secretaria por vez dentro da prefeitura.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
-  { id: 'governo', numero: 2, nome: 'Governo do Estado', desc: 'Escopo futuro (Manual v17.1). Ainda não disponível.', ativo: false, modulos: [] },
+  { id: 'governo', numero: 2, nome: 'Governo do Estado', desc: 'Gabinete do Governador vê todos os órgãos do Estado; cada secretaria estadual opera isolada. Uma logo só: a do Governo. Crie um órgão por vez dentro do Governo.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
 ]
 
 /* --------------------------------------------------------------- clientes */

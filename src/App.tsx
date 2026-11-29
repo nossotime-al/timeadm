@@ -3,18 +3,19 @@ import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
 import { BotaoAparencia } from './Aparencia'
+import { AoVivo, Registro, Torre, type Foco } from './Torre'
 import type { User } from 'firebase/auth'
 import {
-  DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConvite, NIVEIS_CONVITE,
-  ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, mudarAtivo, numerosDoCliente, auditoriaNT, espacoUsado, tamanho, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
-  type Cliente, type Convite, type ModeloId, type Status, type Usuario,
+  MODELOS, MODULOS, aoMudarSessao, confirmarSenha, apagarConvite, carregarClientes, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
+  type Cliente, type Convite, type ModeloId, type Status,
 } from './lib'
 
 /*
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'clientes' | 'modelos' | 'convites' | 'auditoria'
+type Aba = 'clientes' | 'aovivo' | 'convites' | 'modelos' | 'registro'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -74,6 +75,7 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
   const [ocupado, setOcupado] = useState(false)
   const m = MODELOS.find((x) => x.id === modelo)!
   const idFinal = mexeuId ? id : slug(nome)
+  const grupo = modelo === 'prefeitura' || modelo === 'governo'
   return (
     <section className="painel form">
       <div className="linha"><h2>Novo cliente</h2><button className="quieto" onClick={() => fechar()}>✕</button></div>
@@ -82,15 +84,15 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
         <button key={x.id} disabled={!x.ativo} className={'chip' + (modelo === x.id ? ' on' : '')} onClick={() => setModelo(x.id)}>{x.nome}{!x.ativo && ' (futuro)'}</button>
       ))}</div>
       <p className="dica">{m.desc}</p>
-      {modelo === 'prefeitura' && (
+      {grupo && (
         <>
-          <p className="rot">Prefeitura</p>
-          <input value={prefeitura} onChange={(e) => setPrefeitura(e.target.value)} placeholder="Ex.: Prefeitura de Maceió" list="prefs" />
+          <p className="rot">{modelo === 'governo' ? 'Governo' : 'Prefeitura'}</p>
+          <input value={prefeitura} onChange={(e) => setPrefeitura(e.target.value)} placeholder={modelo === 'governo' ? 'Ex.: Governo de Alagoas' : 'Ex.: Prefeitura de Maceió'} list="prefs" />
           <datalist id="prefs">{prefeituras.map((p) => <option key={p} value={p} />)}</datalist>
         </>
       )}
-      <p className="rot">{modelo === 'prefeitura' ? 'Secretaria / órgão' : 'Nome do cliente'}</p>
-      <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={modelo === 'prefeitura' ? 'Ex.: Secretaria de Saúde de Maceió' : 'Ex.: SEMED Arapiraca'} />
+      <p className="rot">{grupo ? 'Secretaria / órgão' : 'Nome do cliente'}</p>
+      <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={modelo === 'governo' ? 'Ex.: Secretaria de Estado da Educação' : modelo === 'prefeitura' ? 'Ex.: Secretaria de Saúde de Maceió' : 'Ex.: SEMED Arapiraca'} />
       <p className="rot">Endereço interno</p>
       <input value={idFinal} onChange={(e) => { setMexeuId(true); setId(slug(e.target.value)) }} />
       <p className="dica">Vai no link do convite (?orgao={idFinal || '…'}). Não muda depois.</p>
@@ -100,14 +102,14 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
       <button className="primario" disabled={ocupado} onClick={async () => {
         setErro('')
         if (nome.trim().length < 3) return setErro('Escreva o nome.')
-        if (modelo === 'prefeitura' && prefeitura.trim().length < 3) return setErro('Escreva a prefeitura.')
+        if (grupo && prefeitura.trim().length < 3) return setErro(modelo === 'governo' ? 'Escreva o governo.' : 'Escreva a prefeitura.')
         if (idFinal.length < 3) return setErro('Endereço interno muito curto.')
         setOcupado(true)
         try {
           if (await existeOrgao(idFinal)) throw new Error('Já existe um cliente com esse endereço interno. Mude o nome ou o endereço.')
           const c: Cliente = {
             id: idFinal, nome: nome.trim(), modelo, status: 'implantando', criado_em: Date.now(),
-            modulos: Object.fromEntries(m.modulos.map((x) => [x, true])), prefeitura: modelo === 'prefeitura' ? prefeitura.trim() : undefined,
+            modulos: Object.fromEntries(m.modulos.map((x) => [x, true])), prefeitura: grupo ? prefeitura.trim() : undefined,
           }
           if (logo) c.logo_url = await enviarLogo(c.id, logo)
           await salvarCliente(c)
@@ -170,6 +172,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 /* ------------------------------------------------------------------ cartão do cliente */
 function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void }) {
   const [modo, setModo] = useState<'' | 'logo' | 'modulos' | 'convite'>('')
+  const [senhaSusp, setSenhaSusp] = useState<string | null>(null)
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const m = MODELOS.find((x) => x.id === c.modelo)
@@ -223,7 +226,19 @@ function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; ao
             </label>
           ))}
           {c.status === 'implantando' && <button disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>Marcar como ativo</button>}
-          {c.status !== 'suspenso' && <button className="suspender" disabled={ocupado} onClick={() => { if (confirm(`Suspender ${c.nome}? Ninguém desse cliente entra até você reativar. Os dados ficam guardados.`)) void gravar({ ...c, status: 'suspenso' }) }}>⏸️ Suspender cliente</button>}
+          {c.status !== 'suspenso' && senhaSusp === null && <button className="suspender" disabled={ocupado} onClick={() => setSenhaSusp('')}>⏸️ Suspender cliente</button>}
+          {c.status !== 'suspenso' && senhaSusp !== null && (
+            <form className="confirma-senha" onSubmit={async (e) => {
+              e.preventDefault(); setErro('')
+              if (!senhaSusp) return setErro('Digite a sua senha.')
+              setOcupado(true)
+              try { await confirmarSenha(senhaSusp); setSenhaSusp(null); await gravar({ ...c, status: 'suspenso' }) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
+            }}>
+              <p className="dica">Suspender <b>{c.nome}</b>? Ninguém desse cliente entra até você reativar. Os dados ficam guardados. Para confirmar, digite a <b>sua senha</b>.</p>
+              <input type="password" autoComplete="current-password" placeholder="Sua senha" value={senhaSusp} onChange={(e) => setSenhaSusp(e.target.value)} autoFocus />
+              <div className="linha"><button className="suspender" disabled={ocupado}>⏸️ Confirmar suspensão</button><button type="button" className="quieto" onClick={() => setSenhaSusp(null)}>Cancelar</button></div>
+            </form>
+          )}
         </div>
       )}
       {erro && <p className="erro">{erro}</p>}
@@ -232,26 +247,6 @@ function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; ao
 }
 
 /* ------------------------------------------------------------------ abas */
-function Clientes({ clientes, setClientes, novo, setNovo }: { clientes: Cliente[]; setClientes: (f: (l: Cliente[]) => Cliente[]) => void; novo: ModeloId | null; setNovo: (m: ModeloId | null) => void }) {
-  const prefeituras = [...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]
-  const grupos = new Map<string, Cliente[]>()
-  for (const c of clientes) { const k = c.prefeitura || ''; grupos.set(k, [...(grupos.get(k) ?? []), c]) }
-  return (
-    <>
-      {novo ? <NovoCliente modeloInicial={novo} prefeituras={prefeituras} fechar={(c) => { setNovo(null); if (c) setClientes((l) => [...l, c].sort((a, b) => a.nome.localeCompare(b.nome))) }} />
-        : <button className="primario largo" onClick={() => setNovo('secretaria')}>＋ Novo cliente</button>}
-      <p className="secao">Clientes</p>
-      {!clientes.length && <p className="painel dica">Nenhum cliente ainda.</p>}
-      {[...grupos].map(([pref, cs]) => (
-        <div key={pref} className="grupo">
-          {pref && <p className="secao sub">{pref}</p>}
-          {cs.map((c) => <CartaoCliente key={c.id} c={c} todos={clientes} aoMudar={(n) => setClientes((l) => l.map((x) => (x.id === n.id ? n : x)))} />)}
-        </div>
-      ))}
-    </>
-  )
-}
-
 function Modelos({ usar }: { usar: (m: ModeloId) => void }) {
   return (
     <>
@@ -314,105 +309,13 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
   )
 }
 
-function Auditoria({ clientes }: { clientes: Cliente[] }) {
-  const [sel, setSel] = useState(clientes[0]?.id ?? '')
-  const [nums, setNums] = useState<Awaited<ReturnType<typeof numerosDoCliente>> | null>(null)
-  const [usuarios, setUsuarios] = useState<Usuario[] | null>(null)
-  const [aviso, setAviso] = useState('')
-  const [erro, setErro] = useState('')
-  async function carregar() {
-    if (!sel) return
-    setNums(null); setUsuarios(null); setErro('')
-    try { const [n, u] = await Promise.all([numerosDoCliente(sel), carregarUsuarios(sel)]); setNums(n); setUsuarios(u) } catch (x) { setErro(traduzirErro(x)) }
-  }
-  const cli = clientes.find((x) => x.id === sel)
-  const [nt, setNt] = useState<Awaited<ReturnType<typeof auditoriaNT>> | null>(null)
-  const [esp, setEsp] = useState<Awaited<ReturnType<typeof espacoUsado>> | null>(null)
-  const [contando, setContando] = useState(-1)
-  useEffect(() => { void carregar(); setEsp(null); setNt(null); if (cli?.modulos.nosso_time) void auditoriaNT(cli).then(setNt).catch(() => undefined) }, [sel])
-  return (
-    <>
-      <p className="secao">Auditoria</p>
-      <div className="chips">{clientes.map((c) => <button key={c.id} className={'chip' + (sel === c.id ? ' on' : '')} onClick={() => setSel(c.id)}>{c.nome}</button>)}</div>
-      {erro && <p className="erro">{erro}</p>}
-      {aviso && <p className="ok-txt" onClick={() => setAviso('')}>{aviso}</p>}
-      {nums && (
-        <div className="kpis">
-          <div><b>{nums.usuarios}</b><span>Usuários ativos</span></div>
-          <div><b>{nums.inspecoes}</b><span>Vistorias</span></div>
-          <div><b className="laranja">{nums.chamadosAbertos}</b><span>Chamados abertos</span></div>
-          <div><b className="verde">{nums.chamadosResolvidos}</b><span>Resolvidos</span></div>
-        </div>
-      )}
-      {usuarios && <p className="secao">🛠️ Time Operação · pessoas</p>}
-      {usuarios?.map((u) => (
-        <article key={u.uid} className="cartao-cli">
-          <div className="cli-info">
-            <b>{u.nome || '(sem nome)'}</b>
-            <span className="dica">{u.email} · {u.role === 'adm_operacao' ? 'ADM' : u.role === 'inspetor' ? 'Inspetor(a)' : 'Operador(a) de chamados'} · desde {quando(u.criado_em)}</span>
-            <span className={'status ' + (u.ativo ? 'st-ok' : 'st-sus')}>● {u.ativo ? 'Ativo' : 'Desativado'}</span>
-          </div>
-          <div className="linha">
-            <button onClick={async () => { try { await redefinirSenha(u.email); setAviso(`Link de nova senha enviado para ${u.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button>
-            {u.email !== DONO && <button className={u.ativo ? 'suspender' : 'reativar'} onClick={async () => { await mudarAtivo(sel, u.uid, !u.ativo); await carregar() }}>{u.ativo ? 'Desativar' : 'Reativar'}</button>}
-          </div>
-        </article>
-      ))}
-      {cli && (
-        <section className="painel">
-          <p className="secao">📦 Espaço usado</p>
-          {esp ? (
-            <div className="kpis">
-              <div><b>{tamanho(esp.bytes)}</b><span>Fotos e arquivos ({esp.arquivos}{esp.parcial ? '+' : ''})</span></div>
-              <div><b>{tamanho(esp.banco)}</b><span>Banco de dados</span></div>
-              <div><b>{tamanho(esp.bytes + esp.banco)}</b><span>Total</span></div>
-            </div>
-          ) : (
-            <button disabled={contando >= 0} onClick={async () => { setContando(0); try { setEsp(await espacoUsado(cli, setContando)) } catch (x) { setErro(traduzirErro(x)) } finally { setContando(-1) } }}>
-              {contando >= 0 ? `Contando… ${contando} arquivos` : 'Calcular espaço usado'}
-            </button>
-          )}
-          <p className="dica">Áudios e fotos do chat privado não entram na conta: só as duas pessoas da conversa podem abrir.</p>
-        </section>
-      )}
-      {cli?.modulos.nosso_time && (
-        <section className="painel">
-          <p className="secao">🤝 Nosso Time {marcaDe(cli)}</p>
-          {!nt && <p className="dica">Carregando…</p>}
-          {nt && (
-            <>
-              <div className="kpis">
-                <div><b>{nt.ativos}</b><span>Pessoas ativas</span></div>
-                <div><b className="laranja">{nt.abertos}</b><span>Comandos/Chamados abertos</span></div>
-                <div><b className="laranja">{nt.atrasados}</b><span>Atrasados</span></div>
-                <div><b className="verde">{nt.resolvidos}</b><span>Resolvidos</span></div>
-              </div>
-              {nt.membros.map((m) => (
-                <article key={m.uid} className="cartao-cli">
-                  <div className="cli-info">
-                    <b>{m.nome || '(sem nome)'}</b>
-                    <span className="dica">{m.email ? m.email + ' · ' : ''}{({ secretario: 'Secretário(a)', gabinete: 'Equipe de Gabinete', assessoria: 'Assessoria', setor: 'Setor' } as Record<string, string>)[m.tipo] ?? m.tipo}{m.adm ? ' · ADM' : ''}{m.criado_em ? ` · desde ${quando(m.criado_em)}` : ''}</span>
-                    <span className={'status ' + (m.ativo ? 'st-ok' : 'st-sus')}>● {m.ativo ? 'Ativo' : 'Desativado'}</span>
-                  </div>
-                  {m.email && <div className="linha"><button onClick={async () => { try { await redefinirSenha(m.email!); setAviso(`Link de nova senha enviado para ${m.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button></div>}
-                </article>
-              ))}
-              {!nt.membros.length && <p className="dica">Ninguém entrou no Nosso Time deste cliente ainda.</p>}
-            </>
-          )}
-        </section>
-      )}
-      <p className="dica">Senhas nunca aparecem aqui (LGPD). Use "Redefinir senha": a pessoa recebe o link no e-mail.</p>
-    </>
-  )
-}
-
 /* ------------------------------------------------------------------ app */
 export default function App() {
   const [usuario, setUsuario] = useState<User | null | undefined>(undefined)
   const [clientes, setClientes] = useState<Cliente[] | null>(null)
   const [aba, setAba] = useState<Aba>('clientes')
   const [novo, setNovo] = useState<ModeloId | null>(null)
+  const [foco, setFoco] = useState<Foco | null>(null)
   const [erro, setErro] = useState('')
   useEffect(() => aoMudarSessao(setUsuario), [])
   useEffect(() => {
@@ -422,7 +325,6 @@ export default function App() {
   if (usuario === undefined) return <main className="entrada"><p className="dica">Carregando…</p></main>
   if (!ehDono(usuario)) return <Entrar usuario={usuario} />
 
-  const usuariosTotal = clientes?.length ?? 0
   const implantando = clientes?.filter((c) => c.status === 'implantando').length ?? 0
   // "Seu dia em números": o que aparece ao tocar em 🔄
   if (clientes) {
@@ -433,7 +335,8 @@ export default function App() {
       { rotulo: 'Suspensos', numero: clientes.filter((c) => c.status === 'suspenso').length, cor: '#ff7b7b', texto: 'clientes com acesso pausado' },
     ])
   }
-  const NAV: [Aba, string, string][] = [['clientes', '🏢', 'Clientes'], ['modelos', '🧩', 'Modelos'], ['convites', '✉️', 'Convites'], ['auditoria', '🔎', 'Auditoria']]
+  const NAV: [Aba, string, string][] = [['clientes', '🏢', 'Clientes'], ['aovivo', '📡', 'Ao vivo'], ['convites', '✉️', 'Convites'], ['modelos', '🧩', 'Modelos'], ['registro', '📜', 'Registro']]
+  const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
   return (
     <div className="app">
       <header>
@@ -449,17 +352,13 @@ export default function App() {
         {erro && <p className="erro">{erro}</p>}
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
-            {aba === 'clientes' && (
-              <div className="kpis tres">
-                <div><b>{usuariosTotal}</b><span>Clientes</span></div>
-                <div><b>{clientes.filter((c) => c.status === 'ativo').length}</b><span>Ativos</span></div>
-                <div><b className="laranja">{implantando}</b><span>Implantando</span></div>
-              </div>
-            )}
-            {aba === 'clientes' && <Clientes clientes={clientes} setClientes={(f) => setClientes((l) => f(l ?? []))} novo={novo} setNovo={setNovo} />}
+            {aba === 'clientes' && (novo
+              ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } } }} />
+              : <Torre clientes={clientes} foco={foco} novoCliente={() => setNovo('secretaria')} ajustes={(c) => <CartaoCliente key={c.id} c={c} todos={clientes} aoMudar={mudar} />} />)}
+            {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={(cli, area) => { setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }} />}
             {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} />}
             {aba === 'convites' && <Convites clientes={clientes} />}
-            {aba === 'auditoria' && <Auditoria clientes={clientes} />}
+            {aba === 'registro' && <Registro />}
           </>
         )}
       </main>
