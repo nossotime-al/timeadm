@@ -61,11 +61,11 @@ export function BotaoAparencia() {
                 <span><b>{p.nome}</b><small>{p.dica}</small></span>
               </button>
             ))}
-            <b className="aparencia-sec">Tela do computador</b>
+            <b className="aparencia-sec">Navegação no computador</b>
             {TELAS.map((t) => (
               <button key={t.id} className={tela === t.id ? 'ativo' : ''} onClick={() => { setTela(t.id); definirTela(t.id); setAberto(false) }}>
                 <i className={'amostra amostra-t-' + t.id} aria-hidden="true" />
-                <span><b>{t.id} · {t.nome}{t.id === 'A' ? ' (padrão)' : ''}</b><small>{t.dica}</small></span>
+                <span><b>{t.id} · {t.nome}{t.id === '1' ? ' (principal)' : ''}</b><small>{t.dica}</small></span>
               </button>
             ))}
           </div>

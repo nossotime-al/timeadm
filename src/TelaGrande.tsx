@@ -1,22 +1,23 @@
 /*
- * Tela grande do Time ADM (computador), aprovada pelo dono em 29/11/2026.
- * Três modelos, cada pessoa escolhe o seu em Aparência; o celular continua igual.
- *  A · Centro de comando (padrão): clientes na lateral, cliente no meio, "acontecendo agora" à direita.
- *  B · Lista e detalhe: tabela de clientes com números no meio e o cliente aberto à direita.
- *  C · Visão geral: números do ecossistema no topo, tabela de todos e o cliente aberto ao lado.
+ * Tela grande do Time ADM (computador). Navegação por níveis, pensada para muitos clientes
+ * (ex.: 10 prefeituras com 20 secretarias cada): Prefeitura › Secretaria › função, cada função numa tela.
+ * Três modelos aprovados pelo dono em 29/11/2026; cada pessoa escolhe o seu em Aparência; o celular continua igual.
+ *  1 · Árvore (principal): prefeituras e secretarias na barra lateral, funções ao lado, a tela no meio.
+ *  2 · Colunas: Prefeituras › Secretarias › Funções › tela, lado a lado.
+ *  3 · Cartões por nível: um passo de cada vez, com o caminho no topo.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { estaOnline, normal, type Cliente } from './lib'
-import { ABERTO, carregarTudo, juntarPessoas, type Dados } from './Torre'
+import { ABERTO, carregarTudo, juntarPessoas, type Area, type Dados } from './Torre'
 
-export type TelaGrande = 'A' | 'B' | 'C'
+export type TelaGrande = '1' | '2' | '3'
 export const TELAS: { id: TelaGrande; nome: string; dica: string }[] = [
-  { id: 'A', nome: 'Centro de comando', dica: 'clientes ao lado, cliente no meio, agora à direita' },
-  { id: 'B', nome: 'Lista e detalhe', dica: 'tabela de clientes e o cliente ao lado' },
-  { id: 'C', nome: 'Visão geral', dica: 'números de todos e tabela completa' },
+  { id: '1', nome: 'Árvore', dica: 'prefeituras e secretarias sempre à vista' },
+  { id: '2', nome: 'Colunas', dica: 'prefeituras › secretarias › funções, lado a lado' },
+  { id: '3', nome: 'Cartões por nível', dica: 'um passo de cada vez' },
 ]
-export const lerTela = (): TelaGrande => { try { const t = localStorage.getItem('adm-tela') as TelaGrande | null; if (t && TELAS.some((x) => x.id === t)) return t } catch { /* */ } return 'A' }
-export function definirTela(t: TelaGrande) { try { localStorage.setItem('adm-tela', t) } catch { /* */ } window.dispatchEvent(new Event('adm-tela')) }
+export const lerTela = (): TelaGrande => { try { const t = localStorage.getItem('adm-tela2') as TelaGrande | null; if (t && TELAS.some((x) => x.id === t)) return t } catch { /* */ } return '1' }
+export function definirTela(t: TelaGrande) { try { localStorage.setItem('adm-tela2', t) } catch { /* */ } window.dispatchEvent(new Event('adm-tela')) }
 export function useTela() {
   const [t, setT] = useState<TelaGrande>(lerTela)
   useEffect(() => { const f = () => setT(lerTela()); window.addEventListener('adm-tela', f); return () => window.removeEventListener('adm-tela', f) }, [])
@@ -63,97 +64,154 @@ export function useResumos(clientes: Cliente[]) {
   return { r, recarregar: () => setVez((v) => v + 1) }
 }
 
-const ST: Record<string, [string, string]> = { ativo: ['ativo', 'st-ok'], implantando: ['implantando', 'st-imp'], suspenso: ['suspenso', 'st-sus'] }
-const TIPO: Record<string, string> = { secretaria: 'Secretaria', prefeitura: 'Prefeitura', governo: 'Governo', saude: 'Saúde' }
+const BOLA: Record<string, string> = { ativo: 'st-ok', implantando: 'st-imp', suspenso: 'st-sus' }
 
-function useBusca(clientes: Cliente[]) {
-  const [busca, setBusca] = useState('')
-  const [st, setSt] = useState('')
-  const l = useMemo(() => {
-    const b = normal(busca)
-    return clientes.filter((c) => (!st || c.status === st) && (!b || normal(`${c.nome} ${c.prefeitura ?? ''} ${c.marca_nome ?? ''} ${c.id}`).includes(b)))
-  }, [clientes, busca, st])
-  return { busca, setBusca, st, setSt, l }
+/* ------------------------------------------------------------------ hierarquia: prefeitura (ou governo) › secretarias */
+export const SEM_GRUPO = 'Clientes avulsos'
+export const grupoDe = (c: Cliente) => c.prefeitura?.trim() || SEM_GRUPO
+export type Grupo = { nome: string; clientes: Cliente[] }
+export function agrupar(clientes: Cliente[]): Grupo[] {
+  const m = new Map<string, Cliente[]>()
+  for (const c of clientes) { const g = grupoDe(c); m.set(g, [...(m.get(g) ?? []), c]) }
+  return [...m.entries()].map(([nome, l]) => ({ nome, clientes: l.sort((a, b) => a.nome.localeCompare(b.nome)) }))
+    .sort((a, b) => (a.nome === SEM_GRUPO ? 1 : b.nome === SEM_GRUPO ? -1 : a.nome.localeCompare(b.nome)))
+}
+const casa = (c: Cliente, b: string) => !b || normal(`${c.nome} ${c.prefeitura ?? ''} ${c.marca_nome ?? ''} ${c.id}`).includes(b)
+
+/** Funções de um cliente, cada uma numa tela. */
+export function funcoesDe(c: Cliente): [Area | null, string][] {
+  const nt = Boolean(c.modulos.nosso_time), op = Boolean(c.modulos.inspecao || c.modulos.chamados)
+  const l: [Area | null, string, boolean][] = [
+    [null, 'Visão geral', true], ['pessoas', 'Pessoas', true], ['comandos', 'Comandos e monitoramentos', nt],
+    ['chamados', 'Chamados das escolas', op], ['inspecoes', 'Inspeções', Boolean(c.modulos.inspecao)], ['escolas', 'Escolas e unidades', op],
+    ['reunioes', 'Reuniões e atas', nt], ['agenda', 'Agenda', nt], ['estrutura', 'Setores, blocos e pedidos', nt], ['conversas', 'Conversas (só números)', nt],
+    ['mais', 'Espaço, convites e lixeira', true], ['ajustes', 'Ajustes', true],
+  ]
+  return l.filter((x) => x[2]).map(([a, t]) => [a, t])
+}
+export const nomeFuncao = (a: Area | null) => ({ pessoas: 'Pessoas', comandos: 'Comandos e monitoramentos', chamados: 'Chamados das escolas', inspecoes: 'Inspeções', escolas: 'Escolas e unidades', reunioes: 'Reuniões e atas', agenda: 'Agenda', estrutura: 'Setores, blocos e pedidos', conversas: 'Conversas', mais: 'Espaço, convites e lixeira', ajustes: 'Ajustes' } as Record<string, string>)[a ?? ''] ?? 'Visão geral'
+
+/** Caminho no topo: Início › Prefeitura › Secretaria › Função. Cada pedaço é clicável. */
+export function Caminho({ partes }: { partes: [string, (() => void) | null][] }) {
+  return (
+    <nav className="tg-caminho" aria-label="Onde você está">
+      {partes.map(([t, f], k) => (
+        <span key={k}>{k > 0 && <i>›</i>}{f && k < partes.length - 1 ? <button className="link" onClick={f}>{t}</button> : <b>{t}</b>}</span>
+      ))}
+    </nav>
+  )
 }
 
-/* ------------------------------------------------------------------ A · lista lateral de clientes */
-export function ListaLateral({ clientes, atual, escolher }: { clientes: Cliente[]; atual: string; escolher: (id: string) => void }) {
-  const { busca, setBusca, l } = useBusca(clientes)
+/** Lista das funções do cliente (modelos 1 e 2). */
+export function Funcoes({ c, area, abrir }: { c: Cliente; area: Area | null; abrir: (a: Area | null) => void }) {
   return (
-    <div className="tg-lista">
-      <p className="tg-rot">Clientes · {clientes.length}</p>
-      <input className="tg-busca" placeholder="Buscar cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
+    <div className="tg-funcoes">
+      <p className="tg-rot">{c.nome}</p>
+      {funcoesDe(c).map(([a, t]) => <button key={a ?? 'visao'} className={'tg-fn' + (area === a ? ' on' : '')} onClick={() => abrir(a)}>{t}</button>)}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ 1 · Árvore */
+export function Arvore({ clientes, atual, escolher }: { clientes: Cliente[]; atual: string; escolher: (id: string) => void }) {
+  const [busca, setBusca] = useState('')
+  const grupoAtual = grupoDe(clientes.find((c) => c.id === atual) ?? ({} as Cliente))
+  const [abertos, setAbertos] = useState<Set<string>>(() => new Set([grupoAtual]))
+  useEffect(() => { setAbertos((s) => (s.has(grupoAtual) ? s : new Set([...s, grupoAtual]))) }, [grupoAtual])
+  const b = normal(busca)
+  const grupos = useMemo(() => agrupar(clientes).map((g) => ({ ...g, clientes: normal(g.nome).includes(b) ? g.clientes : g.clientes.filter((c) => casa(c, b)) })).filter((g) => g.clientes.length), [clientes, b])
+  const alternar = (n: string) => setAbertos((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x })
+  return (
+    <div className="tg-arvore">
+      <p className="tg-rot">Prefeituras e secretarias</p>
+      <input className="tg-busca" placeholder="Buscar prefeitura ou secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />
       <div className="tg-itens">
-        {l.slice(0, 200).map((c) => (
-          <button key={c.id} className={'tg-it' + (c.id === atual ? ' on' : '')} onClick={() => escolher(c.id)}>
-            <span>{c.nome}</span><i className={'tg-bola ' + (ST[c.status]?.[1] ?? '')} title={c.status} />
+        {grupos.map((g) => {
+          const aberto = Boolean(b) || abertos.has(g.nome)
+          return (
+            <div key={g.nome}>
+              <button className="tg-grupo" onClick={() => alternar(g.nome)} aria-expanded={aberto}><span>{aberto ? '▾' : '▸'} {g.nome}</span><small>{g.clientes.length}</small></button>
+              {aberto && g.clientes.map((c) => (
+                <button key={c.id} className={'tg-it' + (c.id === atual ? ' on' : '')} onClick={() => escolher(c.id)}>
+                  <span>{c.nome}</span><i className={'tg-bola ' + (BOLA[c.status] ?? '')} title={c.status} />
+                </button>
+              ))}
+            </div>
+          )
+        })}
+        {!grupos.length && <small className="dica">Nada com esse nome.</small>}
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ 2 · Colunas */
+export function Coluna<T>({ titulo, itens, chave, nome, atual, escolher, extra, busca }: { titulo: string; itens: T[]; chave: (x: T) => string; nome: (x: T) => string; atual: string; escolher: (x: T) => void; extra?: (x: T) => string; busca?: boolean }) {
+  const [q, setQ] = useState('')
+  const l = itens.filter((x) => !q || normal(nome(x)).includes(normal(q)))
+  return (
+    <div className="tg-coluna">
+      <p className="tg-rot">{titulo} · {itens.length}</p>
+      {busca && <input className="tg-busca" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}
+      <div className="tg-itens">
+        {l.map((x) => (
+          <button key={chave(x)} className={'tg-it' + (chave(x) === atual ? ' on' : '')} onClick={() => escolher(x)}>
+            <span>{nome(x)}</span>{extra && <small>{extra(x)}</small>}
           </button>
         ))}
-        {!l.length && <small className="dica">Nenhum cliente com esse nome.</small>}
       </div>
     </div>
   )
 }
 
-/* ------------------------------------------------------------------ B e C · tabela de clientes */
-export function TabelaClientes({ clientes, atual, escolher, r, completa }: { clientes: Cliente[]; atual: string; escolher: (id: string) => void; r: Record<string, Resumo | null>; completa?: boolean }) {
-  const { busca, setBusca, st, setSt, l } = useBusca(clientes)
-  const n = (v: number | undefined, cor = '') => (v === undefined ? <span className="dica">…</span> : v ? <b className={cor}>{v}</b> : <span className="dica">—</span>)
+/* ------------------------------------------------------------------ 3 · Cartões por nível */
+export function CartoesGrupos({ clientes, abrirGrupo, abrirCliente }: { clientes: Cliente[]; abrirGrupo: (g: string) => void; abrirCliente: (id: string) => void }) {
+  const [busca, setBusca] = useState('')
+  const b = normal(busca)
+  const grupos = agrupar(clientes)
+  const achados = b ? clientes.filter((c) => casa(c, b)) : []
   return (
-    <div className="tg-tabela">
-      <div className="tg-filtros">
-        <input className="tg-busca" placeholder={`Buscar entre ${clientes.length} clientes, cidade ou estado`} value={busca} onChange={(e) => setBusca(e.target.value)} />
-        <div className="chips">
-          {[['', 'Todos'], ['ativo', 'Ativos'], ['implantando', 'Implantando'], ['suspenso', 'Suspensos']].map(([v, t]) => (
-            <button key={v} className={'chip' + (st === v ? ' on' : '')} onClick={() => setSt(v)}>{t}</button>
+    <>
+      <input className="tg-busca grande" placeholder="Buscar em tudo: prefeitura, governo, secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      {b ? (
+        <div className="tg-cartoes">
+          {achados.map((c) => <button key={c.id} className="tg-cartao" onClick={() => abrirCliente(c.id)}><b>{c.nome}</b><small>{grupoDe(c)} · {c.status}</small></button>)}
+          {!achados.length && <p className="dica">Nada com esse nome.</p>}
+        </div>
+      ) : (
+        <div className="tg-cartoes">
+          {grupos.map((g) => (
+            <button key={g.nome} className="tg-cartao" onClick={() => abrirGrupo(g.nome)}>
+              <b>{g.nome}</b>
+              <small>{g.clientes.length} {g.clientes.length === 1 ? 'secretaria' : 'secretarias'} · {g.clientes.filter((c) => c.status === 'ativo').length} ativas</small>
+              {g.clientes.some((c) => c.status !== 'ativo') && <small className="al">{g.clientes.filter((c) => c.status === 'implantando').length} implantando · {g.clientes.filter((c) => c.status === 'suspenso').length} suspensas</small>}
+            </button>
           ))}
         </div>
-      </div>
-      <div className="tg-rolo">
-        <table>
-          <thead><tr><th>Cliente</th>{completa && <th>Modelo</th>}<th>Pessoas</th><th>Online</th><th>Chamados</th>{completa && <th>Inspeções</th>}<th>{completa ? 'Situação' : 'Atrasos'}</th></tr></thead>
-          <tbody>
-            {l.slice(0, 300).map((c) => {
-              const x = r[c.id] ?? undefined
-              return (
-                <tr key={c.id} className={c.id === atual ? 'on' : ''} onClick={() => escolher(c.id)}>
-                  <td><b>{c.nome}</b>{!completa && <small>{c.prefeitura || TIPO[c.modelo] || ''} {c.status !== 'ativo' && `· ${c.status}`}</small>}</td>
-                  {completa && <td>{TIPO[c.modelo] ?? c.modelo}</td>}
-                  <td>{n(x?.pessoas)}</td>
-                  <td>{n(x?.online, 'ok')}</td>
-                  <td>{n(x?.chamados, x?.urgentes ? 'ru' : 'al')}</td>
-                  {completa && <td>{n(x?.inspMes)}</td>}
-                  <td>{completa ? <span className={'status ' + (ST[c.status]?.[1] ?? '')}>{ST[c.status]?.[0] ?? c.status}</span> : n(x?.atrasados, 'al')}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-        {!l.length && <p className="dica" style={{ padding: '1rem' }}>Nenhum cliente com esse filtro.</p>}
-      </div>
-    </div>
+      )}
+    </>
   )
 }
-
-/* ------------------------------------------------------------------ C · números do ecossistema */
-export function NumerosGerais({ clientes, r, abrirAba }: { clientes: Cliente[]; r: Record<string, Resumo | null>; abrirAba: (a: 'aovivo' | 'convites') => void }) {
-  const v = Object.values(r).filter(Boolean) as Resumo[]
-  const soma = (k: keyof Resumo) => v.reduce((a, x) => a + x[k], 0)
-  const carregando = v.length < clientes.length
-  const q: [string, number, string, string, () => void][] = [
-    ['Clientes', clientes.length, `${clientes.filter((c) => c.status === 'ativo').length} ativos`, '', () => abrirAba('aovivo')],
-    ['Pessoas', soma('pessoas'), `${soma('online')} online agora`, '', () => abrirAba('aovivo')],
-    ['Chamados abertos', soma('chamados'), `${soma('urgentes')} urgentes`, soma('urgentes') ? 'ru' : '', () => abrirAba('aovivo')],
-    ['Inspeções', soma('inspMes'), 'no mês', '', () => abrirAba('aovivo')],
-    ['Comandos atrasados', soma('atrasados'), 'em todos os clientes', soma('atrasados') ? 'al' : '', () => abrirAba('aovivo')],
-  ]
+export function CartoesSecretarias({ clientes, abrirCliente }: { clientes: Cliente[]; abrirCliente: (id: string) => void }) {
+  const { r } = useResumos(clientes)
+  const [busca, setBusca] = useState('')
+  const l = clientes.filter((c) => casa(c, normal(busca)))
+  const v = (n?: number) => (n === undefined ? '…' : n)
   return (
-    <div className="tg-numeros">
-      {q.map(([t, n, s, cor, f]) => (
-        <button key={t} className="tg-num" onClick={f}>
-          <b className={cor}>{n.toLocaleString('pt-BR')}</b><span>{t}</span><small>{carregando && t !== 'Clientes' ? 'somando…' : s}</small>
-        </button>
-      ))}
-    </div>
+    <>
+      {clientes.length > 6 && <input className="tg-busca" placeholder="Buscar secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />}
+      <div className="tg-cartoes">
+        {l.map((c) => {
+          const x = r[c.id] ?? undefined
+          return (
+            <button key={c.id} className="tg-cartao" onClick={() => abrirCliente(c.id)}>
+              <b><i className={'tg-bola ' + (BOLA[c.status] ?? '')} /> {c.nome}</b>
+              <small><b>{v(x?.pessoas)}</b> pessoas · <span className="ok">{v(x?.online)} online</span></small>
+              <small><span className={x?.chamados ? 'ru' : ''}>{v(x?.chamados)} chamados</span> · <span className={x?.atrasados ? 'al' : ''}>{v(x?.atrasados)} atrasos</span></small>
+            </button>
+          )
+        })}
+      </div>
+    </>
   )
 }

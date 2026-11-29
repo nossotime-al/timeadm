@@ -73,13 +73,14 @@ const MODULOS_NOMES: [keyof Cliente['modulos'], string][] = [['inspecao', 'Inspe
 export type Area = 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'escolas' | 'reunioes' | 'agenda' | 'estrutura' | 'conversas' | 'mais' | 'ajustes'
 
 export type Foco = { cli: string; area: Area | null; n: number }
-export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEscolher }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; foco?: Foco | null; semSeletor?: boolean; aoEscolher?: (id: string) => void }) {
+export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEscolher, soConteudo, aoArea }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; foco?: Foco | null; semSeletor?: boolean; aoEscolher?: (id: string) => void; soConteudo?: boolean; aoArea?: (a: Area | null) => void }) {
   const [modoAjustes, setModoAjustes] = useState('')
   const [sel, setSel] = useState(() => { try { return localStorage.getItem('adm-cliente') || clientes[0]?.id || '' } catch { return clientes[0]?.id || '' } })
   const cli = clientes.find((c) => c.id === sel) ?? clientes[0]
   const [dados, setDados] = useState<Dados | null>(null)
   const [area, setArea] = useState<Area | null>(null)
-  const painel = usePainel()
+  const painelEscolhido = usePainel()
+  const painel = soConteudo ? 'torre' : painelEscolhido
   const [erro, setErro] = useState('')
   async function carregar() {
     if (!cli) return
@@ -96,8 +97,9 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
   const pendente = useRef<Area | null>(null)
   useEffect(() => {
     if (!foco) return
-    if (foco.cli === cli?.id) { if (foco.area) abrir(foco.area) } else { pendente.current = foco.area; setSel(foco.cli) }
+    if (foco.cli === cli?.id) { if (foco.area) abrir(foco.area); else setArea(null) } else { pendente.current = foco.area; setSel(foco.cli) }
   }, [foco?.n])
+  useEffect(() => { aoArea?.(area) }, [area])
   function abrir(a: Area) { setModoAjustes(''); setArea(a); if (cli) void registrarAcesso(cli, a); window.scrollTo({ top: 0 }) }
 
   if (!cli) return <><p className="painel dica">Nenhum cliente ainda.</p><button className="primario largo" onClick={novoCliente}>＋ Novo cliente</button></>
@@ -164,6 +166,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
     </div>
   )
 
+  if (soConteudo && area) return <div className="torre so-conteudo">{erro && <p className="erro">{erro}</p>}{conteudo(area)}</div>
   return (
     <div className={'torre painel-' + painel}>
       {!semSeletor && <Seletor clientes={clientes} atual={cli.id} escolher={setSel} />}
