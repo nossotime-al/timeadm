@@ -1,0 +1,152 @@
+import { initializeApp } from 'firebase/app'
+import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
+import { get, getDatabase, ref, remove, set, update } from 'firebase/database'
+import { getDownloadURL, getStorage, ref as sref, uploadBytes } from 'firebase/storage'
+import cfg from './firebase.config.json'
+
+/*
+ * Time ADM (timeadm.site): painel mestre do dono. Mesmo projeto Firebase dos outros apps (timeoperacao-eb6d2).
+ * Só o e-mail do dono entra (as regras do banco também barram qualquer outro).
+ * Cada cliente é um órgão do Time Operação: orgaos/{orgao_id}. O cadastro do Time ADM fica em timeadm/clientes.
+ * Zero IA: tudo é regra fixa.
+ */
+const { _leia: _, ...config } = cfg
+const app = initializeApp(config)
+export const auth = getAuth(app)
+const db = getDatabase(app)
+const storage = getStorage(app)
+
+export const DONO = 'bene.jr84@gmail.com'
+export const SITE_OPERACAO = 'https://timeoperacao.site/'
+export const ehDono = (u: User | null) => Boolean(u && u.email === DONO && u.emailVerified)
+
+export const aoMudarSessao = (f: (u: User | null) => void) => onAuthStateChanged(auth, f)
+export const entrar = (email: string, senha: string) => signInWithEmailAndPassword(auth, email.trim(), senha)
+export const sair = () => signOut(auth)
+export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
+
+/* --------------------------------------------------------------- modelos prontos (matrizes) */
+export type Modulo = 'inspecao' | 'chamados' | 'nosso_time'
+export const MODULOS: { id: Modulo; nome: string; site: string }[] = [
+  { id: 'inspecao', nome: 'Inspeção', site: 'timeoperacao.site' },
+  { id: 'chamados', nome: 'Chamados', site: 'timeoperacao.site' },
+  { id: 'nosso_time', nome: 'Nosso Time', site: 'nossotime.site' },
+]
+export type ModeloId = 'secretaria' | 'prefeitura' | 'governo'
+export const MODELOS: { id: ModeloId; numero: number; nome: string; desc: string; ativo: boolean; modulos: Modulo[] }[] = [
+  { id: 'secretaria', numero: 3, nome: 'Secretaria Única', desc: 'Uma pasta isolada (ex.: SEMED). Abre direto em Inspeção e Chamados, com as unidades ligadas à pasta.', ativo: true, modulos: ['inspecao', 'chamados'] },
+  { id: 'prefeitura', numero: 1, nome: 'Prefeitura (várias secretarias)', desc: 'Gabinete vê todas as pastas; cada secretaria opera isolada. Crie uma secretaria por vez dentro da prefeitura.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
+  { id: 'governo', numero: 2, nome: 'Governo do Estado', desc: 'Escopo futuro (Manual v17.1). Ainda não disponível.', ativo: false, modulos: [] },
+]
+
+/* --------------------------------------------------------------- clientes */
+export type Status = 'ativo' | 'implantando' | 'suspenso'
+export type Cliente = {
+  id: string; nome: string; modelo: ModeloId; status: Status; modulos: Partial<Record<Modulo, boolean>>
+  logo_url?: string; cor?: string; prefeitura?: string; criado_em: number; atualizado_em?: number
+}
+export type Usuario = { uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
+export type Convite = { hash: string; role: string; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
+
+/** Identificador do órgão a partir do nome: "SEMED Maceió" → "semed-maceio". */
+export const slug = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
+
+export async function carregarClientes(): Promise<Cliente[]> {
+  const s = await get(ref(db, 'timeadm/clientes'))
+  const lista = Object.values((s.val() ?? {}) as Record<string, Cliente>)
+  // o cliente que já existia antes do Time ADM (SEMED Maceió) entra na lista sozinho
+  if (!lista.some((c) => c.id === 'semed-maceio')) {
+    const c = (await get(ref(db, 'orgaos/semed-maceio/config')).catch(() => null))?.val() as { nome?: string; logo_url?: string; cor?: string } | null
+    if (c) {
+      const semed: Cliente = { id: 'semed-maceio', nome: c.nome || 'SEMED Maceió', modelo: 'secretaria', status: 'ativo', modulos: { inspecao: true, chamados: true, nosso_time: true }, logo_url: c.logo_url, cor: c.cor, criado_em: Date.now() }
+      await set(ref(db, 'timeadm/clientes/semed-maceio'), limpo(semed)).catch(() => undefined)
+      lista.push(semed)
+    }
+  }
+  return lista.sort((a, b) => a.nome.localeCompare(b.nome))
+}
+
+const limpo = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+
+/** Grava o cliente no Time ADM e espelha o que os apps leem em orgaos/{id}/config. */
+export async function salvarCliente(c: Cliente) {
+  const m = MODELOS.find((x) => x.id === c.modelo)!
+  await update(ref(db), limpo({
+    [`timeadm/clientes/${c.id}`]: { ...c, atualizado_em: Date.now() },
+    [`orgaos/${c.id}/config/nome`]: c.nome,
+    [`orgaos/${c.id}/config/modelo`]: m.numero,
+    [`orgaos/${c.id}/config/logo_url`]: c.logo_url ?? '',
+    [`orgaos/${c.id}/config/cor`]: c.cor ?? '#103656',
+    [`orgaos/${c.id}/config/modulos`]: c.modulos,
+    [`orgaos/${c.id}/config/suspenso`]: c.status === 'suspenso',
+    [`orgaos/${c.id}/config/prefeitura`]: c.prefeitura ?? null,
+  }))
+}
+
+export async function existeOrgao(id: string) {
+  const [a, b] = await Promise.all([get(ref(db, `timeadm/clientes/${id}`)), get(ref(db, `orgaos/${id}/config`))])
+  return a.exists() || b.exists()
+}
+
+/** Sobe a logo oficial (só o dono pode, pelas regras do Storage). */
+export async function enviarLogo(id: string, arq: File): Promise<string> {
+  if (!arq.type.startsWith('image/')) throw new Error('Escolha uma imagem (PNG ou JPG).')
+  if (arq.size > 2 * 1024 * 1024) throw new Error('A imagem passa de 2 MB. Use uma menor.')
+  const r = sref(storage, `timeadm/logos/${id}-${Date.now()}.${arq.name.split('.').pop() || 'png'}`)
+  await uploadBytes(r, arq, { contentType: arq.type })
+  return getDownloadURL(r)
+}
+
+/* --------------------------------------------------------------- convites e usuários de um cliente */
+async function resumo(t: string) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+}
+/** Convite master: o 1º ADM do cliente. Uso único, vence em 72 h, pode ser revogado. */
+export async function criarConviteMaster(orgao: string, nome = '', horas: 48 | 72 = 72): Promise<string> {
+  const b = crypto.getRandomValues(new Uint8Array(24))
+  const token = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const agora = Date.now()
+  await set(ref(db, `orgaos/${orgao}/convites/${await resumo(token)}`), limpo({
+    role: 'adm_operacao', escopo_tela: 'ambos', criado_por: auth.currentUser?.uid, criado_em: agora, expira_em: agora + horas * 3600e3,
+    usado: false, revogado: false, nome_sugerido: nome || undefined, master: true,
+  }))
+  return `${SITE_OPERACAO}?convite=${token}&orgao=${orgao}`
+}
+export async function carregarConvites(orgao: string): Promise<Convite[]> {
+  const s = await get(ref(db, `orgaos/${orgao}/convites`))
+  return Object.entries((s.val() ?? {}) as Record<string, Omit<Convite, 'hash'>>).map(([hash, c]) => ({ ...c, hash })).sort((a, b) => b.criado_em - a.criado_em)
+}
+export const revogarConvite = (orgao: string, hash: string) => set(ref(db, `orgaos/${orgao}/convites/${hash}/revogado`), true)
+export const apagarConvite = (orgao: string, hash: string) => remove(ref(db, `orgaos/${orgao}/convites/${hash}`))
+export const situacaoConvite = (c: Convite) => c.usado ? 'usado' : c.revogado ? 'revogado' : c.expira_em < Date.now() ? 'vencido' : 'valendo'
+
+export async function carregarUsuarios(orgao: string): Promise<Usuario[]> {
+  const s = await get(ref(db, `orgaos/${orgao}/usuarios`))
+  return Object.entries((s.val() ?? {}) as Record<string, Omit<Usuario, 'uid'>>).map(([uid, u]) => ({ ...u, uid })).sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email))
+}
+export const mudarAtivo = (orgao: string, uid: string, ativo: boolean) => set(ref(db, `orgaos/${orgao}/usuarios/${uid}/ativo`), ativo)
+
+/** Números de um cliente para a auditoria (contagens, sem abrir dados pessoais). */
+export async function numerosDoCliente(orgao: string) {
+  const [u, i, ch] = await Promise.all([
+    get(ref(db, `orgaos/${orgao}/usuarios`)), get(ref(db, `orgaos/${orgao}/inspecoes`)), get(ref(db, `orgaos/${orgao}/chamados`)),
+  ].map((p) => p.catch(() => null)))
+  const chs = Object.values((ch?.val() ?? {}) as Record<string, { status: string }>)
+  return {
+    usuarios: Object.values((u?.val() ?? {}) as Record<string, { ativo: boolean }>).filter((x) => x.ativo).length,
+    inspecoes: i?.size ?? 0,
+    chamadosAbertos: chs.filter((c) => c.status === 'aberto' || c.status === 'andamento').length,
+    chamadosResolvidos: chs.filter((c) => c.status === 'resolvido').length,
+  }
+}
+
+export function traduzirErro(e: unknown): string {
+  const c = (e as { code?: string })?.code ?? ''
+  const m = (e as { message?: string })?.message ?? String(e)
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'E-mail ou senha incorretos.'
+  if (c.includes('too-many-requests')) return 'Muitas tentativas. Espere alguns minutos.'
+  if (c.includes('network')) return 'Sem internet agora. Tente de novo.'
+  if (/permission.denied|unauthorized/i.test(c + m)) return 'Sem permissão. Só o dono entra no Time ADM.'
+  return m
+}

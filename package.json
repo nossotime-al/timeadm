@@ -1,0 +1,9 @@
+{
+  "name": "timeadm",
+  "version": "1.0.0",
+  "description": "Time ADM (timeadm.site): painel mestre do dono para os clientes do ecossistema Nosso Time.",
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "tsc && vite build", "preview": "vite preview" },
+  "dependencies": { "firebase": "^13.4.0", "react": "^19.3.1", "react-dom": "^19.3.1" },
+  "devDependencies": { "@types/react": "^19.3.0", "@types/react-dom": "^19.3.0", "typescript": "^7.0.2", "vite": "^8.3.8" }
+}
