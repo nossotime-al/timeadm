@@ -282,25 +282,30 @@ export async function auditoriaNT(c: Cliente) {
 /** Espaço usado pelo cliente: arquivos (fotos, PDFs, anexos) e banco. Os áudios e fotos do chat privado não são abertos (só as duas pessoas leem). */
 export async function espacoUsado(c: Cliente, aoAndar?: (arquivos: number) => void) {
   let bytes = 0, arquivos = 0, parou = false
-  async function andar(r: StorageReference): Promise<void> {
+  const pastas: Record<string, { bytes: number; arquivos: number }> = {}
+  async function andar(r: StorageReference, rotulo = ''): Promise<void> {
     if (arquivos >= 3000) { parou = true; return }
     const l = await listAll(r).catch(() => null)
     if (!l) return
     for (let i = 0; i < l.items.length; i += 20) {
       const lote = await Promise.all(l.items.slice(i, i + 20).map((x) => getMetadata(x).catch(() => null)))
-      for (const md of lote) if (md) { bytes += md.size; arquivos++ }
+      for (const md of lote) if (md) { bytes += md.size; arquivos++; const p = (pastas[rotulo || 'Outros'] ??= { bytes: 0, arquivos: 0 }); p.bytes += md.size; p.arquivos++ }
       aoAndar?.(arquivos)
     }
-    for (const p of l.prefixes) if (p.name !== 'chats') await andar(p)
+    for (const p of l.prefixes) if (p.name !== 'chats') await andar(p, rotulo || p.name)
   }
+  const NOME_PASTA: Record<string, string> = { inspecoes: 'Fotos das inspeções', chamados: 'Fotos dos chamados', relatorios: 'PDFs das inspeções', itens: 'Anexos dos comandos', reunioes: 'Anexos das reuniões' }
   await andar(sref(storage, `orgaos/${c.id}`))
   if (c.modulos.nosso_time) await andar(sref(storage, `nossotime/${instituicaoDe(c)}/${c.id}`))
+  const porPasta = Object.entries(pastas).map(([k, v]) => ({ nome: NOME_PASTA[k] ?? k, ...v })).sort((a, b) => b.bytes - a.bytes)
   // banco: tamanho aproximado do que o dono consegue ler
   const nos = [`orgaos/${c.id}/inspecoes`, `orgaos/${c.id}/chamados`, `orgaos/${c.id}/unidades`, `orgaos/${c.id}/usuarios`]
   if (c.modulos.nosso_time) { const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`; nos.push(`${b}/itens`, `${b}/reunioes`, `${b}/membros`) }
   const snaps = await Promise.all(nos.map((p) => get(ref(db, p)).catch(() => null)))
-  const banco = snaps.reduce((n, s) => n + (s?.exists() ? new Blob([JSON.stringify(s.val())]).size : 0), 0)
-  return { bytes, arquivos, banco, parcial: parou }
+  const NOME_NO: Record<string, string> = { inspecoes: 'Inspeções', chamados: 'Chamados', unidades: 'Escolas', usuarios: 'Pessoas (Operação)', itens: 'Comandos e chamados', reunioes: 'Reuniões', membros: 'Pessoas (Nosso Time)' }
+  const porNo = nos.map((p, k) => ({ nome: NOME_NO[p.split('/').pop()!] ?? p, bytes: snaps[k]?.exists() ? new Blob([JSON.stringify(snaps[k]!.val())]).size : 0 })).sort((a, b) => b.bytes - a.bytes)
+  const banco = porNo.reduce((n, x) => n + x.bytes, 0)
+  return { bytes, arquivos, banco, parcial: parou, porPasta, porNo }
 }
 export const tamanho = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : b < 1073741824 ? `${(b / 1048576).toFixed(1)} MB` : `${(b / 1073741824).toFixed(2)} GB`
 
@@ -467,7 +472,7 @@ export async function atividadeNT(c: Cliente) {
   const hoje = new Date(); hoje.setHours(0, 0, 0, 0)
   return {
     itens, reunioes, lixeira, agenda, setores, blocos, pedidos,
-    conversas: { pares: meta.length, mensagens: meta.reduce((n, x) => n + (x.qtd ?? 0), 0), ativasHoje: meta.filter((x) => (x.em ?? 0) >= hoje.getTime()).length, disponivel: Boolean(cm?.exists()) },
+    conversas: { lista: meta.map((x) => ({ qtd: x.qtd ?? 0, em: x.em ?? 0 })).sort((a, b) => b.em - a.em), pares: meta.length, mensagens: meta.reduce((n, x) => n + (x.qtd ?? 0), 0), ativasHoje: meta.filter((x) => (x.em ?? 0) >= hoje.getTime()).length, disponivel: Boolean(cm?.exists()) },
   }
 }
 
