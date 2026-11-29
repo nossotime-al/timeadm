@@ -45,7 +45,7 @@ function Entrar({ usuario }: { usuario: User | null }) {
         try { await entrar(email, senha) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
       }}>
         <img className="logo-nt" src={logoNT} alt="Nosso Time" />
-        <h1>Time ADM</h1>
+        <h1>ADM</h1>
         <label>E-mail<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Senha<input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></label>
         {erro && <p className="erro">{erro}</p>}
@@ -354,7 +354,7 @@ export default function App() {
     <div className="app">
       <header>
         <img className="marca" src={iconeNT} alt="Nosso Time" />
-        <div className="titulo"><b>Time ADM</b><small>Painel mestre do ecossistema</small></div>
+        <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
         <button className="quieto sair" onClick={() => void sair()}>Sair</button>
       </header>
       <nav className="lateral">{NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => setAba(a)}><i>{i}</i>{t}</button>)}</nav>
