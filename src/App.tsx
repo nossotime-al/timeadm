@@ -3,9 +3,9 @@ import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
 import { BotaoAparencia } from './Aparencia'
-import { AoVivo, Registro, Torre, type Foco } from './Torre'
+import { AoVivo, Registro, Torre, type Area, type Foco } from './Torre'
 import { Seletor } from './Seletor'
-import { ListaLateral, NumerosGerais, TabelaClientes, useResumos, useTela, useTelaGrande } from './TelaGrande'
+import { Arvore, CartoesGrupos, CartoesSecretarias, Caminho, Coluna, Funcoes, agrupar, grupoDe, nomeFuncao, useTela, useTelaGrande, type Grupo } from './TelaGrande'
 import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
@@ -533,8 +533,9 @@ export default function App() {
   const [erro, setErro] = useState('')
   const grande = useTelaGrande(), tela = useTela()
   const [selG, setSelG] = useState(() => { try { return localStorage.getItem('adm-cliente') ?? '' } catch { return '' } })
-  const [abertoC, setAbertoC] = useState(false)
-  const { r: resumos } = useResumos(grande && tela !== 'A' && clientes ? clientes : [])
+  const [areaG, setAreaG] = useState<Area | null>(null)
+  const [grupoG, setGrupoG] = useState('')
+  const [nivel, setNivel] = useState<'inicio' | 'grupo' | 'cliente'>('inicio')
   useEffect(() => aoMudarSessao(setUsuario), [])
   useEffect(() => {
     if (ehDono(usuario ?? null)) void carregarClientes().then(corrigirMaceio).then(setClientes).catch((x) => setErro(traduzirErro(x)))
@@ -555,16 +556,29 @@ export default function App() {
   }
   const NAV: [Aba, string, string][] = [['clientes', '🏢', 'Clientes'], ['aovivo', '📡', 'Ao vivo'], ['convites', '✉️', 'Convites'], ['modelos', '🧩', 'Modelos'], ['registro', '📜', 'Registro']]
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
-  const focar = (cli: string, area: Foco['area']) => { setSelG(cli); setAbertoC(true); setNovo(null); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }
-  const escolherG = (id: string) => { setSelG(id); try { localStorage.setItem('adm-cliente', id) } catch { /* */ } setFoco((f) => ({ cli: id, area: null, n: (f?.n ?? 0) + 1 })) }
+  const irPara = (cli: string, area: Area | null) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })) }
+  const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
   const atualG = clientes?.find((c) => c.id === selG) ?? clientes?.[0]
-  const torre = (semSeletor: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={semSeletor} aoEscolher={setSelG} novoCliente={() => setNovo('secretaria')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
+  const torre = (grandeModo: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={grandeModo} soConteudo={grandeModo} aoEscolher={setSelG} aoArea={grandeModo ? setAreaG : undefined} novoCliente={() => setNovo('secretaria')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
   const telaGrande = grande && aba === 'clientes' && !novo && clientes && clientes.length > 0
+  const grupoAtual = grupoG || (atualG ? grupoDe(atualG) : '')
+  const grupos: Grupo[] = clientes ? agrupar(clientes) : []
+  const doGrupo = grupos.find((g) => g.nome === grupoAtual)?.clientes ?? []
+  const caminho = (): [string, (() => void) | null][] => {
+    const l: [string, (() => void) | null][] = []
+    if (tela === '3') l.push(['Início', () => setNivel('inicio')])
+    if (tela === '3' && nivel === 'inicio') return l
+    l.push([grupoAtual, tela === '3' ? () => setNivel('grupo') : null])
+    if (tela === '3' && nivel === 'grupo') return l
+    if (atualG) l.push([atualG.nome, () => irPara(atualG.id, null)])
+    l.push([nomeFuncao(areaG), null])
+    return l
+  }
   return (
     <div className="app">
       <header>
         {/* tocar na marca volta sempre para a tela principal (Clientes) */}
-        <button type="button" className="ir-inicio" title="Início" aria-label="Voltar ao início" onClick={() => { setNovo(null); setAbertoC(false); setAba('clientes'); window.scrollTo(0, 0) }}>
+        <button type="button" className="ir-inicio" title="Início" aria-label="Voltar ao início" onClick={() => { setNovo(null); setNivel('inicio'); setAba('clientes'); window.scrollTo(0, 0) }}>
           <img className="marca" src={iconeNT} alt="Nosso Time" />
           <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
         </button>
@@ -578,8 +592,8 @@ export default function App() {
           <button className="primario" onClick={() => { setAba('clientes'); setNovo('secretaria') }}>＋ Novo cliente</button>
           <button className="quieto" onClick={() => { setNovo(null); setAba('convites') }}>✉️ Convidar pessoa</button>
         </div>
-        {NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') { setNovo(null); setAbertoC(false) } setAba(a) }}><i>{i}</i>{t}</button>)}
-        {grande && tela === 'A' && clientes && <ListaLateral clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { escolherG(id); setNovo(null); setAba('clientes') }} />}
+        {NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') setNovo(null); setAba(a) }}><i>{i}</i>{t}</button>)}
+        {grande && tela === '1' && clientes && clientes.length > 0 && <Arvore clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { irPara(id, null); setNovo(null); setAba('clientes') }} />}
       </nav>
       <main className={'conteudo' + (telaGrande ? ' tg-largo' : '')}>
         {erro && <p className="erro">{erro}</p>}
@@ -588,40 +602,28 @@ export default function App() {
             {aba === 'clientes' && (novo
               ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } } }} />
               : !telaGrande ? torre(false)
-              : tela === 'A' ? (
-                <div className="tg tg-a">
-                  <div className="tg-centro">{torre(true)}</div>
-                  <aside className="tg-dir"><p className="tg-rot">Acontecendo agora · {atualG?.nome}</p><AoVivo compacto so={atualG?.id ?? ''} clientes={clientes} abrir={focar} /></aside>
-                </div>
-              ) : tela === 'B' ? (
-                <div className="tg tg-b">
-                  <TabelaClientes clientes={clientes} atual={atualG?.id ?? ''} escolher={escolherG} r={resumos} />
-                  <div className="tg-centro">{torre(true)}</div>
-                </div>
-              ) : abertoC ? (
-                <div className="tg tg-c-aberto"><button className="quieto tg-voltar" onClick={() => setAbertoC(false)}>‹ Visão geral</button>{torre(true)}</div>
-              ) : (
-                <div className="tg tg-c">
-                  <p className="tg-rot">Ecossistema · hoje</p>
-                  <NumerosGerais clientes={clientes} r={resumos} abrirAba={(a) => setAba(a)} />
-                  <div className="tg-c-grade">
-                    <TabelaClientes completa clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { setSelG(id); try { localStorage.setItem('adm-cliente', id) } catch { /* */ } }} r={resumos} />
-                    {atualG && (
-                      <aside className="tg-dir painel">
-                        <p className="tg-rot">Cliente escolhido</p>
-                        <h2 className="tg-nome">{atualG.nome}</h2>
-                        <small className="dica">Nosso Time {marcaDe(atualG)} · {atualG.status}</small>
-                        <div className="tg-botoes">
-                          <button className="primario" onClick={() => focar(atualG.id, null)}>Abrir painel</button>
-                          <button onClick={() => focar(atualG.id, 'pessoas')}>Pessoas</button>
-                          <button onClick={() => focar(atualG.id, 'chamados')}>Chamados</button>
-                          <button onClick={() => focar(atualG.id, 'ajustes')}>Convidar e editar</button>
-                        </div>
-                        <p className="tg-rot">Agora</p>
-                        <AoVivo compacto so={atualG.id} clientes={clientes} abrir={focar} />
-                      </aside>
-                    )}
-                  </div>
+              : (
+                <div className={'tg tg-' + tela}>
+                  <Caminho partes={caminho()} />
+                  {tela === '1' && atualG && (
+                    <div className="tg-grade tg-g1">
+                      <Funcoes c={atualG} area={areaG} abrir={(a) => irPara(atualG.id, a)} />
+                      <div className="tg-centro">{torre(true)}</div>
+                    </div>
+                  )}
+                  {tela === '2' && atualG && (
+                    <div className="tg-grade tg-g2">
+                      <Coluna titulo="Prefeituras" busca={grupos.length > 8} itens={grupos} chave={(g) => g.nome} nome={(g) => g.nome} extra={(g) => String(g.clientes.length)} atual={grupoAtual} escolher={(g) => setGrupoG(g.nome)} />
+                      <Coluna titulo="Secretarias" busca={doGrupo.length > 8} itens={doGrupo} chave={(c) => c.id} nome={(c) => c.nome} atual={atualG.id} escolher={(c) => irPara(c.id, null)} />
+                      <Funcoes c={atualG} area={areaG} abrir={(a) => irPara(atualG.id, a)} />
+                      <div className="tg-centro">{torre(true)}</div>
+                    </div>
+                  )}
+                  {tela === '3' && (nivel === 'inicio'
+                    ? <CartoesGrupos clientes={clientes} abrirGrupo={(g) => { setGrupoG(g); setNivel('grupo') }} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} />
+                    : nivel === 'grupo'
+                      ? <CartoesSecretarias key={grupoAtual} clientes={doGrupo} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} />
+                      : <div className="tg-centro">{torre(true)}</div>)}
                 </div>
               ))}
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
