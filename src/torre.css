@@ -139,3 +139,18 @@ details.li>summary{padding:.1rem 0}
 .entrar-telas{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.5rem;padding-top:.5rem;border-top:1px solid var(--linha,rgba(127,127,127,.2))}
 .entrar-telas small{flex-basis:100%;opacity:.75}
 .entrar-telas .btn{display:inline-flex;align-items:center;min-height:36px;padding:.3rem .8rem;border:1px solid currentColor;border-radius:8px;font-weight:600;font-size:.85rem;text-decoration:none;color:inherit;opacity:.9}
+
+/* ações sempre à vista (convidar, editar, novo cliente) */
+.cab-acoes{display:flex;flex-wrap:wrap;gap:.4rem;margin-left:auto}
+.cab-acoes button{padding:.45rem .75rem;font-size:.85rem;border-radius:9px;white-space:nowrap}
+@media (max-width:760px){.cab-acoes{width:100%;margin-left:0}.cab-acoes button{flex:1;padding:.5rem .4rem;font-size:.8rem}}
+.lateral-acoes{display:flex;flex-direction:column;gap:.4rem;margin-bottom:.8rem;padding-bottom:.8rem;border-bottom:1px solid var(--linha)}
+nav.lateral .lateral-acoes button{justify-content:center;font-weight:600}
+.acoes3.dois{grid-template-columns:1fr 1fr}
+.editar-pessoa{display:flex;flex-direction:column;gap:.5rem;margin-top:.6rem;padding-top:.6rem;border-top:1px solid var(--linha)}
+.editar-pessoa .linha{display:flex;flex-wrap:wrap;gap:.4rem}
+.gerar-topo{margin-bottom:1rem}
+.torre-cab{flex-wrap:wrap}
+.torre-cab .cab-acoes{flex-direction:row;flex:0 1 auto;min-width:0}
+.torre-cab .entrar-telas{flex-direction:row;flex:1 1 100%}
+@media (max-width:760px){.torre-cab .cab-acoes{flex:1 1 100%}}

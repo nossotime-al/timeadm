@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DONO, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
-  inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
-  type Acesso, type AgendaNT, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
+  apagarMembroNT, apagarPessoaOp, confirmarSenha, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
+  type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
 } from './lib'
 import './torre.css'
 import { Seletor, lembrarRecente } from './Seletor'
@@ -41,14 +41,14 @@ async function carregarTudo(c: Cliente): Promise<Dados> {
 }
 
 /** Pessoas do cliente nos dois apps, juntas por uid (uma pessoa pode estar nos dois). */
-type Pessoa = { uid: string; nome: string; email?: string; papeis: string[]; ativo: boolean; op?: Usuario; p?: Presenca }
+type Pessoa = { uid: string; nome: string; email?: string; papeis: string[]; ativo: boolean; op?: Usuario; nt?: MembroNT; p?: Presenca }
 function juntarPessoas(d: Dados): Pessoa[] {
   const m = new Map<string, Pessoa>()
   for (const u of d.usuarios) m.set(u.uid, { uid: u.uid, nome: u.nome || u.email, email: u.email, papeis: [`${u.role !== 'adm_operacao' && u.modulos ? rotuloModulos(u.modulos) : NOME_OP[u.role] ?? u.role} · Operação`], ativo: u.ativo, op: u })
   for (const x of d.membros) {
     const papel = `${NOME_NT[x.tipo] ?? x.tipo}${x.adm ? ' · ADM' : ''} · Nosso Time`
     const a = m.get(x.uid)
-    if (a) { a.papeis.push(papel); a.ativo = a.ativo || x.ativo; a.email ||= x.email } else m.set(x.uid, { uid: x.uid, nome: x.nome || x.email || '(sem nome)', email: x.email, papeis: [papel], ativo: x.ativo })
+    if (a) { a.papeis.push(papel); a.ativo = a.ativo || x.ativo; a.email ||= x.email; a.nt = x } else m.set(x.uid, { uid: x.uid, nome: x.nome || x.email || '(sem nome)', email: x.email, papeis: [papel], ativo: x.ativo, nt: x })
   }
   for (const p of m.values()) p.p = d.presenca[p.uid]
   return [...m.values()].sort((a, b) => Number(estaOnline(b.p)) - Number(estaOnline(a.p)) || (b.p?.visto_em ?? 0) - (a.p?.visto_em ?? 0) || a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -73,7 +73,8 @@ const MODULOS_NOMES: [keyof Cliente['modulos'], string][] = [['inspecao', 'Inspe
 export type Area = 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'escolas' | 'reunioes' | 'agenda' | 'estrutura' | 'conversas' | 'mais' | 'ajustes'
 
 export type Foco = { cli: string; area: Area | null; n: number }
-export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Cliente[]; ajustes: (c: Cliente) => ReactNode; novoCliente: () => void; foco?: Foco | null }) {
+export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; foco?: Foco | null }) {
+  const [modoAjustes, setModoAjustes] = useState('')
   const [sel, setSel] = useState(() => { try { return localStorage.getItem('adm-cliente') || clientes[0]?.id || '' } catch { return clientes[0]?.id || '' } })
   const cli = clientes.find((c) => c.id === sel) ?? clientes[0]
   const [dados, setDados] = useState<Dados | null>(null)
@@ -97,7 +98,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
     if (!foco) return
     if (foco.cli === cli?.id) { if (foco.area) abrir(foco.area) } else { pendente.current = foco.area; setSel(foco.cli) }
   }, [foco?.n])
-  function abrir(a: Area) { setArea(a); if (cli) void registrarAcesso(cli, a); window.scrollTo({ top: 0 }) }
+  function abrir(a: Area) { setModoAjustes(''); setArea(a); if (cli) void registrarAcesso(cli, a); window.scrollTo({ top: 0 }) }
 
   if (!cli) return <><p className="painel dica">Nenhum cliente ainda.</p><button className="primario largo" onClick={novoCliente}>＋ Novo cliente</button></>
   const pessoas = dados ? juntarPessoas(dados) : []
@@ -114,7 +115,8 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
   const lixo = (dados?.lixeiraOp.length ?? 0) + (dados?.nt?.lixeira.length ?? 0)
   const nt = Boolean(cli.modulos.nosso_time)
 
-  const conteudo = (a: Area) => a === 'ajustes' ? ajustes(cli) : !dados ? <p className="dica">Carregando…</p> : (
+  function abrirAjustes(m: string) { abrir('ajustes'); setModoAjustes(m) }
+  const conteudo = (a: Area) => a === 'ajustes' ? ajustes(cli, modoAjustes) : !dados ? <p className="dica">Carregando…</p> : (
     <>
       {a === 'pessoas' && <Pessoas cli={cli} pessoas={pessoas} recarregar={carregar} />}
       {a === 'comandos' && <ListaComandos itens={itens} />}
@@ -149,7 +151,11 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
       {cli.logo_url ? <img src={cli.logo_url} alt="" /> : <span className="torre-brasao">🏛️</span>}
       <div><b>{cli.nome}</b><small>Nosso Time {marcaDe(cli)} · {cli.status === 'ativo' ? '● ativo' : cli.status === 'suspenso' ? '⏸️ suspenso' : '● implantando'}</small></div>
       <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
-      <button className="quieto" title="Novo cliente" onClick={novoCliente}>＋</button>
+      <div className="cab-acoes">
+        <button className="primario" onClick={() => abrirAjustes('convite')}>✉️ Convidar</button>
+        <button onClick={() => abrirAjustes('editar')}>✏️ Editar cliente</button>
+        <button onClick={novoCliente}>＋ Novo cliente</button>
+      </div>
       <div className="entrar-telas">
         <small>Entrar nas telas do cliente, como ADM</small>
         {(cli.modulos.inspecao || cli.modulos.chamados) && <a className="btn" href={`${SITE_OPERACAO}?orgao=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Time Operação')}>Time Operação</a>}
@@ -169,6 +175,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
             {cli.logo_url ? <img src={cli.logo_url} alt="" /> : <span className="torre-brasao">🏛️</span>}
             <div><b>{cli.nome}</b><small>Você está vendo como ADM · acesso registrado</small></div>
             <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
+            <button className="quieto" title="Convidar" onClick={() => abrirAjustes('convite')}>✉️</button>
             <button className="quieto" title="Novo cliente" onClick={novoCliente}>＋</button>
           </div>
           <div className="espelho-abas">
@@ -260,6 +267,68 @@ function Filtros<T extends string>({ op, v, set }: { op: [T, string][]; v: T; se
   return <div className="chips">{op.map(([k, t]) => <button key={k} className={'chip' + (v === k ? ' on' : '')} onClick={() => set(k)}>{t}</button>)}</div>
 }
 
+function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (aviso: string) => Promise<void> }) {
+  const [modo, setModo] = useState<'' | 'editar' | 'apagar'>('')
+  const opAdm = p.op?.role === 'adm_operacao'
+  const [adm, setAdm] = useState(opAdm)
+  const [mods, setMods] = useState<ModulosEquipe>({ inspecao: Boolean(p.op?.modulos?.inspecao ?? p.op?.role === 'inspetor'), abrir: Boolean(p.op?.modulos?.abrir ?? true), resolver: Boolean(p.op?.modulos?.resolver ?? p.op?.role === 'operador_chamados') })
+  const [tipo, setTipo] = useState(p.nt?.tipo ?? 'setor')
+  const [ntAdm, setNtAdm] = useState(Boolean(p.nt?.adm))
+  const [ntAtivo, setNtAtivo] = useState(p.nt?.ativo ?? true)
+  const [senha, setSenha] = useState(''); const [erro, setErro] = useState(''); const [ocupado, setOcupado] = useState(false)
+  async function fazer(f: () => Promise<void>, aviso: string) {
+    setErro(''); setOcupado(true)
+    try { await f(); setModo(''); await pronto(aviso) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
+  }
+  return (
+    <div className="editar-pessoa">
+      <div className="linha">
+        <button className={modo === 'editar' ? 'on' : ''} onClick={() => setModo(modo === 'editar' ? '' : 'editar')}>✏️ Editar acesso</button>
+        <button className={'suspender' + (modo === 'apagar' ? ' on' : '')} onClick={() => setModo(modo === 'apagar' ? '' : 'apagar')}>🗑️ Apagar pessoa</button>
+      </div>
+      {modo === 'editar' && (
+        <div className="sub">
+          {p.op && (
+            <>
+              <p className="rot">Time Operação</p>
+              <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>ADM do Time Operação</b> <small>faz tudo</small></span></label>
+              {!adm && ([['inspecao', '📝 Inspeção'], ['abrir', '🛠️ Abrir chamado'], ['resolver', '✅ Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
+                <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
+              ))}
+              <button className="primario" disabled={ocupado} onClick={() => { if (!adm && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma permissão.'); void fazer(() => editarPessoaOp(cli.id, p.uid, adm, mods), `Acesso de ${p.nome} no Time Operação atualizado.`) }}>Salvar no Time Operação</button>
+            </>
+          )}
+          {p.nt && (
+            <>
+              <p className="rot">Nosso Time</p>
+              <div className="chips">{(['secretario', 'gabinete', 'assessoria', 'setor'] as const).map((t) => <button key={t} className={'chip' + (tipo === t ? ' on' : '')} onClick={() => setTipo(t)}>{NOME_NT[t]}</button>)}</div>
+              <label className="interruptor"><input type="checkbox" checked={ntAdm} onChange={(e) => setNtAdm(e.target.checked)} /><span><b>ADM do Nosso Time</b></span></label>
+              <label className="interruptor"><input type="checkbox" checked={ntAtivo} onChange={(e) => setNtAtivo(e.target.checked)} /><span><b>Ativo</b> <small>desmarcado = não entra</small></span></label>
+              <button className="primario" disabled={ocupado} onClick={() => void fazer(() => editarMembroNT(cli, p.uid, { tipo, adm: ntAdm || null, ativo: ntAtivo }), `Acesso de ${p.nome} no Nosso Time atualizado.`)}>Salvar no Nosso Time</button>
+            </>
+          )}
+        </div>
+      )}
+      {modo === 'apagar' && (
+        <form className="confirma-senha" onSubmit={(e) => {
+          e.preventDefault()
+          if (!senha) return setErro('Digite a sua senha.')
+          void fazer(async () => {
+            await confirmarSenha(senha)
+            if (p.op) await apagarPessoaOp(cli.id, p.uid)
+            if (p.nt) await apagarMembroNT(cli, p.uid)
+          }, `${p.nome} foi tirado(a) de ${cli.nome}.`)
+        }}>
+          <p className="dica">Tirar <b>{p.nome}</b> de <b>{cli.nome}</b>{p.op && p.nt ? ' (Time Operação e Nosso Time)' : p.op ? ' (Time Operação)' : ' (Nosso Time)'}? A pessoa perde o acesso na hora. O que ela fez (inspeções, chamados, comandos) continua guardado. Para confirmar, digite a <b>sua senha</b>.</p>
+          <input type="password" autoComplete="current-password" placeholder="Sua senha" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus />
+          <div className="linha"><button className="suspender" disabled={ocupado}>🗑️ Confirmar e apagar</button><button type="button" className="quieto" onClick={() => setModo('')}>Cancelar</button></div>
+        </form>
+      )}
+      {erro && <p className="erro">{erro}</p>}
+    </div>
+  )
+}
+
 function Pessoas({ cli, pessoas, recarregar }: { cli: Cliente; pessoas: Pessoa[]; recarregar: () => Promise<void> }) {
   const [f, setF] = useState<'todos' | 'online' | 'adm' | 'off'>('todos')
   const [aviso, setAviso] = useState(''); const [erro, setErro] = useState('')
@@ -284,6 +353,7 @@ function Pessoas({ cli, pessoas, recarregar }: { cli: Cliente; pessoas: Pessoa[]
               {p.email && <button onClick={async () => { try { await redefinirSenha(p.email!); setAviso(`Link de nova senha enviado para ${p.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button>}
               {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { setErro(traduzirErro(x)) } }}>{p.op.ativo ? '⏸️ Desativar na Operação' : '▶️ Reativar na Operação'}</button>}
             </div>
+            {p.email !== DONO && <EditarPessoa cli={cli} p={p} pronto={async (t) => { setAviso(t); await recarregar() }} />}
           </details>
         ))}
       </div>
