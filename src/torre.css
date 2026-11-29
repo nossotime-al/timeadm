@@ -154,3 +154,50 @@ nav.lateral .lateral-acoes button{justify-content:center;font-weight:600}
 .torre-cab .cab-acoes{flex-direction:row;flex:0 1 auto;min-width:0}
 .torre-cab .entrar-telas{flex-direction:row;flex:1 1 100%}
 @media (max-width:760px){.torre-cab .cab-acoes{flex:1 1 100%}}
+
+/* ---------------- Tela grande (computador): modelos A, B e C ---------------- */
+.amostra-t-A{background:linear-gradient(90deg,#16284a 25%,#0b1830 25% 75%,#16284a 75%)}
+.amostra-t-B{background:linear-gradient(90deg,#16284a 45%,#0b1830 45%)}
+.amostra-t-C{background:linear-gradient(180deg,#D9A637 28%,#0b1830 28%)}
+.conteudo.tg-largo{max-width:none;padding:1.2rem 1.6rem 2rem}
+.tg-rot{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);font-weight:700;margin:0}
+.tg-busca{width:100%;padding:.55rem .75rem;border-radius:9px;border:1px solid var(--linha);background:transparent;color:inherit;font:inherit}
+.tg{display:grid;gap:1.2rem;align-items:start;min-width:0}
+.tg>*{min-width:0}
+.tg-a{grid-template-columns:minmax(0,1fr) 320px}
+.tg-b{grid-template-columns:minmax(420px,42%) minmax(0,1fr)}
+.tg-c-grade{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:1.2rem;align-items:start}
+.tg-dir{position:sticky;top:1rem;display:flex;flex-direction:column;gap:.6rem;max-height:calc(100vh - 7rem);overflow:auto}
+.tg-dir .torre.compacto .torre-cab{display:none}
+.tg-dir .feed .it{padding:.5rem 0}
+/* A: lista de clientes na barra lateral */
+.tg-lista{display:flex;flex-direction:column;gap:.45rem;margin-top:.9rem;padding-top:.9rem;border-top:1px solid var(--linha);min-height:0}
+.tg-itens{display:flex;flex-direction:column;gap:.15rem;max-height:calc(100vh - 470px);overflow:auto}
+nav.lateral .tg-it{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.5rem .7rem;font-size:.88rem;font-weight:500;text-align:left}
+nav.lateral .tg-it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tg-bola{width:8px;height:8px;border-radius:50%;flex:none;background:#8a9ab3}
+.tg-bola.st-ok{background:#4fe3a1}.tg-bola.st-imp{background:#D9A637}.tg-bola.st-sus{background:#ff7b7b}
+/* B e C: tabela de clientes */
+.tg-tabela{border:1px solid var(--linha);border-radius:12px;background:var(--cartao);overflow:hidden;display:flex;flex-direction:column}
+.tg-filtros{padding:.8rem;display:flex;flex-direction:column;gap:.5rem;border-bottom:1px solid var(--linha)}
+.tg-rolo{overflow:auto;max-height:calc(100vh - 230px)}
+.tg-c .tg-rolo{max-height:calc(100vh - 380px)}
+.tg-tabela table{width:100%;border-collapse:collapse;font-size:.88rem}
+.tg-tabela th{position:sticky;top:0;background:var(--cartao);text-align:left;font-size:.7rem;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);padding:.6rem .7rem;border-bottom:1px solid var(--linha)}
+.tg-tabela td{padding:.6rem .7rem;border-bottom:1px solid var(--linha);vertical-align:middle}
+.tg-tabela td small{display:block;color:var(--suave);font-size:.76rem}
+.tg-tabela tr{cursor:pointer}
+.tg-tabela tbody tr:hover{background:rgba(127,160,220,.07)}
+.tg-tabela tr.on{background:rgba(79,179,242,.14);box-shadow:inset 3px 0 0 #D9A637}
+.tg-tabela .ok{color:#2fbf7f}.tg-tabela .ru{color:#e5484d}.tg-tabela .al{color:#c8921a}
+/* C: números do ecossistema */
+.tg-c{display:flex;flex-direction:column;gap:.8rem;align-items:stretch}
+.tg-numeros{display:grid;grid-template-columns:repeat(5,1fr);gap:.8rem}
+.tg-num{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;padding:1rem;border:1px solid var(--linha);border-radius:12px;background:var(--cartao);text-align:left}
+.tg-num b{font-size:1.9rem;font-weight:800;line-height:1.1}
+.tg-num b.ru{color:#e5484d}.tg-num b.al{color:#c8921a}
+.tg-num small{color:var(--suave)}
+.tg-nome{margin:.1rem 0 0;font-size:1.3rem}
+.tg-botoes{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;margin:.4rem 0}
+.tg-voltar{align-self:flex-start;margin-bottom:.4rem}
+.tg-c-aberto{display:flex;flex-direction:column;align-items:stretch}

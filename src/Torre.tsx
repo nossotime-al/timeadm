@@ -19,17 +19,17 @@ const haQuanto = (ms?: number) => {
   const m = Math.round((Date.now() - ms) / 60e3)
   return m < 2 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : m < 2880 ? 'ontem' : quando(ms)
 }
-const ABERTO = (s: string) => s === 'aberto' || s === 'andamento'
+export const ABERTO = (s: string) => s === 'aberto' || s === 'andamento'
 const NOME_OP: Record<string, string> = { adm_operacao: 'ADM', inspetor: 'Inspetor(a)', operador_chamados: 'Operador(a) de chamados' }
 const NOME_NT: Record<string, string> = { secretario: 'Secretário(a)', gabinete: 'Equipe de Gabinete', assessoria: 'Assessoria', setor: 'Setor' }
 const PRIO: Record<string, string> = { urgente: 'ru', Urgente: 'ru', regular: 'al', Regular: 'al', media: 'al', Média: 'al' }
 
-type Dados = {
+export type Dados = {
   usuarios: Usuario[]; membros: MembroNT[]; presenca: Record<string, Presenca>
   chamados: ChamadoOp[]; inspecoes: InspecaoOp[]; lixeiraOp: ItemLixeira[]; unidades: UnidadeOp[]; pendencias: Awaited<ReturnType<typeof pendenciasDoCliente>>
   nt: Awaited<ReturnType<typeof atividadeNT>> | null
 }
-async function carregarTudo(c: Cliente): Promise<Dados> {
+export async function carregarTudo(c: Cliente): Promise<Dados> {
   const nt = Boolean(c.modulos.nosso_time)
   const [usuarios, presenca, chamados, inspecoes, lixeiraOp, aud, ativ, unidades, pendencias] = await Promise.all([
     carregarUsuarios(c.id).catch(() => []), presencaDoCliente(c).catch(() => ({})), chamadosDoCliente(c.id).catch(() => []),
@@ -42,7 +42,7 @@ async function carregarTudo(c: Cliente): Promise<Dados> {
 
 /** Pessoas do cliente nos dois apps, juntas por uid (uma pessoa pode estar nos dois). */
 type Pessoa = { uid: string; nome: string; email?: string; papeis: string[]; ativo: boolean; op?: Usuario; nt?: MembroNT; p?: Presenca }
-function juntarPessoas(d: Dados): Pessoa[] {
+export function juntarPessoas(d: Dados): Pessoa[] {
   const m = new Map<string, Pessoa>()
   for (const u of d.usuarios) m.set(u.uid, { uid: u.uid, nome: u.nome || u.email, email: u.email, papeis: [`${u.role !== 'adm_operacao' && u.modulos ? rotuloModulos(u.modulos) : NOME_OP[u.role] ?? u.role} · Operação`], ativo: u.ativo, op: u })
   for (const x of d.membros) {
@@ -73,7 +73,7 @@ const MODULOS_NOMES: [keyof Cliente['modulos'], string][] = [['inspecao', 'Inspe
 export type Area = 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'escolas' | 'reunioes' | 'agenda' | 'estrutura' | 'conversas' | 'mais' | 'ajustes'
 
 export type Foco = { cli: string; area: Area | null; n: number }
-export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; foco?: Foco | null }) {
+export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEscolher }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; foco?: Foco | null; semSeletor?: boolean; aoEscolher?: (id: string) => void }) {
   const [modoAjustes, setModoAjustes] = useState('')
   const [sel, setSel] = useState(() => { try { return localStorage.getItem('adm-cliente') || clientes[0]?.id || '' } catch { return clientes[0]?.id || '' } })
   const cli = clientes.find((c) => c.id === sel) ?? clientes[0]
@@ -90,7 +90,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
     const p = pendente.current; pendente.current = null
     setArea(p); if (!cli) return
     try { localStorage.setItem('adm-cliente', cli.id) } catch { /* */ }
-    lembrarRecente(cli.id)
+    lembrarRecente(cli.id); aoEscolher?.(cli.id)
     void registrarAcesso(cli, p ?? 'resumo'); void carregar()
   }, [cli?.id])
   const pendente = useRef<Area | null>(null)
@@ -166,7 +166,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
 
   return (
     <div className={'torre painel-' + painel}>
-      <Seletor clientes={clientes} atual={cli.id} escolher={setSel} />
+      {!semSeletor && <Seletor clientes={clientes} atual={cli.id} escolher={setSel} />}
       {erro && <p className="erro">{erro}</p>}
 
       {painel === 'espelho' ? (
@@ -637,15 +637,16 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
 
 /* ------------------------------------------------------------------ Ao vivo: tudo o que acontece em todos os clientes */
 type Evento = { em: number; ic: string; t: string; d: string; cli: string; area: Area; semHora?: boolean }
-export function AoVivo({ clientes, abrir }: { clientes: Cliente[]; abrir: (cli: string, area: Area) => void }) {
-  const [sel, setSel] = useState('')
+export function AoVivo({ clientes, abrir, compacto, so }: { clientes: Cliente[]; abrir: (cli: string, area: Area) => void; compacto?: boolean; so?: string }) {
+  const [sel0, setSel] = useState('')
+  const sel = so ?? sel0
   const [ev, setEv] = useState<Evento[] | null>(null)
   const [online, setOnline] = useState(0)
   async function carregar() {
     setEv(null)
     const desde = Date.now() - 3 * 864e5
     const todos: Evento[] = []; let on = 0
-    await Promise.all(clientes.map(async (c) => {
+    await Promise.all(clientes.filter((c) => !so || c.id === so).map(async (c) => {
       const d = await carregarTudo(c).catch(() => null); if (!d) return
       const nome = c.nome
       on += Object.values(d.presenca).filter(estaOnline).length
@@ -665,13 +666,13 @@ export function AoVivo({ clientes, abrir }: { clientes: Cliente[]; abrir: (cli: 
     setOnline(on)
     setEv(todos.filter((e) => e.em >= desde && e.em <= Date.now() + 60e3).sort((a, b) => b.em - a.em))
   }
-  useEffect(() => { void carregar() }, [clientes.length])
+  useEffect(() => { void carregar() }, [clientes.length, so])
   const nomes = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, c.nome])), [clientes])
-  const l = (ev ?? []).filter((e) => !sel || e.cli === sel).slice(0, 80)
+  const l = (ev ?? []).filter((e) => !sel || e.cli === sel).slice(0, compacto ? 12 : 80)
   let dia = ''
   return (
-    <div className="torre">
-      <Seletor clientes={clientes} atual={sel} escolher={setSel} todos="Todos os clientes" />
+    <div className={'torre' + (compacto ? ' compacto' : '')}>
+      {!compacto && <Seletor clientes={clientes} atual={sel} escolher={setSel} todos="Todos os clientes" />}
       <div className="torre-cab"><span className="torre-brasao">📡</span><div><b>Ao vivo</b><small>Últimos 3 dias · 🟢 {online} pessoas online agora</small></div><button className="quieto" onClick={() => void carregar()}>↻</button></div>
       {ev === null && <p className="dica">Carregando…</p>}
       {ev && !l.length && <p className="dica">Nada aconteceu nos últimos 3 dias.</p>}

@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import './aparencia.css'
 import { PAINEIS, definirPainel, lerPainel, type Painel } from './Torre'
+import { TELAS, definirTela, lerTela, type TelaGrande } from './TelaGrande'
 
 export type Tema = 'noite' | 'cartao' | 'briefing' | 'claro'
 export const TEMAS: { id: Tema; nome: string; dica: string; cor: string }[] = [
@@ -38,6 +39,7 @@ export function BotaoAparencia() {
   const [aberto, setAberto] = useState(false)
   const [tema, setTema] = useState<Tema>(lerTema)
   const [painel, setPainel] = useState<Painel>(lerPainel)
+  const [tela, setTela] = useState<TelaGrande>(lerTela)
   useEffect(() => { aplicarTema(tema); try { localStorage.setItem('adm-tema', tema) } catch { /* */ } }, [tema])
   return (
     <>
@@ -58,6 +60,13 @@ export function BotaoAparencia() {
               <button key={p.id} className={painel === p.id ? 'ativo' : ''} onClick={() => { setPainel(p.id); definirPainel(p.id); setAberto(false) }}>
                 <i className={'amostra amostra-p-' + p.id} aria-hidden="true" />
                 <span><b>{p.nome}</b><small>{p.dica}</small></span>
+              </button>
+            ))}
+            <b className="aparencia-sec">Tela do computador</b>
+            {TELAS.map((t) => (
+              <button key={t.id} className={tela === t.id ? 'ativo' : ''} onClick={() => { setTela(t.id); definirTela(t.id); setAberto(false) }}>
+                <i className={'amostra amostra-t-' + t.id} aria-hidden="true" />
+                <span><b>{t.id} · {t.nome}{t.id === 'A' ? ' (padrão)' : ''}</b><small>{t.dica}</small></span>
               </button>
             ))}
           </div>
