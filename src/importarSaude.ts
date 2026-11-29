@@ -119,6 +119,8 @@ export async function importarSaude(email: string, senha: string, passo: Passo):
     escopo_tela: 'ambos', modulos: { inspecao: true, abrir: true, resolver: true }, criado_em: Date.now(),
   })
 
+  await set(ref(db, O('config', 'area')), 'saude')   // o Time Operação passa a dizer "unidade de saúde" no lugar de "escola"
+
   // 3) unidades de saúde
   passo(`Copiando ${unidades.length} unidades…`)
   const mapaU: Record<string, unknown> = {}
@@ -169,7 +171,7 @@ export async function importarSaude(email: string, senha: string, passo: Passo):
     await update(ref(db, O('relatorios', '_antigas')), mapaA)
   }
 
-  await update(ref(db, O('config')), { importado: { de: 'vistoria-saude', em: Date.now(), unidades: unidades.length, vistorias: vistorias.length, antigas: antigas.length, fotos: nFotos } })
+  await update(ref(db, O('config')), { area: 'saude', importado: { de: 'vistoria-saude', em: Date.now(), unidades: unidades.length, vistorias: vistorias.length, antigas: antigas.length, fotos: nFotos } })
   passo('Pronto.')
   return { unidades: unidades.length, vistorias: vistorias.length, antigas: antigas.length, fotos: nFotos, fotosNoDrive: nDrive, criado }
 }
