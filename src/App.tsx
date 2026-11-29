@@ -506,8 +506,11 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <img className="marca" src={iconeNT} alt="Nosso Time" />
-        <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
+        {/* tocar na marca volta sempre para a tela principal (Clientes) */}
+        <button type="button" className="ir-inicio" title="Início" aria-label="Voltar ao início" onClick={() => { setNovo(null); setAbertoC(false); setAba('clientes'); window.scrollTo(0, 0) }}>
+          <img className="marca" src={iconeNT} alt="Nosso Time" />
+          <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
+        </button>
         <BotaoAparencia />
         <BotaoAtualizar className="quieto" />
         <button className="quieto sair" onClick={() => void sair()}>Sair</button>
