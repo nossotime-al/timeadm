@@ -67,6 +67,10 @@ export async function carregarClientes(): Promise<Cliente[]> {
       lista.push(semed)
     }
   }
+  // lista de secretarias de cada prefeitura (Modo Prefeitura do Nosso Time)
+  const espelho: Record<string, string> = {}
+  for (const c of lista) if (c.modulos.nosso_time) espelho[`instituicoes/${instituicaoDe(c)}/config/orgaos/${c.id}`] = c.nome
+  if (Object.keys(espelho).length) await update(ref(db), espelho).catch(() => undefined)
   return lista.sort((a, b) => a.nome.localeCompare(b.nome))
 }
 
@@ -98,6 +102,7 @@ export async function salvarCliente(c: Cliente) {
     ...(c.modulos.nosso_time ? {
       [`instituicoes/${instituicaoDe(c)}/config/marca_nome`]: marcaDe(c),
       [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/nome`]: c.nome,
+      [`instituicoes/${instituicaoDe(c)}/config/orgaos/${c.id}`]: c.nome,
       [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/suspenso`]: c.status === 'suspenso',
       ...(c.id === 'semed-maceio' ? {} : { [`instituicoes/${instituicaoDe(c)}/config/nome`]: c.prefeitura || c.nome }),
     } : {}),
