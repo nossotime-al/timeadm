@@ -5,7 +5,7 @@ import { AvisoVersao, BotaoAtualizar } from './Atualizar'
 import type { User } from 'firebase/auth'
 import {
   DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConvite, NIVEIS_CONVITE,
-  ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, mudarAtivo, numerosDoCliente, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
+  ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, mudarAtivo, numerosDoCliente, auditoriaNT, espacoUsado, tamanho, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type Convite, type ModeloId, type Status, type Usuario,
 } from './lib'
 
@@ -325,7 +325,11 @@ function Auditoria({ clientes }: { clientes: Cliente[] }) {
     setNums(null); setUsuarios(null); setErro('')
     try { const [n, u] = await Promise.all([numerosDoCliente(sel), carregarUsuarios(sel)]); setNums(n); setUsuarios(u) } catch (x) { setErro(traduzirErro(x)) }
   }
-  useEffect(() => { void carregar() }, [sel])
+  const cli = clientes.find((x) => x.id === sel)
+  const [nt, setNt] = useState<Awaited<ReturnType<typeof auditoriaNT>> | null>(null)
+  const [esp, setEsp] = useState<Awaited<ReturnType<typeof espacoUsado>> | null>(null)
+  const [contando, setContando] = useState(-1)
+  useEffect(() => { void carregar(); setEsp(null); setNt(null); if (cli?.modulos.nosso_time) void auditoriaNT(cli).then(setNt).catch(() => undefined) }, [sel])
   return (
     <>
       <p className="secao">Auditoria</p>
@@ -340,6 +344,7 @@ function Auditoria({ clientes }: { clientes: Cliente[] }) {
           <div><b className="verde">{nums.chamadosResolvidos}</b><span>Resolvidos</span></div>
         </div>
       )}
+      {usuarios && <p className="secao">🛠️ Time Operação · pessoas</p>}
       {usuarios?.map((u) => (
         <article key={u.uid} className="cartao-cli">
           <div className="cli-info">
@@ -353,6 +358,50 @@ function Auditoria({ clientes }: { clientes: Cliente[] }) {
           </div>
         </article>
       ))}
+      {cli && (
+        <section className="painel">
+          <p className="secao">📦 Espaço usado</p>
+          {esp ? (
+            <div className="kpis">
+              <div><b>{tamanho(esp.bytes)}</b><span>Fotos e arquivos ({esp.arquivos}{esp.parcial ? '+' : ''})</span></div>
+              <div><b>{tamanho(esp.banco)}</b><span>Banco de dados</span></div>
+              <div><b>{tamanho(esp.bytes + esp.banco)}</b><span>Total</span></div>
+            </div>
+          ) : (
+            <button disabled={contando >= 0} onClick={async () => { setContando(0); try { setEsp(await espacoUsado(cli, setContando)) } catch (x) { setErro(traduzirErro(x)) } finally { setContando(-1) } }}>
+              {contando >= 0 ? `Contando… ${contando} arquivos` : 'Calcular espaço usado'}
+            </button>
+          )}
+          <p className="dica">Áudios e fotos do chat privado não entram na conta: só as duas pessoas da conversa podem abrir.</p>
+        </section>
+      )}
+      {cli?.modulos.nosso_time && (
+        <section className="painel">
+          <p className="secao">🤝 Nosso Time {marcaDe(cli)}</p>
+          {!nt && <p className="dica">Carregando…</p>}
+          {nt && (
+            <>
+              <div className="kpis">
+                <div><b>{nt.ativos}</b><span>Pessoas ativas</span></div>
+                <div><b className="laranja">{nt.abertos}</b><span>Comandos/Chamados abertos</span></div>
+                <div><b className="laranja">{nt.atrasados}</b><span>Atrasados</span></div>
+                <div><b className="verde">{nt.resolvidos}</b><span>Resolvidos</span></div>
+              </div>
+              {nt.membros.map((m) => (
+                <article key={m.uid} className="cartao-cli">
+                  <div className="cli-info">
+                    <b>{m.nome || '(sem nome)'}</b>
+                    <span className="dica">{m.email ? m.email + ' · ' : ''}{({ secretario: 'Secretário(a)', gabinete: 'Equipe de Gabinete', assessoria: 'Assessoria', setor: 'Setor' } as Record<string, string>)[m.tipo] ?? m.tipo}{m.adm ? ' · ADM' : ''}{m.criado_em ? ` · desde ${quando(m.criado_em)}` : ''}</span>
+                    <span className={'status ' + (m.ativo ? 'st-ok' : 'st-sus')}>● {m.ativo ? 'Ativo' : 'Desativado'}</span>
+                  </div>
+                  {m.email && <div className="linha"><button onClick={async () => { try { await redefinirSenha(m.email!); setAviso(`Link de nova senha enviado para ${m.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button></div>}
+                </article>
+              ))}
+              {!nt.membros.length && <p className="dica">Ninguém entrou no Nosso Time deste cliente ainda.</p>}
+            </>
+          )}
+        </section>
+      )}
       <p className="dica">Senhas nunca aparecem aqui (LGPD). Use "Redefinir senha": a pessoa recebe o link no e-mail.</p>
     </>
   )

@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app'
 import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type User } from 'firebase/auth'
 import { get, getDatabase, ref, remove, set, update } from 'firebase/database'
-import { getDownloadURL, getStorage, ref as sref, uploadBytes } from 'firebase/storage'
+import { getDownloadURL, getMetadata, getStorage, listAll, ref as sref, uploadBytes, type StorageReference } from 'firebase/storage'
 import cfg from './firebase.config.json'
 
 /*
@@ -243,6 +243,51 @@ export async function numerosDoCliente(orgao: string) {
     chamadosResolvidos: chs.filter((c) => c.status === 'resolvido').length,
   }
 }
+
+/** Auditoria do Nosso Time do cliente: pessoas, itens e reuniões (só leitura). */
+export type MembroNT = { uid: string; nome: string; tipo: string; ativo: boolean; adm?: boolean; email?: string; criado_em?: number }
+export async function auditoriaNT(c: Cliente) {
+  const base = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
+  const [m, it, re, ct] = await Promise.all([`${base}/membros`, `${base}/itens`, `${base}/reunioes`, `${base}/contatos`].map((p) => get(ref(db, p)).catch(() => null)))
+  const emails = (ct?.val() ?? {}) as Record<string, { email?: string }>
+  const membros: MembroNT[] = Object.entries((m?.val() ?? {}) as Record<string, Omit<MembroNT, 'uid'>>).map(([uid, x]) => ({ ...x, uid, email: emails[uid]?.email }))
+    .sort((a, b) => (a.nome || '').localeCompare(b.nome || '', 'pt-BR'))
+  const itens = Object.values((it?.val() ?? {}) as Record<string, { status: string; prazo: number }>)
+  const agora = Date.now()
+  return {
+    membros, ativos: membros.filter((x) => x.ativo).length,
+    abertos: itens.filter((i) => i.status === 'aberto' || i.status === 'andamento').length,
+    atrasados: itens.filter((i) => (i.status === 'aberto' || i.status === 'andamento') && i.prazo < agora).length,
+    resolvidos: itens.filter((i) => i.status === 'resolvido').length,
+    reunioes: re?.size ?? 0,
+    semAcesso: !m,
+  }
+}
+
+/** Espaço usado pelo cliente: arquivos (fotos, PDFs, anexos) e banco. Os áudios e fotos do chat privado não são abertos (só as duas pessoas leem). */
+export async function espacoUsado(c: Cliente, aoAndar?: (arquivos: number) => void) {
+  let bytes = 0, arquivos = 0, parou = false
+  async function andar(r: StorageReference): Promise<void> {
+    if (arquivos >= 3000) { parou = true; return }
+    const l = await listAll(r).catch(() => null)
+    if (!l) return
+    for (let i = 0; i < l.items.length; i += 20) {
+      const lote = await Promise.all(l.items.slice(i, i + 20).map((x) => getMetadata(x).catch(() => null)))
+      for (const md of lote) if (md) { bytes += md.size; arquivos++ }
+      aoAndar?.(arquivos)
+    }
+    for (const p of l.prefixes) if (p.name !== 'chats') await andar(p)
+  }
+  await andar(sref(storage, `orgaos/${c.id}`))
+  if (c.modulos.nosso_time) await andar(sref(storage, `nossotime/${instituicaoDe(c)}/${c.id}`))
+  // banco: tamanho aproximado do que o dono consegue ler
+  const nos = [`orgaos/${c.id}/inspecoes`, `orgaos/${c.id}/chamados`, `orgaos/${c.id}/unidades`, `orgaos/${c.id}/usuarios`]
+  if (c.modulos.nosso_time) { const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`; nos.push(`${b}/itens`, `${b}/reunioes`, `${b}/membros`) }
+  const snaps = await Promise.all(nos.map((p) => get(ref(db, p)).catch(() => null)))
+  const banco = snaps.reduce((n, s) => n + (s?.exists() ? new Blob([JSON.stringify(s.val())]).size : 0), 0)
+  return { bytes, arquivos, banco, parcial: parou }
+}
+export const tamanho = (b: number) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(0)} KB` : b < 1073741824 ? `${(b / 1048576).toFixed(1)} MB` : `${(b / 1073741824).toFixed(2)} GB`
 
 export function traduzirErro(e: unknown): string {
   const c = (e as { code?: string })?.code ?? ''
