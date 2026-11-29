@@ -4,7 +4,7 @@ import logoNT from './nossotime-logo.svg'
 import type { User } from 'firebase/auth'
 import {
   DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConviteMaster,
-  ehDono, enviarLogo, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, mudarAtivo, numerosDoCliente, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
+  ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, mudarAtivo, numerosDoCliente, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type Convite, type ModeloId, type Status, type Usuario,
 } from './lib'
 
@@ -160,6 +160,7 @@ function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; ao
         <Logo c={c} />
         <div className="cli-info">
           <b>{c.nome}</b>
+          <span className="dica">App: <b>Nosso Time {marcaDe(c)}</b></span>
           <span className="dica">{c.prefeitura ? `${c.prefeitura} · ` : ''}{m?.nome}</span>
           <span className={'status ' + STATUS[c.status].c}>● {STATUS[c.status].t}</span>
           <span className="mods">{MODULOS.filter((x) => c.modulos[x.id]).map((x) => <i key={x.id}>{x.nome}</i>)}</span>
@@ -175,6 +176,9 @@ function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; ao
       {modo === 'logo' && (
         <div className="sub">
           <Logo c={c} grande />
+          <p className="rot">Nome junto da marca (o app instalado se chama "Nosso Time …")</p>
+          <div className="linha"><input defaultValue={marcaDe(c)} id={'marca-' + c.id} placeholder="Ex.: Maceió" />
+            <button disabled={ocupado} onClick={() => { const v = (document.getElementById('marca-' + c.id) as HTMLInputElement).value.trim(); if (v.length < 2) return setErro('Escreva o nome (ex.: Maceió).'); void gravar({ ...c, marca_nome: v }) }}>Salvar nome</button></div>
           <p className="dica">A logo é da prefeitura: vale para {todos.filter((x) => mesmaInstituicao(x, c)).length > 1 ? `as ${todos.filter((x) => mesmaInstituicao(x, c)).length} secretarias dela` : 'todas as secretarias dela'}. Ela aparece depois do login e vira o ícone do app no celular. A imagem é ajustada sozinha para 512x512.</p>
           <div className="linha">
             <label className="botao primario">🖼️ Trocar logo<input hidden type="file" accept="image/*" onChange={async (e) => {

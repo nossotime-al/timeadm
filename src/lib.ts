@@ -44,6 +44,8 @@ export type Status = 'ativo' | 'implantando' | 'suspenso'
 export type Cliente = {
   id: string; nome: string; modelo: ModeloId; status: Status; modulos: Partial<Record<Modulo, boolean>>
   logo_url?: string; cor?: string; prefeitura?: string; criado_em: number; atualizado_em?: number
+  /** Nome que vai junto da marca: "Nosso Time Maceió", "Nosso Time Alagoas". */
+  marca_nome?: string
 }
 export type Usuario = { uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type Convite = { hash: string; role: string; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
@@ -68,6 +70,16 @@ export async function carregarClientes(): Promise<Cliente[]> {
 
 const limpo = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 
+/** "SEMED Maceió" → "Maceió"; "Prefeitura de São Miguel" → "São Miguel". */
+export function nomeDaMarca(nome = ''): string {
+  const t = nome.trim()
+  const de = t.match(/\b(?:de|do|da|dos|das)\s+(.+)$/i)
+  if (de) return de[1].trim()
+  const p = t.split(/\s+/)
+  return p.length > 1 && p[0] === p[0].toUpperCase() ? p.slice(1).join(' ') : t
+}
+export const marcaDe = (c: Cliente) => c.marca_nome || nomeDaMarca(c.prefeitura || c.nome)
+
 /** Grava o cliente no Time ADM e espelha o que os apps leem em orgaos/{id}/config. */
 export async function salvarCliente(c: Cliente) {
   const m = MODELOS.find((x) => x.id === c.modelo)!
@@ -80,6 +92,8 @@ export async function salvarCliente(c: Cliente) {
     [`orgaos/${c.id}/config/modulos`]: c.modulos,
     [`orgaos/${c.id}/config/suspenso`]: c.status === 'suspenso',
     [`orgaos/${c.id}/config/prefeitura`]: c.prefeitura ?? null,
+    [`orgaos/${c.id}/config/marca_nome`]: marcaDe(c),
+    ...(c.modulos.nosso_time ? { [`instituicoes/${instituicaoDe(c)}/config/marca_nome`]: marcaDe(c) } : {}),
   }))
 }
 
