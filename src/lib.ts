@@ -50,7 +50,7 @@ export type Cliente = {
 }
 export type Usuario = { uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type App = 'op' | 'nt'
-export type Convite = { app: App; hash: string; role: string; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
+export type Convite = { app: App; hash: string; role: string; master?: boolean; adm?: boolean; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
 
 /** Identificador do órgão a partir do nome: "SEMED Maceió" → "semed-maceio". */
 export const slug = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
@@ -169,7 +169,36 @@ async function resumo(t: string) {
 const caminhoConvites = (app: App, c: Pick<Cliente, 'id' | 'prefeitura'>) =>
   app === 'op' ? `orgaos/${c.id}/convites` : `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/convites`
 
-/** Convite master: o 1º ADM do cliente, no Time Operação (op) ou no Nosso Time (nt). Uso único, vence em 72 h, pode ser revogado. */
+/** Tipos de convite que o Time ADM pode gerar, por app. */
+export type NivelConvite = { id: string; t: string; desc: string; dados: Record<string, unknown> }
+export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
+  op: [
+    { id: 'op-master', t: 'ADM master (1º ADM)', desc: 'Dono do Time Operação do cliente: cuida de tudo e convida os outros.', dados: { role: 'adm_operacao', escopo_tela: 'ambos', master: true } },
+    { id: 'op-adm', t: 'ADM', desc: 'Administra o Time Operação: escolas, acessos e convites.', dados: { role: 'adm_operacao', escopo_tela: 'ambos' } },
+    { id: 'op-insp', t: 'Inspetor(a)', desc: 'Faz as inspeções das escolas.', dados: { role: 'inspetor', escopo_tela: 'inspecao' } },
+    { id: 'op-ch', t: 'Operador(a) de chamados', desc: 'Recebe e resolve os chamados.', dados: { role: 'operador_chamados', escopo_tela: 'chamados' } },
+  ],
+  nt: [
+    { id: 'nt-master', t: 'ADM master · Secretário(a)', desc: 'O 1º ADM do órgão no Nosso Time.', dados: { tipo: 'secretario', master: true } },
+    { id: 'nt-adm-sec', t: 'ADM · Secretário(a)', desc: 'Secretário(a) com acesso de ADM.', dados: { tipo: 'secretario', adm: true } },
+    { id: 'nt-adm-gab', t: 'ADM · Equipe de Gabinete', desc: 'Gabinete com acesso de ADM.', dados: { tipo: 'gabinete', adm: true } },
+    { id: 'nt-adm-ass', t: 'ADM · Assessoria', desc: 'Assessor(a) com acesso de ADM.', dados: { tipo: 'assessoria', adm: true } },
+    { id: 'nt-adm-set', t: 'ADM · Setor', desc: 'Pessoa de um setor com acesso de ADM (escolhe o setor no cadastro).', dados: { tipo: 'setor', adm: true } },
+  ],
+}
+/** Convite de ADM (master ou não) no Time Operação (op) ou no Nosso Time (nt). Uso único, vence em 72 h, pode ser revogado. */
+export async function criarConvite(c: Cliente, app: App, nivel: NivelConvite, nome = '', horas: 48 | 72 = 72): Promise<string> {
+  const b = crypto.getRandomValues(new Uint8Array(24))
+  const token = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const agora = Date.now()
+  await set(ref(db, `${caminhoConvites(app, c)}/${await resumo(token)}`), limpo({
+    criado_por: auth.currentUser?.uid, criado_em: agora, expira_em: agora + horas * 3600e3, usado: false, revogado: false, nome_sugerido: nome || undefined, ...nivel.dados,
+  }))
+  return app === 'op'
+    ? `${SITE_OPERACAO}?convite=${token}&orgao=${c.id}`
+    : `${SITE_NOSSOTIME}?convite=${token}&inst=${instituicaoDe(c)}&org=${c.id}`
+}
+/** Convite master: o 1º ADM do cliente (mantido para compatibilidade). */
 export async function criarConviteMaster(c: Cliente, app: App, nome = '', horas: 48 | 72 = 72): Promise<string> {
   const b = crypto.getRandomValues(new Uint8Array(24))
   const token = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')

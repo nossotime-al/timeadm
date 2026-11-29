@@ -4,7 +4,7 @@ import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar } from './Atualizar'
 import type { User } from 'firebase/auth'
 import {
-  DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConviteMaster,
+  DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, mudarAtivo, numerosDoCliente, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type Convite, type ModeloId, type Status, type Usuario,
 } from './lib'
@@ -117,37 +117,50 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
   )
 }
 
-/* ------------------------------------------------------------------ convite master (link aparece uma vez) */
+/* ------------------------------------------------------------------ convite de ADM (master ou não; o link aparece uma vez) */
 function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [link, setLink] = useState('')
   const [app, setApp] = useState<'op' | 'nt'>('op')
+  const [nivelId, setNivelId] = useState('op-master')
   const nomeApp = app === 'op' ? 'Time Operação' : `Nosso Time ${marcaDe(c)}`
+  const niveis = NIVEIS_CONVITE[app]
+  const nivel = niveis.find((n) => n.id === nivelId) ?? niveis[0]
   const [nome, setNome] = useState('')
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
   if (link) return (
     <div className="convite-pronto">
-      <p><b>Link do 1º ADM de {c.nome} no {nomeApp}</b> (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
+      <p><b>Link de {nivel.t} de {c.nome} no {nomeApp}</b> (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
       <code>{link}</code>
       <div className="linha">
         <button className="primario" onClick={async () => { await navigator.clipboard.writeText(link).catch(() => undefined); setCopiado(true) }}>{copiado ? '✓ Copiado' : 'Copiar link'}</button>
-        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso de ADM ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-        <button onClick={() => { setLink(''); setNome('') }}>Fechar</button>
+        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso (${nivel.t}) ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <button onClick={() => { setLink(''); setNome(''); setCopiado(false) }}>Fechar</button>
       </div>
     </div>
   )
   return (
-    <div className="linha quebra">
+    <div className="convite-form">
       {c.modulos.nosso_time && (
         <div className="chips">
-          <button className={'chip' + (app === 'op' ? ' on' : '')} onClick={() => setApp('op')}>Time Operação</button>
-          <button className={'chip' + (app === 'nt' ? ' on' : '')} onClick={() => setApp('nt')}>Nosso Time</button>
+          <button className={'chip' + (app === 'op' ? ' on' : '')} onClick={() => { setApp('op'); setNivelId('op-master') }}>Time Operação</button>
+          <button className={'chip' + (app === 'nt' ? ' on' : '')} onClick={() => { setApp('nt'); setNivelId('nt-master') }}>Nosso Time</button>
         </div>
       )}
-      <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" />
-      <button className="primario" onClick={async () => {
-        try { setLink(await criarConviteMaster(c, app, nome.trim())); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
-      }}>✉️ Gerar convite master</button>
+      <p className="dica">Tipo de acesso</p>
+      <div className="niveis-convite">
+        {niveis.map((n) => (
+          <button key={n.id} className={'nivel-convite' + (n.id === nivel.id ? ' on' : '')} onClick={() => setNivelId(n.id)}>
+            <b>{n.t}</b><span>{n.desc}</span>
+          </button>
+        ))}
+      </div>
+      <div className="linha quebra">
+        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" />
+        <button className="primario" onClick={async () => {
+          try { setLink(await criarConvite(c, app, nivel, nome.trim())); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
+        }}>✉️ Gerar convite</button>
+      </div>
       {erro && <p className="erro">{erro}</p>}
     </div>
   )
@@ -211,7 +224,7 @@ function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; ao
         </div>
       )}
       <div className="sub fino">
-        {modo === 'convite' ? <GerarConvite c={c} /> : <button className="quieto" onClick={() => setModo('convite')}>✉️ Convite master do 1º ADM</button>}
+        {modo === 'convite' ? <GerarConvite c={c} /> : <button className="quieto" onClick={() => setModo('convite')}>✉️ Convidar ADM</button>}
       </div>
       {erro && <p className="erro">{erro}</p>}
     </article>
@@ -286,7 +299,7 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
           <article key={c.cli.id + c.hash} className="cartao-cli">
             <div className="cli-info">
               <b>{c.cli.nome}</b>
-              <span className="dica">{c.app === 'nt' ? 'Nosso Time · ' : 'Time Operação · '}{c.role === 'adm_operacao' ? 'ADM' : c.role === 'secretario' ? 'Secretário(a), ADM' : c.role === 'inspetor' ? 'Inspetor(a)' : c.app === 'nt' ? 'Membro' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
+              <span className="dica">{c.app === 'nt' ? 'Nosso Time · ' : 'Time Operação · '}{c.master ? 'ADM master' : c.adm ? 'ADM' : ''}{(c.master || c.adm) && c.app === 'nt' ? ' · ' : ''}{c.role === 'adm_operacao' ? (c.master ? '' : 'ADM') : c.role === 'secretario' ? 'Secretário(a)' : c.role === 'gabinete' ? 'Equipe de Gabinete' : c.role === 'assessoria' ? 'Assessoria' : c.role === 'setor' ? 'Setor' : c.role === 'inspetor' ? 'Inspetor(a)' : c.app === 'nt' ? 'Membro' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
               <span className={'status ' + (s === 'valendo' ? 'st-imp' : s === 'usado' ? 'st-ok' : 'st-sus')}>● {s === 'valendo' ? `Valendo até ${quando(c.expira_em)}` : s === 'usado' ? `Usado ${quando(c.usado_em)}` : s === 'vencido' ? 'Vencido' : 'Revogado'}</span>
             </div>
             <div className="linha">
@@ -296,7 +309,7 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
           </article>
         )
       })}
-      <p className="dica">Para gerar um convite novo, abra o cliente na aba Clientes e toque em "Convite master do 1º ADM". Se um link foi perdido, revogue e gere outro.</p>
+      <p className="dica">Para gerar um convite novo, abra o cliente na aba Clientes e toque em "Convidar ADM". Se um link foi perdido, revogue e gere outro.</p>
     </>
   )
 }
