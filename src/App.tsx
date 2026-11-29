@@ -189,12 +189,13 @@ function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; ao
         </div>
       </div>
       <div className="acoes3">
-        <button className={modo === 'logo' ? 'on' : ''} onClick={() => setModo(modo === 'logo' ? '' : 'logo')}>Logo</button>
-        <button className={modo === 'modulos' ? 'on' : ''} onClick={() => setModo(modo === 'modulos' ? '' : 'modulos')}>Módulos</button>
         {c.status === 'suspenso'
-          ? <button className="reativar" disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>Reativar</button>
-          : <button className="suspender" disabled={ocupado} onClick={() => { if (confirm(`Suspender ${c.nome}? Ninguém desse cliente entra até você reativar. Os dados ficam guardados.`)) void gravar({ ...c, status: 'suspenso' }) }}>Suspender</button>}
+          ? <button className="reativar" disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>▶️ Reativar</button>
+          : <button className={'primario' + (modo === 'convite' ? ' on' : '')} onClick={() => setModo(modo === 'convite' ? '' : 'convite')}>✉️ Convidar</button>}
+        <button className={modo === 'logo' ? 'on' : ''} onClick={() => setModo(modo === 'logo' ? '' : 'logo')}>🖼️ Logo</button>
+        <button className={modo === 'modulos' ? 'on' : ''} onClick={() => setModo(modo === 'modulos' ? '' : 'modulos')}>⚙️ Ajustes</button>
       </div>
+      {modo === 'convite' && <div className="sub"><GerarConvite c={c} /></div>}
       {modo === 'logo' && (
         <div className="sub">
           <Logo c={c} grande />
@@ -221,11 +222,9 @@ function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; ao
             </label>
           ))}
           {c.status === 'implantando' && <button disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>Marcar como ativo</button>}
+          {c.status !== 'suspenso' && <button className="suspender" disabled={ocupado} onClick={() => { if (confirm(`Suspender ${c.nome}? Ninguém desse cliente entra até você reativar. Os dados ficam guardados.`)) void gravar({ ...c, status: 'suspenso' }) }}>⏸️ Suspender cliente</button>}
         </div>
       )}
-      <div className="sub fino">
-        {modo === 'convite' ? <GerarConvite c={c} /> : <button className="quieto" onClick={() => setModo('convite')}>✉️ Convidar ADM</button>}
-      </div>
       {erro && <p className="erro">{erro}</p>}
     </article>
   )
