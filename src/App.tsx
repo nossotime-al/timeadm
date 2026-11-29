@@ -10,7 +10,7 @@ import {
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
-import { importarSaude, ORGAO_SAUDE, type Resultado } from './importarSaude'
+import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
 
 /*
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
@@ -288,9 +288,34 @@ function TrazerSaude({ jaExiste, criado }: { jaExiste: boolean; criado: (c: Clie
           </form>
         )}
         {fim && <p className="ok-txt">Pronto: {fim.unidades} unidades, {fim.vistorias} vistorias, {fim.fotos} fotos na nuvem{fim.fotosNoDrive ? ` (${fim.fotosNoDrive} ficaram com o link do Drive)` : ''} e {fim.antigas} visitas antigas. Abra o cliente na aba Clientes.</p>}
+        {fim && <EquipeSaude r={fim} />}
       </div>
       {!aberto && <button className="primario" onClick={() => setAberto(true)}>Trazer dados</button>}
     </article>
+  )
+}
+
+/** Convites de quem já usava o Vistoria Saúde: um link por pessoa, para mandar por WhatsApp ou e-mail. */
+function EquipeSaude({ r }: { r: Resultado }) {
+  const [copiado, setCopiado] = useState('')
+  const texto = (c: ConviteEquipe) => `Olá, ${c.nome}! O Vistoria Saúde agora faz parte do Nosso Time Maceió. Seu acesso (${c.papel}) já está pronto: abra o link, entre com seu e-mail (${c.email}) e crie sua senha. O link vale 72 horas e só funciona uma vez.\n${c.link}`
+  if (r.semLista) return <p className="dica">A conta usada não é administradora no Vistoria Saúde, então a lista da equipe não veio. Rode de novo com a conta de administração para gerar os convites de todos.</p>
+  return (
+    <div className="equipe-saude">
+      <p className="secao sub">Equipe do Vistoria Saúde ({r.equipe.length} convites{r.jaEntraram ? `, ${r.jaEntraram} já entraram` : ''})</p>
+      {!r.equipe.length && <p className="dica">Ninguém para convidar agora.</p>}
+      {r.equipe.map((c) => (
+        <div key={c.email} className="linha-conv">
+          <span><b>{c.nome}</b><small>{c.email} · {c.papel}</small></span>
+          <span className="linha">
+            <button className="quieto" onClick={() => { void navigator.clipboard?.writeText(texto(c)); setCopiado(c.email) }}>{copiado === c.email ? '✓ Copiado' : 'Copiar'}</button>
+            <a className="botao quieto" href={`https://wa.me/?text=${encodeURIComponent(texto(c))}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <a className="botao quieto" href={`mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent('Seu acesso ao Nosso Time Maceió · Saúde')}&body=${encodeURIComponent(texto(c))}`}>E-mail</a>
+          </span>
+        </div>
+      ))}
+      <p className="dica">Os links vencem em 72 horas. Se alguém perder o prazo, toque em "Trazer dados" de novo: os links antigos são cancelados e saem novos só para quem ainda não entrou.</p>
+    </div>
   )
 }
 

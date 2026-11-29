@@ -1,6 +1,6 @@
 import { get, ref, set, update } from 'firebase/database'
 import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
-import { auth, db, existeOrgao, limpo, salvarCliente, storage, type Cliente } from './lib'
+import { NIVEIS_CONVITE, auth, criarConvite, dadosEquipe, db, existeOrgao, limpo, salvarCliente, storage, type Cliente } from './lib'
 
 /*
  * Trazer os dados do sistema de origem "Vistoria Saúde Maceió" (vistoria-saude.github.io, banco Supabase)
@@ -29,7 +29,9 @@ export const CLIENTE_SAUDE: Cliente = {
 type Linha = Record<string, unknown>
 type Midia = { id: string; room?: string; drive?: string; [k: string]: unknown }
 export type Passo = (texto: string) => void
-export type Resultado = { unidades: number; vistorias: number; antigas: number; fotos: number; fotosNoDrive: number; criado: Cliente | null }
+/** Convite de quem já usava o Vistoria Saúde: mesmo nível de antes (ADM continua ADM; inspetor faz vistoria e abre chamado). */
+export type ConviteEquipe = { nome: string; email: string; papel: string; link: string }
+export type Resultado = { unidades: number; vistorias: number; antigas: number; fotos: number; fotosNoDrive: number; criado: Cliente | null; equipe: ConviteEquipe[]; jaEntraram: number; semLista: boolean }
 
 /** A chave pública (a mesma que o site de origem já entrega a qualquer visitante) sai do próprio site. */
 async function chavePublica(): Promise<string> {
@@ -171,7 +173,36 @@ export async function importarSaude(email: string, senha: string, passo: Passo):
     await update(ref(db, O('relatorios', '_antigas')), mapaA)
   }
 
+  // 6) equipe: cada pessoa aprovada no Vistoria Saúde ganha um convite com o mesmo nível de acesso.
+  //    As senhas não podem ser copiadas: a pessoa abre o link e cria a senha dela (uso único, vale 72 h).
+  passo('Preparando os convites da equipe…')
+  const equipe: ConviteEquipe[] = []
+  let jaEntraram = 0
+  const semLista = perfil.role !== 'admin'   // só a administração do Vistoria Saúde vê a lista de pessoas
+  if (!semLista) {
+    const pessoas = (await origem.tabela('profiles', '&approved=is.true').catch(() => [] as Linha[]))
+      .filter((p) => String(p.email ?? '').toLowerCase() !== (eu.email ?? '').toLowerCase())
+    const usuarios = Object.values(((await get(ref(db, O('usuarios')))).val() ?? {}) as Record<string, { email?: string }>)
+    const dentro = new Set(usuarios.map((u) => (u.email ?? '').toLowerCase()))
+    // convites antigos desta cópia ainda não usados: revoga, para não ficar link solto
+    const antigos = ((await get(ref(db, O('convites')))).val() ?? {}) as Record<string, { usado?: boolean; revogado?: boolean; origem?: string }>
+    const revogar: Record<string, boolean> = {}
+    for (const [h, c] of Object.entries(antigos)) if (c.origem === 'vistoria-saude' && !c.usado && !c.revogado) revogar[`${h}/revogado`] = true
+    if (Object.keys(revogar).length) await update(ref(db, O('convites')), revogar)
+    const adm = NIVEIS_CONVITE.op.find((n) => n.id === 'op-adm')!
+    for (const p of pessoas) {
+      const email = String(p.email ?? '').trim()
+      if (!email) continue
+      if (dentro.has(email.toLowerCase())) { jaEntraram++; continue }
+      const ehAdm = p.role === 'admin'
+      const nivel = ehAdm ? adm : { id: 'op-equipe', t: 'Equipe', desc: '', dados: dadosEquipe({ inspecao: true, abrir: true, resolver: false }) }
+      const nome = String(p.name ?? '') || email.split('@')[0]
+      const link = await criarConvite(CLIENTE_SAUDE, 'op', { ...nivel, dados: { ...nivel.dados, origem: 'vistoria-saude', email_sugerido: email } }, nome, 72)
+      equipe.push({ nome, email, papel: ehAdm ? 'ADM (vê e edita tudo)' : 'Inspeção + Abrir chamado', link })
+    }
+  }
+
   await update(ref(db, O('config')), { area: 'saude', importado: { de: 'vistoria-saude', em: Date.now(), unidades: unidades.length, vistorias: vistorias.length, antigas: antigas.length, fotos: nFotos } })
   passo('Pronto.')
-  return { unidades: unidades.length, vistorias: vistorias.length, antigas: antigas.length, fotos: nFotos, fotosNoDrive: nDrive, criado }
+  return { unidades: unidades.length, vistorias: vistorias.length, antigas: antigas.length, fotos: nFotos, fotosNoDrive: nDrive, criado, equipe, jaEntraram, semLista }
 }
