@@ -110,3 +110,8 @@ html,body{max-width:100%;overflow-x:hidden} header .titulo{min-width:0} header .
 /* Trazer dados de outro sistema (aba Modelos) */
 .form-mini { display: grid; gap: 10px; margin-top: 10px; max-width: 420px; }
 .form-mini label { display: grid; gap: 4px; font-size: .9rem; }
+.equipe-saude { display: grid; gap: 8px; margin-top: 8px; }
+.linha-conv { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #0000000f; }
+.linha-conv > span:first-child { display: grid; min-width: 0; }
+.linha-conv small { color: var(--suave); overflow-wrap: anywhere; }
+.linha-conv .botao { text-decoration: none; display: inline-flex; align-items: center; }
