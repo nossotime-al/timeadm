@@ -531,7 +531,9 @@ export default function App() {
   const [novo, setNovo] = useState<ModeloId | null>(null)
   const [foco, setFoco] = useState<Foco | null>(null)
   const [erro, setErro] = useState('')
-  const grande = useTelaGrande(), tela = useTela()
+  const grande = useTelaGrande(), telaEscolhida = useTela()
+  // no celular a navegação é sempre a de cartões por nível (um passo de cada vez)
+  const tela = grande ? telaEscolhida : '3'
   const [selG, setSelG] = useState(() => { try { return localStorage.getItem('adm-cliente') ?? '' } catch { return '' } })
   const [areaG, setAreaG] = useState<Area | null>(null)
   const [grupoG, setGrupoG] = useState('')
@@ -560,7 +562,8 @@ export default function App() {
   const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
   const atualG = clientes?.find((c) => c.id === selG) ?? clientes?.[0]
   const torre = (grandeModo: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={grandeModo} soConteudo={grandeModo} aoEscolher={setSelG} aoArea={grandeModo ? setAreaG : undefined} novoCliente={() => setNovo('secretaria')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
-  const telaGrande = grande && aba === 'clientes' && !novo && clientes && clientes.length > 0
+  const niveis = aba === 'clientes' && !novo && clientes && clientes.length > 0
+  const telaGrande = grande && niveis
   const grupoAtual = grupoG || (atualG ? grupoDe(atualG) : '')
   const grupos: Grupo[] = clientes ? agrupar(clientes) : []
   const doGrupo = grupos.find((g) => g.nome === grupoAtual)?.clientes ?? []
@@ -601,7 +604,7 @@ export default function App() {
           <>
             {aba === 'clientes' && (novo
               ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } } }} />
-              : !telaGrande ? torre(false)
+              : !niveis ? torre(false)
               : (
                 <div className={'tg tg-' + tela}>
                   <Caminho partes={caminho()} />
@@ -635,7 +638,7 @@ export default function App() {
           </>
         )}
       </main>
-      <nav className="inferior">{NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => setAba(a)}><i>{i}</i>{t}</button>)}</nav>
+      <nav className="inferior">{NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') { setNovo(null); if (aba === 'clientes') setNivel('inicio') } setAba(a) }}><i>{i}</i>{t}</button>)}</nav>
     </div>
   )
 }

@@ -200,3 +200,8 @@ nav.lateral .tg-it{display:flex;justify-content:space-between;align-items:center
 .tg-cartao .ok{color:#2fbf7f}.tg-cartao .ru{color:#e5484d}.tg-cartao .al{color:#c8921a}
 .tg-cartao:hover{border-color:#D9A637}
 .so-conteudo{display:flex;flex-direction:column;gap:.7rem}
+@media (max-width:760px){
+  .tg-caminho{font-size:.85rem;padding-bottom:.45rem}
+  .tg-cartoes{grid-template-columns:1fr;gap:.6rem}
+  .tg-cartao{padding:.9rem}
+}
