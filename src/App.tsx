@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
+import { AvisoVersao, BotaoAtualizar } from './Atualizar'
 import type { User } from 'firebase/auth'
 import {
   DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConviteMaster,
@@ -367,7 +368,9 @@ export default function App() {
       <header>
         <img className="marca" src={iconeNT} alt="Nosso Time" />
         <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
+        <BotaoAtualizar className="quieto" />
         <button className="quieto sair" onClick={() => void sair()}>Sair</button>
+        <AvisoVersao />
       </header>
       <nav className="lateral">{NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => setAba(a)}><i>{i}</i>{t}</button>)}</nav>
       <main className="conteudo">
