@@ -5,6 +5,7 @@ import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
 import { BotaoAparencia } from './Aparencia'
 import { AoVivo, Registro, Torre, type Foco } from './Torre'
 import { Seletor } from './Seletor'
+import { ListaLateral, NumerosGerais, TabelaClientes, useResumos, useTela, useTelaGrande } from './TelaGrande'
 import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
@@ -473,6 +474,10 @@ export default function App() {
   const [novo, setNovo] = useState<ModeloId | null>(null)
   const [foco, setFoco] = useState<Foco | null>(null)
   const [erro, setErro] = useState('')
+  const grande = useTelaGrande(), tela = useTela()
+  const [selG, setSelG] = useState(() => { try { return localStorage.getItem('adm-cliente') ?? '' } catch { return '' } })
+  const [abertoC, setAbertoC] = useState(false)
+  const { r: resumos } = useResumos(grande && tela !== 'A' && clientes ? clientes : [])
   useEffect(() => aoMudarSessao(setUsuario), [])
   useEffect(() => {
     if (ehDono(usuario ?? null)) void carregarClientes().then(corrigirMaceio).then(setClientes).catch((x) => setErro(traduzirErro(x)))
@@ -493,6 +498,11 @@ export default function App() {
   }
   const NAV: [Aba, string, string][] = [['clientes', '🏢', 'Clientes'], ['aovivo', '📡', 'Ao vivo'], ['convites', '✉️', 'Convites'], ['modelos', '🧩', 'Modelos'], ['registro', '📜', 'Registro']]
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
+  const focar = (cli: string, area: Foco['area']) => { setSelG(cli); setAbertoC(true); setNovo(null); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }
+  const escolherG = (id: string) => { setSelG(id); try { localStorage.setItem('adm-cliente', id) } catch { /* */ } setFoco((f) => ({ cli: id, area: null, n: (f?.n ?? 0) + 1 })) }
+  const atualG = clientes?.find((c) => c.id === selG) ?? clientes?.[0]
+  const torre = (semSeletor: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={semSeletor} aoEscolher={setSelG} novoCliente={() => setNovo('secretaria')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
+  const telaGrande = grande && aba === 'clientes' && !novo && clientes && clientes.length > 0
   return (
     <div className="app">
       <header>
@@ -508,20 +518,57 @@ export default function App() {
           <button className="primario" onClick={() => { setAba('clientes'); setNovo('secretaria') }}>＋ Novo cliente</button>
           <button className="quieto" onClick={() => { setNovo(null); setAba('convites') }}>✉️ Convidar pessoa</button>
         </div>
-        {NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') setNovo(null); setAba(a) }}><i>{i}</i>{t}</button>)}
+        {NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') { setNovo(null); setAbertoC(false) } setAba(a) }}><i>{i}</i>{t}</button>)}
+        {grande && tela === 'A' && clientes && <ListaLateral clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { escolherG(id); setNovo(null); setAba('clientes') }} />}
       </nav>
-      <main className="conteudo">
+      <main className={'conteudo' + (telaGrande ? ' tg-largo' : '')}>
         {erro && <p className="erro">{erro}</p>}
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
             {aba === 'clientes' && (novo
               ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } } }} />
-              : <Torre clientes={clientes} foco={foco} novoCliente={() => setNovo('secretaria')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />)}
-            {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={(cli, area) => { setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }} />}
+              : !telaGrande ? torre(false)
+              : tela === 'A' ? (
+                <div className="tg tg-a">
+                  <div className="tg-centro">{torre(true)}</div>
+                  <aside className="tg-dir"><p className="tg-rot">Acontecendo agora · {atualG?.nome}</p><AoVivo compacto so={atualG?.id ?? ''} clientes={clientes} abrir={focar} /></aside>
+                </div>
+              ) : tela === 'B' ? (
+                <div className="tg tg-b">
+                  <TabelaClientes clientes={clientes} atual={atualG?.id ?? ''} escolher={escolherG} r={resumos} />
+                  <div className="tg-centro">{torre(true)}</div>
+                </div>
+              ) : abertoC ? (
+                <div className="tg tg-c-aberto"><button className="quieto tg-voltar" onClick={() => setAbertoC(false)}>‹ Visão geral</button>{torre(true)}</div>
+              ) : (
+                <div className="tg tg-c">
+                  <p className="tg-rot">Ecossistema · hoje</p>
+                  <NumerosGerais clientes={clientes} r={resumos} abrirAba={(a) => setAba(a)} />
+                  <div className="tg-c-grade">
+                    <TabelaClientes completa clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { setSelG(id); try { localStorage.setItem('adm-cliente', id) } catch { /* */ } }} r={resumos} />
+                    {atualG && (
+                      <aside className="tg-dir painel">
+                        <p className="tg-rot">Cliente escolhido</p>
+                        <h2 className="tg-nome">{atualG.nome}</h2>
+                        <small className="dica">Nosso Time {marcaDe(atualG)} · {atualG.status}</small>
+                        <div className="tg-botoes">
+                          <button className="primario" onClick={() => focar(atualG.id, null)}>Abrir painel</button>
+                          <button onClick={() => focar(atualG.id, 'pessoas')}>Pessoas</button>
+                          <button onClick={() => focar(atualG.id, 'chamados')}>Chamados</button>
+                          <button onClick={() => focar(atualG.id, 'ajustes')}>Convidar e editar</button>
+                        </div>
+                        <p className="tg-rot">Agora</p>
+                        <AoVivo compacto so={atualG.id} clientes={clientes} abrir={focar} />
+                      </aside>
+                    )}
+                  </div>
+                </div>
+              ))}
+            {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
             {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)}
               criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />}
             {aba === 'convites' && <Convites clientes={clientes} />}
-            {aba === 'registro' && <><Registro abrir={(cli, area) => { setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }} />
+            {aba === 'registro' && <><Registro abrir={focar} />
               <Apagados restaurado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} /></>}
           </>
         )}
