@@ -15,7 +15,11 @@ import {
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
-import { confirmarPin, criarPin, formatoPin, temPin } from './pin'
+import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb } from './pin'
+import { auth, db } from './lib'
+const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
+const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
+const confirmarPin = (pin: string) => confirmarPinDb(db, auth.currentUser?.uid ?? '', pin)
 
 /* Senha de 6 dígitos: 6 caixinhas (Modelo A, Caixinhas, escolhido pelo dono em 29/11). */
 function CaixasPin({ valor, onChange, disabled }: { valor: string; onChange: (v: string) => void; disabled?: boolean }) {
