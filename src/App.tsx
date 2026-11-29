@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
-import { AvisoVersao, BotaoAtualizar } from './Atualizar'
+import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
+import { BotaoAparencia } from './Aparencia'
 import type { User } from 'firebase/auth'
 import {
   DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConvite, NIVEIS_CONVITE,
@@ -423,12 +424,22 @@ export default function App() {
 
   const usuariosTotal = clientes?.length ?? 0
   const implantando = clientes?.filter((c) => c.status === 'implantando').length ?? 0
+  // "Seu dia em números": o que aparece ao tocar em 🔄
+  if (clientes) {
+    const ativos = clientes.filter((c) => c.status === 'ativo').length
+    definirNumeros([
+      { rotulo: 'Clientes ativos', numero: ativos, cor: '#4fe3a1', texto: `de ${clientes.length} ${clientes.length === 1 ? 'cliente' : 'clientes'} no ecossistema` },
+      { rotulo: 'Implantando', numero: implantando, cor: '#D9A637', texto: implantando === 1 ? 'cliente em implantação' : 'clientes em implantação' },
+      { rotulo: 'Suspensos', numero: clientes.filter((c) => c.status === 'suspenso').length, cor: '#ff7b7b', texto: 'clientes com acesso pausado' },
+    ])
+  }
   const NAV: [Aba, string, string][] = [['clientes', '🏢', 'Clientes'], ['modelos', '🧩', 'Modelos'], ['convites', '✉️', 'Convites'], ['auditoria', '🔎', 'Auditoria']]
   return (
     <div className="app">
       <header>
         <img className="marca" src={iconeNT} alt="Nosso Time" />
         <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
+        <BotaoAparencia />
         <BotaoAtualizar className="quieto" />
         <button className="quieto sair" onClick={() => void sair()}>Sair</button>
         <AvisoVersao />
