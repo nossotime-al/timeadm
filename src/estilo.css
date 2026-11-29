@@ -89,3 +89,4 @@ nav.lateral{display:none}
 .interruptor small{color:var(--suave)}
 .convite-pronto{background:#f4f6f9;border-radius:12px;padding:.7rem;display:flex;flex-direction:column;gap:.5rem}
 .convite-pronto code{word-break:break-all;font-size:.8rem;background:#fff;border:1px solid var(--linha);border-radius:8px;padding:.5rem}
+.logo-nt{display:block;width:200px;max-width:70%;margin:0 auto 6px}

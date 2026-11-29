@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import iconeNT from './icone-nt.svg'
+import logoNT from './nossotime-logo.svg'
 import type { User } from 'firebase/auth'
 import {
   DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConviteMaster,
@@ -31,7 +33,7 @@ function Entrar({ usuario }: { usuario: User | null }) {
   const [ocupado, setOcupado] = useState(false)
   if (usuario && !ehDono(usuario)) return (
     <main className="entrada"><div className="cartao">
-      <div className="marca"><span>ADM</span></div>
+      <img className="marca" src={iconeNT} alt="Nosso Time" />
       <h1>Sem acesso</h1><p className="dica">Esta conta não tem acesso.</p>
       <button onClick={() => void sair()}>Sair</button>
     </div></main>
@@ -42,7 +44,7 @@ function Entrar({ usuario }: { usuario: User | null }) {
         e.preventDefault(); setErro(''); setOcupado(true)
         try { await entrar(email, senha) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
       }}>
-        <div className="marca"><span>ADM</span></div>
+        <img className="logo-nt" src={logoNT} alt="Nosso Time" />
         <h1>Time ADM</h1>
         <label>E-mail<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
         <label>Senha<input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></label>
@@ -351,7 +353,7 @@ export default function App() {
   return (
     <div className="app">
       <header>
-        <div className="marca"><span>ADM</span></div>
+        <img className="marca" src={iconeNT} alt="Nosso Time" />
         <div className="titulo"><b>Time ADM</b><small>Painel mestre do ecossistema</small></div>
         <button className="quieto sair" onClick={() => void sair()}>Sair</button>
       </header>
