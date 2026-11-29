@@ -86,3 +86,23 @@ details.pessoa .linha{padding:.55rem 0 .2rem 2.9rem}
 .ficha-linha.aberta .ficha-topo>em{color:#D9A637}
 .ficha-corpo{padding:0 0 .8rem;display:flex;flex-direction:column;gap:.55rem}
 .ficha-corpo .lista{border-radius:12px}
+/* Seletor de cliente: busca, filtros, favoritos e recentes */
+.seletor{display:flex;flex-direction:column;gap:.5rem}
+.seletor-busca{display:flex;align-items:center;gap:.5rem;background:var(--cartao,#fff);border:1px solid var(--linha);border-radius:14px;padding:0 .3rem 0 .8rem}
+.seletor-busca input{border:0;background:transparent;padding:.75rem 0;min-width:0;flex:1;color:var(--tinta)}
+.seletor-busca input:focus{outline:none}
+.seletor-rapido{display:flex;flex-wrap:wrap;gap:.4rem}
+.seletor-rapido .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seletor-painel{display:flex;flex-direction:column;gap:.4rem;background:var(--cartao,#fff);border:1px solid var(--linha);border-radius:16px;padding:.7rem}
+.seletor-painel .chips{margin:0}
+.seletor-item{display:flex;align-items:center;gap:.3rem;border-bottom:1px solid var(--linha)}
+.seletor-item:last-of-type{border-bottom:0}
+.seletor-item.on{box-shadow:inset 3px 0 0 #D9A637}
+button.seletor-item,.seletor-abrir{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:.65rem;padding:.55rem .3rem;flex:1;min-width:0;color:var(--tinta)}
+.seletor-abrir>span:last-child,button.seletor-item>span:last-child{display:flex;flex-direction:column;min-width:0}
+.seletor-abrir b{font-size:.95rem}.seletor-abrir small{color:var(--suave);font-size:.78rem}
+.seletor-abrir small i{font-style:normal;font-weight:700}.st-ativo{color:var(--verde)}.st-implantando{color:var(--laranja)}.st-suspenso{color:var(--vermelho)}
+.seletor-logo{width:36px;height:36px;border-radius:9px;object-fit:contain;background:rgba(120,140,170,.12);display:grid;place-items:center;flex:none}
+.estrela{font-size:1.2rem;min-width:44px}
+.seletor .seletor-busca input{background:transparent!important;border:0!important;box-shadow:none!important}
+.seletor .seletor-abrir,.seletor button.seletor-item{background:transparent!important;border:0!important;box-shadow:none!important}

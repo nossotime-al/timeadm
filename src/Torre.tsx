@@ -5,6 +5,7 @@ import {
   type Acesso, type ChamadoOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
 } from './lib'
 import './torre.css'
+import { Seletor, lembrarRecente } from './Seletor'
 
 /*
  * Time ADM · Modelo 3 "Torre de controle" (escolhido pelo dono em 29/11).
@@ -87,6 +88,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
     const p = pendente.current; pendente.current = null
     setArea(p); if (!cli) return
     try { localStorage.setItem('adm-cliente', cli.id) } catch { /* */ }
+    lembrarRecente(cli.id)
     void registrarAcesso(cli, p ?? 'resumo'); void carregar()
   }, [cli?.id])
   const pendente = useRef<Area | null>(null)
@@ -139,15 +141,13 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
       {cli.logo_url ? <img src={cli.logo_url} alt="" /> : <span className="torre-brasao">🏛️</span>}
       <div><b>{cli.nome}</b><small>Nosso Time {marcaDe(cli)} · {cli.status === 'ativo' ? '● ativo' : cli.status === 'suspenso' ? '⏸️ suspenso' : '● implantando'}</small></div>
       <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
+      <button className="quieto" title="Novo cliente" onClick={novoCliente}>＋</button>
     </div>
   )
 
   return (
     <div className={'torre painel-' + painel}>
-      <div className="torre-chips" role="tablist">
-        {clientes.map((c) => <button key={c.id} className={'chip' + (c.id === cli.id ? ' on' : '')} onClick={() => setSel(c.id)}>{c.nome}{c.status === 'suspenso' ? ' ⏸️' : ''}</button>)}
-        <button className="chip" onClick={novoCliente}>＋ Novo</button>
-      </div>
+      <Seletor clientes={clientes} atual={cli.id} escolher={setSel} />
       {erro && <p className="erro">{erro}</p>}
 
       {painel === 'espelho' ? (
@@ -156,6 +156,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco }: { clientes: Clie
             {cli.logo_url ? <img src={cli.logo_url} alt="" /> : <span className="torre-brasao">🏛️</span>}
             <div><b>{cli.nome}</b><small>Você está vendo como ADM · acesso registrado</small></div>
             <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
+            <button className="quieto" title="Novo cliente" onClick={novoCliente}>＋</button>
           </div>
           <div className="espelho-abas">
             {([['resumo', 'Resumo'], ['pessoas', 'Pessoas'], ['atividade', 'Atividade'], ['ajustes', 'Ajustes']] as const).map(([k, t]) => {
@@ -429,10 +430,7 @@ export function AoVivo({ clientes, abrir }: { clientes: Cliente[]; abrir: (cli: 
   let dia = ''
   return (
     <div className="torre">
-      <div className="torre-chips">
-        <button className={'chip' + (!sel ? ' on' : '')} onClick={() => setSel('')}>Todos os clientes</button>
-        {clientes.map((c) => <button key={c.id} className={'chip' + (sel === c.id ? ' on' : '')} onClick={() => setSel(c.id)}>{c.nome}</button>)}
-      </div>
+      <Seletor clientes={clientes} atual={sel} escolher={setSel} todos="Todos os clientes" />
       <div className="torre-cab"><span className="torre-brasao">📡</span><div><b>Ao vivo</b><small>Últimos 3 dias · 🟢 {online} pessoas online agora</small></div><button className="quieto" onClick={() => void carregar()}>↻</button></div>
       {ev === null && <p className="dica">Carregando…</p>}
       {ev && !l.length && <p className="dica">Nada aconteceu nos últimos 3 dias.</p>}

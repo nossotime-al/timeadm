@@ -405,3 +405,12 @@ export async function atividadeNT(c: Cliente) {
     conversas: { pares: meta.length, mensagens: meta.reduce((n, x) => n + (x.qtd ?? 0), 0), ativasHoje: meta.filter((x) => (x.em ?? 0) >= hoje.getTime()).length, disponivel: Boolean(cm?.exists()) },
   }
 }
+
+/* --------------------------------------------------------------- favoritos do dono (valem no celular e no computador) */
+export async function lerFavoritos(): Promise<string[]> {
+  const s = await get(ref(db, 'timeadm/preferencias/favoritos')).catch(() => null)
+  return Object.keys((s?.val() ?? {}) as Record<string, true>)
+}
+export const marcarFavorito = (id: string, on: boolean) => set(ref(db, `timeadm/preferencias/favoritos/${id}`), on ? true : null)
+/** Texto sem acento e minúsculo, para a busca. */
+export const normal = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
