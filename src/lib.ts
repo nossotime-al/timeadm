@@ -14,8 +14,8 @@ import { comTrava } from './trava'
 const { _leia: _, ...config } = cfg
 const app = initializeApp(config)
 export const auth = getAuth(app)
-const db = getDatabase(app)
-const storage = getStorage(app)
+export const db = getDatabase(app)
+export const storage = getStorage(app)
 
 export const DONO = 'bene.jr84@gmail.com'
 export const SITE_OPERACAO = 'https://timeoperacao.site/'
@@ -54,6 +54,8 @@ export type Cliente = {
   logo_url?: string; cor?: string; prefeitura?: string; criado_em: number; atualizado_em?: number
   /** Nome que vai junto da marca: "Nosso Time Maceió", "Nosso Time Alagoas". */
   marca_nome?: string
+  /** Instituição fixa (ex.: "prefeitura-maceio"), quando o nome da prefeitura não dá o mesmo identificador. */
+  instituicao?: string
 }
 export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type App = 'op' | 'nt'
@@ -84,7 +86,7 @@ export async function carregarClientes(): Promise<Cliente[]> {
   return lista.sort((a, b) => a.nome.localeCompare(b.nome))
 }
 
-const limpo = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T
+export const limpo = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T
 
 /** "SEMED Maceió" → "Maceió"; "Prefeitura de São Miguel" → "São Miguel". */
 export function nomeDaMarca(nome = ''): string {
@@ -126,8 +128,8 @@ export async function existeOrgao(id: string) {
 }
 
 /** A logo é da prefeitura/instituição (Diretriz V15): todas as secretarias dela usam a mesma. */
-export const instituicaoDe = (c: Pick<Cliente, 'id' | 'prefeitura'>) =>
-  c.id === 'semed-maceio' ? 'prefeitura-maceio' : c.prefeitura ? slug(c.prefeitura) : c.id
+export const instituicaoDe = (c: Pick<Cliente, 'id' | 'prefeitura' | 'instituicao'>) =>
+  c.instituicao ? c.instituicao : c.id === 'semed-maceio' ? 'prefeitura-maceio' : c.prefeitura ? slug(c.prefeitura) : c.id
 export const mesmaInstituicao = (a: Cliente, b: Cliente) => instituicaoDe(a) === instituicaoDe(b)
 
 /** Deixa a imagem quadrada 512x512 em PNG (fundo transparente, sem cortar): serve de ícone do app. */
