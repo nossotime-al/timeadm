@@ -336,12 +336,12 @@ function ListaComandos({ itens }: { itens: ItemNT[] }) {
 const Foto = ({ f, t }: { f?: { url: string; em?: number }; t: string }) => f?.url ? <a className="foto" href={f.url} target="_blank" rel="noopener noreferrer"><img src={f.url} alt={t} loading="lazy" /><small>{t}{f.em ? ` · ${quando(f.em)}` : ''}</small></a> : null
 
 function ListaChamados({ chamados }: { chamados: ChamadoOp[] }) {
-  const [f, setF] = useState<'aberto' | 'andamento' | 'resolvido' | 'fila' | 'reinc'>('aberto')
+  const [f, setF] = useState<'aberto' | 'andamento' | 'resolvido' | 'fila' | 'reinc' | 'atras'>('aberto')
   const n = (s: string) => chamados.filter((c) => c.status === s).length
   const abertos = chamados.filter((c) => ABERTO(c.status))
   const fila = new Map<string, ChamadoOp[]>()
   for (const c of abertos) { const k = c.responsavel_nome || 'Sem responsável'; fila.set(k, [...(fila.get(k) ?? []), c]) }
-  const l = f === 'reinc' ? chamados.filter((c) => c.reincidente) : chamados.filter((c) => c.status === f)
+  const l = f === 'reinc' ? chamados.filter((c) => c.reincidente) : f === 'atras' ? abertos.filter((c) => c.prazo < Date.now()).sort((a, b) => a.prazo - b.prazo) : chamados.filter((c) => c.status === f)
   const resolvidos = chamados.filter((c) => c.status === 'resolvido' && c.resolvido_em)
   const media = resolvidos.length ? Math.round(resolvidos.reduce((t, c) => t + (c.resolvido_em! - c.aberto_em), 0) / resolvidos.length / 36e5) : 0
   const cartao = (c: ChamadoOp) => (
@@ -362,11 +362,12 @@ function ListaChamados({ chamados }: { chamados: ChamadoOp[] }) {
     <>
       <h2>🛠️ Chamados das escolas · Time Operação</h2>
       <div className="tiles tres">
-        <div className="t"><b className="vermelho">{abertos.filter((c) => c.prazo < Date.now()).length}</b><span>Atrasados</span></div>
-        <div className="t"><b>{chamados.filter((c) => c.reincidente).length}</b><span>Reincidentes</span></div>
-        <div className="t"><b>{media ? `${media} h` : '—'}</b><span>Tempo médio p/ resolver</span></div>
+        <button className={'t' + (f === 'atras' ? ' on' : '')} onClick={() => setF('atras')}><b className="vermelho">{abertos.filter((c) => c.prazo < Date.now()).length}</b><span>Atrasados</span></button>
+        <button className={'t' + (f === 'reinc' ? ' on' : '')} onClick={() => setF('reinc')}><b>{chamados.filter((c) => c.reincidente).length}</b><span>Reincidentes</span></button>
+        <button className={'t' + (f === 'resolvido' ? ' on' : '')} onClick={() => setF('resolvido')}><b>{media ? `${media} h` : '—'}</b><span>Tempo médio p/ resolver</span></button>
       </div>
       <Filtros v={f} set={setF} op={[['aberto', `Abertos ${n('aberto')}`], ['andamento', `Fazendo ${n('andamento')}`], ['resolvido', `Resolvidos ${n('resolvido')}`], ['fila', '👷 Fila de resolução'], ['reinc', '🔁 Reincidentes']]} />
+      {f === 'resolvido' && media > 0 && <p className="dica">Tempo médio = da abertura até a foto "depois", nos {resolvidos.length} chamados resolvidos.</p>}
       {f === 'fila' ? (
         [...fila].sort((a, b) => b[1].length - a[1].length).map(([quem, cs]) => (
           <div key={quem}><p className="secao">{quem} · {cs.length} {cs.length === 1 ? 'chamado' : 'chamados'}{cs.some((c) => c.prazo < Date.now()) ? ` · ${cs.filter((c) => c.prazo < Date.now()).length} atrasados` : ''}</p><div className="lista">{cs.map(cartao)}</div></div>
@@ -491,22 +492,29 @@ function Estrutura({ nt }: { nt: Dados['nt'] }) {
 }
 
 function Conversas({ c }: { c?: NonNullable<Dados['nt']>['conversas'] }) {
+  const [f, setF] = useState<'hoje' | 'todas'>('hoje')
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0)
+  const l = (c?.lista ?? []).filter((x) => f === 'todas' || x.em >= hoje.getTime())
   return (
     <>
       <h2>💬 Conversas</h2>
       {!c?.disponivel && <p className="dica">Os números aparecem a partir das próximas mensagens (o contador começou em 29/11).</p>}
       <div className="tiles">
-        <div className="t"><b>{c?.ativasHoje ?? 0}</b><span>Conversas hoje</span></div>
-        <div className="t"><b>{c?.pares ?? 0}</b><span>Duplas que já conversaram</span></div>
-        <div className="t w"><span><small>Mensagens contadas</small><b>{c?.mensagens ?? 0}</b></span></div>
+        <button className={'t' + (f === 'hoje' ? ' on' : '')} onClick={() => setF('hoje')}><b>{c?.ativasHoje ?? 0}</b><span>Conversas hoje</span></button>
+        <button className={'t' + (f === 'todas' ? ' on' : '')} onClick={() => setF('todas')}><b>{c?.pares ?? 0}</b><span>Duplas que já conversaram</span></button>
+        <button className="t w" onClick={() => setF('todas')}><span><small>Mensagens contadas</small><b>{c?.mensagens ?? 0}</b></span><i>›</i></button>
       </div>
-      <p className="dica">O texto, os áudios e os anexos das conversas são privados das duas pessoas (LGPD). Aqui aparecem só os números.</p>
+      {!l.length ? <p className="dica">Nenhuma conversa {f === 'hoje' ? 'hoje' : 'ainda'}.</p> : (
+        <div className="lista">{l.slice(0, 200).map((x, k) => <div key={k} className="li"><b>Conversa {k + 1} · {x.qtd} {x.qtd === 1 ? 'mensagem' : 'mensagens'}</b><small>Última mensagem {quando(x.em)}</small></div>)}</div>
+      )}
+      <p className="dica">O texto, os áudios, os anexos e os nomes de quem conversa são privados (LGPD). Aqui aparecem só os números.</p>
     </>
   )
 }
 
 function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
   const [esp, setEsp] = useState<Awaited<ReturnType<typeof espacoUsado>> | null>(null)
+  const [verEsp, setVerEsp] = useState<'arq' | 'banco'>('arq')
   const [contando, setContando] = useState(-1)
   const [convites, setConvites] = useState<Convite[] | null>(null)
   const [erro, setErro] = useState('')
@@ -519,10 +527,15 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
       {erro && <p className="erro">{erro}</p>}
       <h2>📦 Espaço usado</h2>
       {esp ? (
-        <div className="tiles">
-          <div className="t"><b>{tamanho(esp.bytes)}</b><span>Fotos e arquivos</span><small>{esp.arquivos}{esp.parcial ? '+' : ''} arquivos</small></div>
-          <div className="t"><b>{tamanho(esp.banco)}</b><span>Banco de dados</span></div>
-        </div>
+        <>
+          <div className="tiles">
+            <button className={'t' + (verEsp === 'arq' ? ' on' : '')} onClick={() => setVerEsp('arq')}><b>{tamanho(esp.bytes)}</b><span>Fotos e arquivos</span><small>{esp.arquivos}{esp.parcial ? '+' : ''} arquivos</small></button>
+            <button className={'t' + (verEsp === 'banco' ? ' on' : '')} onClick={() => setVerEsp('banco')}><b>{tamanho(esp.banco)}</b><span>Banco de dados</span></button>
+          </div>
+          <div className="lista">{verEsp === 'arq'
+            ? esp.porPasta.length ? esp.porPasta.map((x) => <div key={x.nome} className="li row"><span><b>{x.nome}</b><small>{x.arquivos} arquivos</small></span><b>{tamanho(x.bytes)}</b></div>) : <div className="li"><small>Nenhum arquivo.</small></div>
+            : esp.porNo.map((x) => <div key={x.nome} className="li row"><span><b>{x.nome}</b></span><b>{tamanho(x.bytes)}</b></div>)}</div>
+        </>
       ) : (
         <button disabled={contando >= 0} onClick={async () => { setContando(0); void registrarAcesso(cli, 'espaco'); try { setEsp(await espacoUsado(cli, setContando)) } catch (x) { setErro(traduzirErro(x)) } finally { setContando(-1) } }}>
           {contando >= 0 ? `Contando… ${contando} arquivos` : 'Calcular espaço usado'}
@@ -604,8 +617,9 @@ export function AoVivo({ clientes, abrir }: { clientes: Cliente[]; abrir: (cli: 
 }
 
 /* ------------------------------------------------------------------ Registro de acessos do ADM (LGPD) */
+const AREAS: string[] = ['pessoas', 'comandos', 'chamados', 'inspecoes', 'escolas', 'reunioes', 'agenda', 'estrutura', 'conversas', 'mais', 'ajustes']
 const NOME_AREA: Record<string, string> = { resumo: 'Quadros', pessoas: 'Pessoas', comandos: 'Comandos', chamados: 'Chamados', inspecoes: 'Inspeções', reunioes: 'Reuniões', conversas: 'Conversas (números)', escolas: 'Escolas', agenda: 'Agenda', estrutura: 'Setores, blocos e pedidos', mais: 'Espaço, convites e lixeira', espaco: 'Espaço usado', ajustes: 'Ajustes' }
-export function Registro() {
+export function Registro({ abrir }: { abrir: (cli: string, area: Area | null) => void }) {
   const [l, setL] = useState<Acesso[] | null>(null)
   const [erro, setErro] = useState('')
   useEffect(() => { void carregarRegistro().then(setL).catch((x) => setErro(traduzirErro(x))) }, [])
@@ -615,7 +629,16 @@ export function Registro() {
       {erro && <p className="erro">{erro}</p>}
       {l === null && !erro && <p className="dica">Carregando…</p>}
       {l && !l.length && <p className="dica">Nenhum acesso registrado ainda.</p>}
-      <div className="lista">{(l ?? []).map((a) => <div key={a.id} className="li"><b>{a.cliente_nome} · {NOME_AREA[a.area] ?? a.area}</b><small>{quando(a.em)} · {a.por}</small></div>)}</div>
+      <div className="lista">{(l ?? []).map((a) => (
+        <details key={a.id} className="li"><summary><b>{a.cliente_nome} · {NOME_AREA[a.area] ?? a.area}</b><small>{quando(a.em)} · {a.por}</small></summary>
+          <div className="det">
+            <small>Cliente: <b>{a.cliente_nome}</b> · Área: <b>{NOME_AREA[a.area] ?? a.area}</b></small>
+            <small>Dia e hora: <b>{new Date(a.em).toLocaleString('pt-BR', { timeZone: 'America/Maceio', dateStyle: 'full', timeStyle: 'medium' })}</b></small>
+            <small>Quem abriu: <b>{a.por}</b></small>
+            <button className="primario" onClick={() => abrir(a.cliente, a.area === 'espaco' ? 'mais' : AREAS.includes(a.area as Area) ? a.area as Area : null)}>Abrir esta área do cliente ›</button>
+          </div>
+        </details>
+      ))}</div>
     </div>
   )
 }

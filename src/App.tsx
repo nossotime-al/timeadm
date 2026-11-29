@@ -369,7 +369,7 @@ export default function App() {
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={(cli, area) => { setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }} />}
             {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} />}
             {aba === 'convites' && <Convites clientes={clientes} />}
-            {aba === 'registro' && <Registro />}
+            {aba === 'registro' && <Registro abrir={(cli, area) => { setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }} />}
           </>
         )}
       </main>
