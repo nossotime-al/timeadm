@@ -1,4 +1,4 @@
-/* Aparências do Time ADM: [data-tema=noite] (padrão), [data-tema=cartao], [data-tema=briefing]; sem atributo ou "claro" = Executivo claro */
+/* Aparências do Time ADM: [data-tema=noite] (padrão), [data-tema=cartao], [data-tema=platina]; sem atributo ou "claro" = Executivo claro */
 .btn-aparencia{min-width:40px;padding:.5rem}
 header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{margin-left:0}
 .aparencia-fundo{position:fixed;inset:0;z-index:50;background:rgba(4,12,28,.35);display:flex;justify-content:flex-end;align-items:flex-start;padding:64px 12px 12px}
@@ -10,11 +10,13 @@ header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{m
 .amostra{width:38px;height:38px;border-radius:10px;flex:none;border:1px solid rgba(0,0,0,.08)}
 .amostra-noite{background:linear-gradient(135deg,#061630,#1F4FD1 70%,#D9A637)}
 .amostra-cartao{background:linear-gradient(135deg,#0A2540,#1F4FD1 60%,#F3F6FB 60%)}
-.amostra-briefing{background:linear-gradient(135deg,#FBFAF7 55%,#b5841f 55%,#0A2540)}
+.amostra-grafite{background:linear-gradient(135deg,#0c0d10 55%,#D9A637 55%)}
+.amostra-esmeralda{background:linear-gradient(135deg,#04231c 55%,#D9A637 55%)}
+.amostra-platina{background:linear-gradient(135deg,#E9ECF0 55%,#0B0D10 55%)}
 .amostra-claro{background:linear-gradient(135deg,#f4f6f9 55%,#14233a 55%)}
 
-:is([data-tema=noite],[data-tema=cartao],[data-tema=briefing]){font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif}
-:is([data-tema=noite],[data-tema=cartao],[data-tema=briefing]) :is(.titulo b,.kpis b,h1,h2){font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif;letter-spacing:-.01em}
+:is([data-tema=noite],[data-tema=cartao],[data-tema=grafite],[data-tema=esmeralda],[data-tema=platina]){font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif}
+:is([data-tema=noite],[data-tema=cartao],[data-tema=grafite],[data-tema=esmeralda],[data-tema=platina]) :is(.titulo b,.kpis b,h1,h2){font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif;letter-spacing:-.01em}
 
 /* ---------------- Noite premium */
 :root[data-tema=noite]{--fundo:#061630;--cartao:rgba(255,255,255,.055);--tinta:#E8EEF8;--suave:#8FA6CC;--linha:rgba(160,190,255,.16);--escuro:#1F4FD1;
@@ -44,6 +46,77 @@ header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{m
 [data-tema=noite] .aparencia-menu{background:#0b1d3d;color:var(--tinta)}
 [data-tema=noite] .logo-nt{filter:brightness(0) invert(1) opacity(.92)}
 
+/* ---------------- Grafite (preto e dourado) */
+:root[data-tema=grafite]{--fundo:#0c0d10;--cartao:rgba(255,255,255,.055);--tinta:#F2F2F0;--suave:#a3a7b0;--linha:rgba(255,255,255,.1);--escuro:#D9A637;
+  --verde:#4fe3a1;--laranja:#f3c15a;--vermelho:#ff8a8a;color-scheme:dark;color:var(--tinta)}
+[data-tema=grafite],[data-tema=grafite] body{background:radial-gradient(600px 420px at 15% 0%,#2a2418,transparent 60%),linear-gradient(170deg,#0c0d10,#060708 70%) fixed}
+[data-tema=grafite] header{background:rgba(12,13,16,.9);border-bottom-color:var(--linha);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+[data-tema=grafite] :is(nav.inferior,nav.lateral){background:rgba(10,11,14,.95);border-color:var(--linha);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+[data-tema=grafite] nav button.on{color:#fff}
+[data-tema=grafite] nav.lateral button.on{background:rgba(217,166,55,.14)}
+[data-tema=grafite] nav.inferior button.on{box-shadow:inset 0 3px 0 #D9A637}
+[data-tema=grafite] :is(button,.botao,.chip,.nivel-convite){background:rgba(255,255,255,.06);color:var(--tinta);border-color:var(--linha)}
+[data-tema=grafite] :is(.quieto,nav button,.link,.aparencia-menu button){background:transparent;border-color:transparent}
+[data-tema=grafite] .aparencia-menu button.ativo{border-color:#D9A637}
+[data-tema=grafite] :is(.primario,.chip.on,.acoes3 button.on,.acoes3 button.primario.on){background:linear-gradient(135deg,#b8862a,#e8c063);border-color:transparent;color:#0c0d10;box-shadow:0 6px 18px rgba(217,166,55,.28)}
+[data-tema=grafite] :is(.kpis div,.painel,.cartao-cli,.entrada .cartao){background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.02));border:1px solid var(--linha);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+[data-tema=grafite] .kpis b{color:#fff}
+[data-tema=grafite] .laranja{color:#f3c15a}
+[data-tema=grafite] :is(input,select,textarea,.convite-pronto code){background:#15171c;color:var(--tinta);border-color:rgba(255,255,255,.16)}
+[data-tema=grafite] :is(.convite-pronto,.logo-cli,.mods i){background:rgba(255,255,255,.06)}
+[data-tema=grafite] .nivel-convite span{color:var(--suave)}
+[data-tema=grafite] .nivel-convite.on{background:rgba(217,166,55,.12);border-color:#D9A637}
+[data-tema=grafite] .st-ok{background:rgba(79,227,161,.14)} [data-tema=grafite] .st-imp{background:rgba(243,193,90,.14)} [data-tema=grafite] .st-sus{background:rgba(255,90,90,.14)}
+[data-tema=grafite] .suspender{background:rgba(255,90,90,.12);color:#ffb3b3;border-color:transparent}
+[data-tema=grafite] .reativar{background:rgba(79,227,161,.12);color:#9ff0c9;border-color:transparent}
+[data-tema=grafite] .marca{background:transparent}
+[data-tema=grafite] .secao{color:#D9A637}
+[data-tema=grafite] .aparencia-menu{background:#15171c;color:var(--tinta)}
+[data-tema=grafite] .logo-nt{filter:brightness(0) invert(1) opacity(.92)}
+
+/* ---------------- Esmeralda (verde institucional) */
+:root[data-tema=esmeralda]{--fundo:#04231c;--cartao:rgba(255,255,255,.055);--tinta:#EAF5F1;--suave:#8fbfb0;--linha:rgba(170,255,220,.14);--escuro:#0f7a5c;
+  --verde:#4fe3a1;--laranja:#f3c15a;--vermelho:#ff8a8a;color-scheme:dark;color:var(--tinta)}
+[data-tema=esmeralda],[data-tema=esmeralda] body{background:radial-gradient(600px 420px at 15% 0%,#0d5240,transparent 60%),linear-gradient(170deg,#04231c,#021511 70%) fixed}
+[data-tema=esmeralda] header{background:rgba(4,35,28,.88);border-bottom-color:var(--linha);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+[data-tema=esmeralda] :is(nav.inferior,nav.lateral){background:rgba(3,28,22,.94);border-color:var(--linha);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+[data-tema=esmeralda] nav button.on{color:#fff}
+[data-tema=esmeralda] nav.lateral button.on{background:rgba(79,227,170,.14)}
+[data-tema=esmeralda] nav.inferior button.on{box-shadow:inset 0 3px 0 #3fd0a0}
+[data-tema=esmeralda] :is(button,.botao,.chip,.nivel-convite){background:rgba(255,255,255,.06);color:var(--tinta);border-color:var(--linha)}
+[data-tema=esmeralda] :is(.quieto,nav button,.link,.aparencia-menu button){background:transparent;border-color:transparent}
+[data-tema=esmeralda] .aparencia-menu button.ativo{border-color:#3fd0a0}
+[data-tema=esmeralda] :is(.primario,.chip.on,.acoes3 button.on,.acoes3 button.primario.on){background:linear-gradient(135deg,#0f7a5c,#2fbf8f);border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(20,150,110,.32)}
+[data-tema=esmeralda] :is(.kpis div,.painel,.cartao-cli,.entrada .cartao){background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.02));border:1px solid var(--linha);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+[data-tema=esmeralda] .kpis b{color:#fff}
+[data-tema=esmeralda] .laranja{color:#f3c15a}
+[data-tema=esmeralda] :is(input,select,textarea,.convite-pronto code){background:#08302a;color:var(--tinta);border-color:rgba(170,255,220,.22)}
+[data-tema=esmeralda] :is(.convite-pronto,.logo-cli,.mods i){background:rgba(255,255,255,.06)}
+[data-tema=esmeralda] .nivel-convite span{color:var(--suave)}
+[data-tema=esmeralda] .nivel-convite.on{background:rgba(63,208,160,.12);border-color:#3fd0a0}
+[data-tema=esmeralda] .st-ok{background:rgba(79,227,161,.14)} [data-tema=esmeralda] .st-imp{background:rgba(243,193,90,.14)} [data-tema=esmeralda] .st-sus{background:rgba(255,90,90,.14)}
+[data-tema=esmeralda] .suspender{background:rgba(255,90,90,.12);color:#ffb3b3;border-color:transparent}
+[data-tema=esmeralda] .reativar{background:rgba(79,227,161,.12);color:#9ff0c9;border-color:transparent}
+[data-tema=esmeralda] .marca{background:transparent}
+[data-tema=esmeralda] .secao{color:#D9A637}
+[data-tema=esmeralda] .aparencia-menu{background:#08302a;color:var(--tinta)}
+[data-tema=esmeralda] .logo-nt{filter:brightness(0) invert(1) opacity(.92)}
+
+/* ---------------- Platina (claro de alto contraste, preto e dourado) */
+:root[data-tema=platina]{--fundo:#E9ECF0;--cartao:#fff;--tinta:#0B0D10;--suave:#5a616d;--linha:#d5dae1;--escuro:#0B0D10}
+[data-tema=platina],[data-tema=platina] body{background:#E9ECF0}
+[data-tema=platina] header{background:#0B0D10;color:#fff;border-bottom:2px solid #D9A637}
+[data-tema=platina] header :is(button,small){color:#fff}
+[data-tema=platina] header .titulo small{color:#b9bec7}
+[data-tema=platina] nav.lateral{background:#fff;border-right:1px solid var(--linha)}
+[data-tema=platina] nav.lateral button.on{background:#0B0D10;color:#fff;box-shadow:inset 3px 0 0 #D9A637}
+[data-tema=platina] nav.inferior{background:#fff}
+[data-tema=platina] nav.inferior button.on{color:#0B0D10;box-shadow:inset 0 3px 0 #D9A637}
+[data-tema=platina] :is(.kpis div,.painel,.cartao-cli){background:#fff;border:1px solid var(--linha);border-radius:12px;box-shadow:0 2px 0 rgba(11,13,16,.04)}
+[data-tema=platina] :is(.primario,.chip.on,.acoes3 button.on){background:#0B0D10;border-color:#0B0D10;color:#fff}
+[data-tema=platina] .secao{color:#8a6a1f}
+[data-tema=platina] .torre-chips .chip.on{background:#D9A637;border-color:#D9A637;color:#0B0D10}
+
 /* ---------------- Cartão premium (claro, estilo banco premium) */
 :root[data-tema=cartao]{--fundo:#F3F6FB;--tinta:#0A2540;--suave:#5B6B82;--linha:#e3e9f2;--escuro:#0A2540}
 [data-tema=cartao] header{background:#F3F6FB;border-bottom:0}
@@ -54,17 +127,6 @@ header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{m
 [data-tema=cartao] .kpis.tres div:first-child{background:radial-gradient(160px 120px at 100% 0%,rgba(110,155,255,.55),transparent 60%),linear-gradient(135deg,#0A2540,#1B3A8C 55%,#1F4FD1);color:#fff}
 [data-tema=cartao] .kpis.tres div:first-child span{color:#cfe0ff}
 [data-tema=cartao] :is(.primario,.chip.on,.acoes3 button.on){background:linear-gradient(135deg,#0A2540,#1F4FD1);border-color:transparent;color:#fff}
-
-/* ---------------- Briefing (marfim, editorial, dourado) */
-:root[data-tema=briefing]{--fundo:#FBFAF7;--tinta:#0A2540;--suave:#7a8699;--linha:#ece6d6;--escuro:#0A2540}
-[data-tema=briefing] header{background:#FBFAF7}
-[data-tema=briefing] :is(nav.inferior,nav.lateral){background:rgba(251,250,247,.96)}
-[data-tema=briefing] nav.inferior button.on{box-shadow:inset 0 3px 0 #b5841f}
-[data-tema=briefing] nav.lateral button.on{background:#f1efe8}
-[data-tema=briefing] :is(.kpis div,.painel,.cartao-cli){border-radius:22px;box-shadow:0 6px 20px rgba(10,37,64,.06)}
-[data-tema=briefing] .kpis b{font-weight:300;font-size:2rem}
-[data-tema=briefing] .secao{color:#8a7a55}
-[data-tema=briefing] :is(.primario,.chip.on,.acoes3 button.on){background:#0A2540;border-color:#0A2540;color:#fff}
 
 /* o topo não empurra a tela para o lado no celular (o "Sair" ficava cortado) */
 .app{grid-template-columns:minmax(0,1fr)}

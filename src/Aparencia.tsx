@@ -1,6 +1,6 @@
 /*
  * Aparências do Time ADM (29/11/2026), iguais às do Nosso Time e do Time Operação:
- * Noite premium (padrão), Cartão premium, Briefing, e o Executivo claro de antes.
+ * Noite premium (padrão), Cartão premium e a terceira opção forte; o Briefing saiu (dono, 29/11).
  * A escolha fica neste aparelho.
  */
 import { useEffect, useState } from 'react'
@@ -8,11 +8,13 @@ import './aparencia.css'
 import { PAINEIS, definirPainel, lerPainel, type Painel } from './Torre'
 import { TELAS, definirTela, lerTela, type TelaGrande } from './TelaGrande'
 
-export type Tema = 'noite' | 'cartao' | 'briefing' | 'claro'
+export type Tema = 'noite' | 'cartao' | 'grafite' | 'esmeralda' | 'platina' | 'claro'
 export const TEMAS: { id: Tema; nome: string; dica: string; cor: string }[] = [
   { id: 'noite', nome: 'Noite premium', dica: 'azul escuro com dourado', cor: '#061630' },
   { id: 'cartao', nome: 'Cartão premium', dica: 'claro, cartões brancos', cor: '#F3F6FB' },
-  { id: 'briefing', nome: 'Briefing', dica: 'marfim, estilo revista', cor: '#FBFAF7' },
+  { id: 'grafite', nome: 'Grafite', dica: 'preto profundo com dourado', cor: '#0c0d10' },
+  { id: 'esmeralda', nome: 'Esmeralda', dica: 'verde institucional escuro', cor: '#04231c' },
+  { id: 'platina', nome: 'Platina', dica: 'claro, preto e dourado, alto contraste', cor: '#0B0D10' },
 ]
 
 function lerTema(): Tema {

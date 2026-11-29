@@ -5,7 +5,7 @@
 .torre-chips::-webkit-scrollbar{display:none}
 .torre-chips .chip{white-space:nowrap;flex:none}
 :root:not([data-tema]) .torre-chips .chip.on,[data-tema=claro] .torre-chips .chip.on{background:#D9A637;border-color:#D9A637;color:#0A2540}
-[data-tema=noite] .torre-chips .chip.on{background:#D9A637;color:#0A2540;box-shadow:none}
+[data-tema=noite] .torre-chips .chip.on,[data-tema=grafite] .torre-chips .chip.on,[data-tema=esmeralda] .torre-chips .chip.on{background:#D9A637;color:#0A2540;box-shadow:none}
 .torre-cab{display:flex;align-items:center;gap:.7rem}
 .torre-cab img,.torre-brasao{width:44px;height:44px;border-radius:12px;object-fit:contain;background:var(--cartao,#fff);border:1px solid var(--linha);flex:none;display:grid;place-items:center;font-size:1.3rem;padding:3px}
 .torre-cab div{display:flex;flex-direction:column;min-width:0;flex:1}
