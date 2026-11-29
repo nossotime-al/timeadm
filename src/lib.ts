@@ -298,3 +298,71 @@ export function traduzirErro(e: unknown): string {
   if (/permission.denied|unauthorized/i.test(c + m)) return 'Sem permissão. Só o dono entra no Time ADM.'
   return m
 }
+
+/* --------------------------------------------------------------- visão completa do cliente (só leitura) */
+/*
+ * LGPD: o dono vê o que o cliente vê para administrar, mas
+ *  - senha nunca (só "Redefinir senha");
+ *  - conversas privadas: só números (quantas mensagens, quando), nunca o texto nem os anexos;
+ *  - cada vez que o dono abre uma área de um cliente, fica gravado em timeadm/registro (Registro de acessos).
+ */
+export type AreaAcesso = 'resumo' | 'pessoas' | 'atividade' | 'ajustes' | 'convites' | 'lixeira' | 'espaco'
+export type Acesso = { id: string; cliente: string; cliente_nome: string; area: AreaAcesso | string; em: number; por: string }
+const ultimoRegistro = new Map<string, number>()
+/** Grava o acesso do dono (no máximo 1 por cliente+área a cada 10 min, para não encher). */
+export async function registrarAcesso(c: Pick<Cliente, 'id' | 'nome'>, area: AreaAcesso | string) {
+  const k = c.id + '|' + area, agora = Date.now()
+  if ((ultimoRegistro.get(k) ?? 0) > agora - 600e3) return
+  ultimoRegistro.set(k, agora)
+  const id = `${agora}_${Math.random().toString(36).slice(2, 7)}`
+  await set(ref(db, `timeadm/registro/${id}`), { cliente: c.id, cliente_nome: c.nome, area, em: agora, por: auth.currentUser?.email ?? '' }).catch(() => undefined)
+}
+export async function carregarRegistro(limite = 200): Promise<Acesso[]> {
+  const s = await get(ref(db, 'timeadm/registro'))
+  return Object.entries((s.val() ?? {}) as Record<string, Omit<Acesso, 'id'>>).map(([id, x]) => ({ ...x, id })).sort((a, b) => b.em - a.em).slice(0, limite)
+}
+
+/** Presença: quem está com o app aberto agora e quando foi visto por último (presenca/{uid}). */
+export type Presenca = { online?: boolean; visto_em?: number }
+export async function presencaDoCliente(c: Cliente): Promise<Record<string, Presenca>> {
+  const caminhos = [`orgaos/${c.id}/presenca`]
+  if (c.modulos.nosso_time) caminhos.push(`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/presenca`)
+  const snaps = await Promise.all(caminhos.map((p) => get(ref(db, p)).catch(() => null)))
+  const r: Record<string, Presenca> = {}
+  for (const s of snaps) for (const [uid, p] of Object.entries((s?.val() ?? {}) as Record<string, Presenca>)) {
+    const a = r[uid]
+    r[uid] = { online: Boolean(a?.online || p.online), visto_em: Math.max(a?.visto_em ?? 0, p.visto_em ?? 0) || undefined }
+  }
+  return r
+}
+/** "online" só vale se foi visto nos últimos 5 minutos (protege contra app fechado sem avisar). */
+export const estaOnline = (p?: Presenca) => Boolean(p?.online && (p.visto_em ?? 0) > Date.now() - 5 * 60e3)
+
+/** Chamados das escolas (Time Operação). Sem fotos: só os dados para a lista. */
+export type ChamadoOp = { id: string; unidade_nome: string; ambiente: string; categoria_problema: string; descricao?: string; prioridade: string; status: string; prazo: number; aberto_em: number; aberto_por_nome?: string; responsavel_nome?: string; resolvido_em?: number; reincidente?: boolean }
+export async function chamadosDoCliente(orgao: string): Promise<ChamadoOp[]> {
+  const s = await get(ref(db, `orgaos/${orgao}/chamados`))
+  return Object.entries((s.val() ?? {}) as Record<string, ChamadoOp & { reincidencias?: object }>)
+    .map(([id, x]) => ({ id, unidade_nome: x.unidade_nome, ambiente: x.ambiente, categoria_problema: x.categoria_problema, descricao: x.descricao, prioridade: x.prioridade, status: x.status, prazo: x.prazo, aberto_em: x.aberto_em, aberto_por_nome: x.aberto_por_nome, responsavel_nome: x.responsavel_nome, resolvido_em: x.resolvido_em, reincidente: Boolean(x.reincidencias && Object.keys(x.reincidencias).length) }))
+    .sort((a, b) => b.aberto_em - a.aberto_em)
+}
+
+/** Inspeções (Time Operação): unidade, dia, quem fez e quantos ambientes péssimos. */
+export type InspecaoOp = { id: string; unidade: string; dia: string; inspetor: string; status: string; pessimos: number; ambientes: number }
+export async function inspecoesDoCliente(orgao: string): Promise<InspecaoOp[]> {
+  const [i, u] = await Promise.all([get(ref(db, `orgaos/${orgao}/inspecoes`)), get(ref(db, `orgaos/${orgao}/unidades`)).catch(() => null)])
+  const un = (u?.val() ?? {}) as Record<string, { name?: string }>
+  type V = { unit_id?: number | string; inspected_on?: string; inspector?: string; status?: string; rooms?: { situacao?: string }[] }
+  return Object.entries((i.val() ?? {}) as Record<string, V>).map(([id, v]) => ({
+    id, unidade: un[String(v.unit_id)]?.name ?? '—', dia: v.inspected_on ?? '', inspetor: v.inspector ?? '', status: v.status ?? '',
+    pessimos: (v.rooms ?? []).filter((r) => r?.situacao === 'Péssimo').length, ambientes: (v.rooms ?? []).length,
+  })).sort((a, b) => b.dia.localeCompare(a.dia))
+}
+
+/** Lixeira (30 dias) do Time Operação: só título e quem excluiu. */
+export type ItemLixeira = { id: string; titulo: string; tipo: string; excluido_nome?: string; excluido_em: number }
+export async function lixeiraDoCliente(orgao: string): Promise<ItemLixeira[]> {
+  const s = await get(ref(db, `orgaos/${orgao}/lixeira`)).catch(() => null)
+  return Object.entries((s?.val() ?? {}) as Record<string, ItemLixeira>).map(([id, x]) => ({ id, titulo: x.titulo, tipo: x.tipo, excluido_nome: x.excluido_nome, excluido_em: x.excluido_em }))
+    .sort((a, b) => b.excluido_em - a.excluido_em)
+}
