@@ -12,7 +12,6 @@ export const TEMAS: { id: Tema; nome: string; dica: string; cor: string }[] = [
   { id: 'noite', nome: 'Noite premium', dica: 'azul escuro com dourado', cor: '#061630' },
   { id: 'cartao', nome: 'Cartão premium', dica: 'claro, cartões brancos', cor: '#F3F6FB' },
   { id: 'briefing', nome: 'Briefing', dica: 'marfim, estilo revista', cor: '#FBFAF7' },
-  { id: 'claro', nome: 'Executivo claro', dica: 'o visual de antes', cor: '#f4f6f9' },
 ]
 
 function lerTema(): Tema {
