@@ -1,4 +1,4 @@
-/* Aparências do Time ADM: [data-tema=noite] (padrão), [data-tema=cartao], [data-tema=briefing]; sem atributo ou "claro" = Executivo claro */
+/* Aparências do Time ADM: [data-tema=noite] (padrão), [data-tema=cartao]; sem atributo ou "claro" = Executivo claro */
 .btn-aparencia{min-width:40px;padding:.5rem}
 header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{margin-left:0}
 .aparencia-fundo{position:fixed;inset:0;z-index:50;background:rgba(4,12,28,.35);display:flex;justify-content:flex-end;align-items:flex-start;padding:64px 12px 12px}
@@ -10,11 +10,10 @@ header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{m
 .amostra{width:38px;height:38px;border-radius:10px;flex:none;border:1px solid rgba(0,0,0,.08)}
 .amostra-noite{background:linear-gradient(135deg,#061630,#1F4FD1 70%,#D9A637)}
 .amostra-cartao{background:linear-gradient(135deg,#0A2540,#1F4FD1 60%,#F3F6FB 60%)}
-.amostra-briefing{background:linear-gradient(135deg,#FBFAF7 55%,#b5841f 55%,#0A2540)}
 .amostra-claro{background:linear-gradient(135deg,#f4f6f9 55%,#14233a 55%)}
 
-:is([data-tema=noite],[data-tema=cartao],[data-tema=briefing]){font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif}
-:is([data-tema=noite],[data-tema=cartao],[data-tema=briefing]) :is(.titulo b,.kpis b,h1,h2){font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif;letter-spacing:-.01em}
+:is([data-tema=noite],[data-tema=cartao]){font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif}
+:is([data-tema=noite],[data-tema=cartao]) :is(.titulo b,.kpis b,h1,h2){font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif;letter-spacing:-.01em}
 
 /* ---------------- Noite premium */
 :root[data-tema=noite]{--fundo:#061630;--cartao:rgba(255,255,255,.055);--tinta:#E8EEF8;--suave:#8FA6CC;--linha:rgba(160,190,255,.16);--escuro:#1F4FD1;
@@ -54,17 +53,6 @@ header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{m
 [data-tema=cartao] .kpis.tres div:first-child{background:radial-gradient(160px 120px at 100% 0%,rgba(110,155,255,.55),transparent 60%),linear-gradient(135deg,#0A2540,#1B3A8C 55%,#1F4FD1);color:#fff}
 [data-tema=cartao] .kpis.tres div:first-child span{color:#cfe0ff}
 [data-tema=cartao] :is(.primario,.chip.on,.acoes3 button.on){background:linear-gradient(135deg,#0A2540,#1F4FD1);border-color:transparent;color:#fff}
-
-/* ---------------- Briefing (marfim, editorial, dourado) */
-:root[data-tema=briefing]{--fundo:#FBFAF7;--tinta:#0A2540;--suave:#7a8699;--linha:#ece6d6;--escuro:#0A2540}
-[data-tema=briefing] header{background:#FBFAF7}
-[data-tema=briefing] :is(nav.inferior,nav.lateral){background:rgba(251,250,247,.96)}
-[data-tema=briefing] nav.inferior button.on{box-shadow:inset 0 3px 0 #b5841f}
-[data-tema=briefing] nav.lateral button.on{background:#f1efe8}
-[data-tema=briefing] :is(.kpis div,.painel,.cartao-cli){border-radius:22px;box-shadow:0 6px 20px rgba(10,37,64,.06)}
-[data-tema=briefing] .kpis b{font-weight:300;font-size:2rem}
-[data-tema=briefing] .secao{color:#8a7a55}
-[data-tema=briefing] :is(.primario,.chip.on,.acoes3 button.on){background:#0A2540;border-color:#0A2540;color:#fff}
 
 /* o topo não empurra a tela para o lado no celular (o "Sair" ficava cortado) */
 .app{grid-template-columns:minmax(0,1fr)}
