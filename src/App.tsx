@@ -10,6 +10,7 @@ import {
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
+import { importarSaude, ORGAO_SAUDE, type Resultado } from './importarSaude'
 
 /*
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
@@ -258,7 +259,42 @@ function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; ao
 }
 
 /* ------------------------------------------------------------------ abas */
-function Modelos({ usar }: { usar: (m: ModeloId) => void }) {
+/* ------------------------------------------------------------------ trazer dados do Vistoria Saúde (cópia, sem apagar a origem) */
+function TrazerSaude({ jaExiste, criado }: { jaExiste: boolean; criado: (c: Cliente) => void }) {
+  const [aberto, setAberto] = useState(false)
+  const [email, setEmail] = useState('')
+  const [senha, setSenha] = useState('')
+  const [passo, setPasso] = useState('')
+  const [erro, setErro] = useState('')
+  const [fim, setFim] = useState<Resultado | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  return (
+    <article className="cartao-cli">
+      <div className="cli-info">
+        <b>Trazer dados · Vistoria Saúde Maceió</b>
+        <span className="dica">Copia as unidades, vistorias, fotos e visitas antigas do sistema de saúde para o cliente "Secretaria Municipal de Saúde de Maceió" (Time Operação e Nosso Time). É só cópia: nada é apagado lá. Pode repetir: continua de onde parou, sem duplicar.{jaExiste ? ' O cliente já existe: os dados serão atualizados.' : ''}</span>
+        {aberto && !fim && (
+          <form className="form-mini" onSubmit={async (e) => {
+            e.preventDefault(); setErro(''); setOcupado(true)
+            try { const r = await importarSaude(email, senha, setPasso); setSenha(''); setFim(r); if (r.criado) criado(r.criado) }
+            catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
+          }}>
+            <label>E-mail no Vistoria Saúde<input type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={ocupado} /></label>
+            <label>Senha no Vistoria Saúde<input type="password" autoComplete="off" value={senha} onChange={(e) => setSenha(e.target.value)} required disabled={ocupado} /></label>
+            <span className="dica">A senha serve só para entrar lá agora. Não fica guardada.</span>
+            {passo && ocupado && <p className="ok-txt">{passo}</p>}
+            {erro && <p className="erro">{erro}</p>}
+            <button className="primario" disabled={ocupado}>{ocupado ? 'Copiando… não feche esta página' : 'Copiar agora'}</button>
+          </form>
+        )}
+        {fim && <p className="ok-txt">Pronto: {fim.unidades} unidades, {fim.vistorias} vistorias, {fim.fotos} fotos na nuvem{fim.fotosNoDrive ? ` (${fim.fotosNoDrive} ficaram com o link do Drive)` : ''} e {fim.antigas} visitas antigas. Abra o cliente na aba Clientes.</p>}
+      </div>
+      {!aberto && <button className="primario" onClick={() => setAberto(true)}>Trazer dados</button>}
+    </article>
+  )
+}
+
+function Modelos({ usar, jaExiste, criado }: { usar: (m: ModeloId) => void; jaExiste: boolean; criado: (c: Cliente) => void }) {
   return (
     <>
       <p className="secao">Modelos prontos</p>
@@ -273,6 +309,8 @@ function Modelos({ usar }: { usar: (m: ModeloId) => void }) {
           {m.ativo && <button className="primario" onClick={() => usar(m.id)}>Usar este modelo</button>}
         </article>
       ))}
+      <p className="secao">Trazer dados de outro sistema</p>
+      <TrazerSaude jaExiste={jaExiste} criado={criado} />
     </>
   )
 }
@@ -367,7 +405,8 @@ export default function App() {
               ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } } }} />
               : <Torre clientes={clientes} foco={foco} novoCliente={() => setNovo('secretaria')} ajustes={(c) => <CartaoCliente key={c.id} c={c} todos={clientes} aoMudar={mudar} />} />)}
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={(cli, area) => { setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }} />}
-            {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} />}
+            {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)}
+              criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />}
             {aba === 'convites' && <Convites clientes={clientes} />}
             {aba === 'registro' && <Registro abrir={(cli, area) => { setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })); setAba('clientes') }} />}
           </>

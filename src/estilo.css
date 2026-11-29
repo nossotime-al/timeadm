@@ -106,3 +106,7 @@ html,body{max-width:100%;overflow-x:hidden} header .titulo{min-width:0} header .
 .acoes3 button{min-height:46px}
 .acoes3 button.primario.on{background:var(--escuro);color:#fff}
 @media (pointer:coarse){button,.botao,select,input:not([type=checkbox]):not([type=radio]){min-height:44px}}
+
+/* Trazer dados de outro sistema (aba Modelos) */
+.form-mini { display: grid; gap: 10px; margin-top: 10px; max-width: 420px; }
+.form-mini label { display: grid; gap: 4px; font-size: .9rem; }
