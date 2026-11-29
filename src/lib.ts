@@ -366,3 +366,27 @@ export async function lixeiraDoCliente(orgao: string): Promise<ItemLixeira[]> {
   return Object.entries((s?.val() ?? {}) as Record<string, ItemLixeira>).map(([id, x]) => ({ id, titulo: x.titulo, tipo: x.tipo, excluido_nome: x.excluido_nome, excluido_em: x.excluido_em }))
     .sort((a, b) => b.excluido_em - a.excluido_em)
 }
+
+/* --------------------------------------------------------------- Nosso Time do cliente (só leitura) */
+const baseNT = (c: Pick<Cliente, 'id' | 'prefeitura'>) => `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
+export type ItemNT = { id: string; titulo: string; nivel?: string; status: string; criado_em: number; prazo?: number; atualizado_em?: number }
+export type ReuniaoNT = { id: string; assunto: string; quando: number; status: string; participantes: number }
+/** Comandos/chamados, reuniões, lixeira e conversas (só números: o texto das conversas nunca é lido). */
+export async function atividadeNT(c: Cliente) {
+  const b = baseNT(c)
+  const [it, re, lx, cm] = await Promise.all([`${b}/itens`, `${b}/reunioes`, `${b}/lixeira`, `${b}/chats_meta`].map((p) => get(ref(db, p)).catch(() => null)))
+  const itens: ItemNT[] = Object.entries((it?.val() ?? {}) as Record<string, ItemNT>)
+    .map(([id, x]) => ({ id, titulo: x.titulo, nivel: x.nivel, status: x.status, criado_em: x.criado_em, prazo: x.prazo, atualizado_em: x.atualizado_em }))
+    .sort((a, b2) => (b2.atualizado_em ?? b2.criado_em) - (a.atualizado_em ?? a.criado_em))
+  const reunioes: ReuniaoNT[] = Object.entries((re?.val() ?? {}) as Record<string, { assunto?: string; quando?: number; status?: string; participantes?: object }>)
+    .map(([id, x]) => ({ id, assunto: x.assunto ?? '', quando: x.quando ?? 0, status: x.status ?? '', participantes: x.participantes ? Object.keys(x.participantes).length : 0 }))
+    .sort((a, b2) => b2.quando - a.quando)
+  const lixeira = Object.entries((lx?.val() ?? {}) as Record<string, { titulo?: string; assunto?: string; excluido_em?: number; em?: number }>)
+    .map(([id, x]) => ({ id, titulo: x.titulo ?? x.assunto ?? id, excluido_em: x.excluido_em ?? x.em ?? 0 }))
+  const meta = Object.values((cm?.val() ?? {}) as Record<string, { qtd?: number; em?: number }>)
+  const hoje = new Date(); hoje.setHours(0, 0, 0, 0)
+  return {
+    itens, reunioes, lixeira,
+    conversas: { pares: meta.length, mensagens: meta.reduce((n, x) => n + (x.qtd ?? 0), 0), ativasHoje: meta.filter((x) => (x.em ?? 0) >= hoje.getTime()).length, disponivel: Boolean(cm?.exists()) },
+  }
+}
