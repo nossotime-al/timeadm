@@ -88,13 +88,47 @@ export async function existeOrgao(id: string) {
   return a.exists() || b.exists()
 }
 
-/** Sobe a logo oficial (só o dono pode, pelas regras do Storage). */
+/** A logo é da prefeitura/instituição (Diretriz V15): todas as secretarias dela usam a mesma. */
+export const instituicaoDe = (c: Pick<Cliente, 'id' | 'prefeitura'>) =>
+  c.id === 'semed-maceio' ? 'prefeitura-maceio' : c.prefeitura ? slug(c.prefeitura) : c.id
+export const mesmaInstituicao = (a: Cliente, b: Cliente) => instituicaoDe(a) === instituicaoDe(b)
+
+/** Deixa a imagem quadrada 512x512 em PNG (fundo transparente, sem cortar): serve de ícone do app. */
+async function quadrado512(arq: File): Promise<Blob> {
+  const img = await createImageBitmap(arq)
+  const t = 512, c = document.createElement('canvas'); c.width = t; c.height = t
+  const g = c.getContext('2d')!
+  const k = Math.min((t * 0.9) / img.width, (t * 0.9) / img.height)
+  const w = img.width * k, h = img.height * k
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(img, (t - w) / 2, (t - h) / 2, w, h)
+  return new Promise((ok, falha) => c.toBlob((b) => (b ? ok(b) : falha(new Error('Não consegui preparar a imagem.'))), 'image/png'))
+}
+
+/** Sobe a logo oficial já em 512x512 (só o dono pode, pelas regras do Storage). */
 export async function enviarLogo(id: string, arq: File): Promise<string> {
   if (!arq.type.startsWith('image/')) throw new Error('Escolha uma imagem (PNG ou JPG).')
-  if (arq.size > 2 * 1024 * 1024) throw new Error('A imagem passa de 2 MB. Use uma menor.')
-  const r = sref(storage, `timeadm/logos/${id}-${Date.now()}.${arq.name.split('.').pop() || 'png'}`)
-  await uploadBytes(r, arq, { contentType: arq.type })
+  if (arq.size > 8 * 1024 * 1024) throw new Error('A imagem passa de 8 MB. Use uma menor.')
+  const png = await quadrado512(arq)
+  const r = sref(storage, `timeadm/logos/${id}-${Date.now()}.png`)
+  await uploadBytes(r, png, { contentType: 'image/png' })
   return getDownloadURL(r)
+}
+
+/** Troca a logo da instituição inteira: todos os clientes dela + o Nosso Time (instituicoes/{inst}/config). */
+export async function salvarLogoInstituicao(todos: Cliente[], c: Cliente, url: string): Promise<Cliente[]> {
+  const grupo = todos.filter((x) => mesmaInstituicao(x, c))
+  if (!grupo.some((x) => x.id === c.id)) grupo.push(c)
+  const agora = Date.now()
+  const mud: Record<string, unknown> = {}
+  for (const x of grupo) {
+    mud[`timeadm/clientes/${x.id}/logo_url`] = url
+    mud[`timeadm/clientes/${x.id}/atualizado_em`] = agora
+    mud[`orgaos/${x.id}/config/logo_url`] = url
+  }
+  if (grupo.some((x) => x.modulos.nosso_time)) mud[`instituicoes/${instituicaoDe(c)}/config/logo_url`] = url
+  await update(ref(db), mud)
+  return grupo.map((x) => ({ ...x, logo_url: url }))
 }
 
 /* --------------------------------------------------------------- convites e usuários de um cliente */

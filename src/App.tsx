@@ -4,7 +4,7 @@ import logoNT from './nossotime-logo.svg'
 import type { User } from 'firebase/auth'
 import {
   DONO, MODELOS, MODULOS, aoMudarSessao, apagarConvite, carregarClientes, carregarConvites, carregarUsuarios, criarConviteMaster,
-  ehDono, enviarLogo, entrar, existeOrgao, mudarAtivo, numerosDoCliente, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
+  ehDono, enviarLogo, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, mudarAtivo, numerosDoCliente, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type Convite, type ModeloId, type Status, type Usuario,
 } from './lib'
 
@@ -145,7 +145,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 }
 
 /* ------------------------------------------------------------------ cartão do cliente */
-function CartaoCliente({ c, aoMudar }: { c: Cliente; aoMudar: (c: Cliente) => void }) {
+function CartaoCliente({ c, todos, aoMudar }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void }) {
   const [modo, setModo] = useState<'' | 'logo' | 'modulos' | 'convite'>('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -175,14 +175,14 @@ function CartaoCliente({ c, aoMudar }: { c: Cliente; aoMudar: (c: Cliente) => vo
       {modo === 'logo' && (
         <div className="sub">
           <Logo c={c} grande />
-          <p className="dica">Só você cadastra, troca ou apaga a logo. Ela aparece depois do login, em todas as telas do cliente.</p>
+          <p className="dica">A logo é da prefeitura: vale para {todos.filter((x) => mesmaInstituicao(x, c)).length > 1 ? `as ${todos.filter((x) => mesmaInstituicao(x, c)).length} secretarias dela` : 'todas as secretarias dela'}. Ela aparece depois do login e vira o ícone do app no celular. A imagem é ajustada sozinha para 512x512.</p>
           <div className="linha">
             <label className="botao primario">🖼️ Trocar logo<input hidden type="file" accept="image/*" onChange={async (e) => {
               const f = e.target.files?.[0]; if (!f) return
               setOcupado(true); setErro('')
-              try { const url = await enviarLogo(c.id, f); await gravar({ ...c, logo_url: url }) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
+              try { const url = await enviarLogo(c.id, f); (await salvarLogoInstituicao(todos, c, url)).forEach(aoMudar) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
             }} /></label>
-            {c.logo_url && <button disabled={ocupado} onClick={() => { if (confirm('Apagar a logo? Volta a aparecer a logo padrão do Nosso Time.')) void gravar({ ...c, logo_url: '' }) }}>Apagar logo</button>}
+            {c.logo_url && <button disabled={ocupado} onClick={() => { if (confirm('Apagar a logo da prefeitura? Em todas as secretarias dela volta a aparecer a marca Nosso Time.')) { setOcupado(true); void salvarLogoInstituicao(todos, c, '').then((l) => l.forEach(aoMudar)).catch((x) => setErro(traduzirErro(x))).finally(() => setOcupado(false)) } }}>Apagar logo</button>}
           </div>
         </div>
       )}
@@ -219,7 +219,7 @@ function Clientes({ clientes, setClientes, novo, setNovo }: { clientes: Cliente[
       {[...grupos].map(([pref, cs]) => (
         <div key={pref} className="grupo">
           {pref && <p className="secao sub">{pref}</p>}
-          {cs.map((c) => <CartaoCliente key={c.id} c={c} aoMudar={(n) => setClientes((l) => l.map((x) => (x.id === n.id ? n : x)))} />)}
+          {cs.map((c) => <CartaoCliente key={c.id} c={c} todos={clientes} aoMudar={(n) => setClientes((l) => l.map((x) => (x.id === n.id ? n : x)))} />)}
         </div>
       ))}
     </>
