@@ -13,8 +13,8 @@ header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{m
 .amostra-briefing{background:linear-gradient(135deg,#FBFAF7 55%,#b5841f 55%,#0A2540)}
 .amostra-claro{background:linear-gradient(135deg,#f4f6f9 55%,#14233a 55%)}
 
-:is([data-tema=noite],[data-tema=cartao],[data-tema=briefing]){font-family:Inter,system-ui,sans-serif}
-:is([data-tema=noite],[data-tema=cartao],[data-tema=briefing]) :is(.titulo b,.kpis b,h1,h2){font-family:Outfit,Inter,sans-serif;letter-spacing:-.01em}
+:is([data-tema=noite],[data-tema=cartao],[data-tema=briefing]){font-family:Inter,system-ui,'NT Status','Noto Emoji',sans-serif}
+:is([data-tema=noite],[data-tema=cartao],[data-tema=briefing]) :is(.titulo b,.kpis b,h1,h2){font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif;letter-spacing:-.01em}
 
 /* ---------------- Noite premium */
 :root[data-tema=noite]{--fundo:#061630;--cartao:rgba(255,255,255,.055);--tinta:#E8EEF8;--suave:#8FA6CC;--linha:rgba(160,190,255,.16);--escuro:#1F4FD1;

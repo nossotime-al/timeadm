@@ -15,7 +15,7 @@
 @media (width>700px){.tiles{grid-template-columns:repeat(3,1fr)}}
 .tiles .t{all:unset;box-sizing:border-box;cursor:pointer;background:var(--cartao,#fff);border:1px solid var(--linha);border-radius:18px;padding:.85rem .9rem;min-height:104px;display:flex;flex-direction:column;justify-content:flex-start;gap:.1rem;color:var(--tinta);box-shadow:0 1px 3px #0000000d;transition:transform .12s}
 .tiles .t:active{transform:scale(.98)}
-.tiles .t b{font-size:2rem;line-height:1.1;font-family:Outfit,Inter,sans-serif;font-weight:700}
+.tiles .t b{font-size:2rem;line-height:1.1;font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif;font-weight:700}
 .tiles .t span{font-size:.9rem;font-weight:600}
 .tiles .t small{font-size:.78rem;color:var(--suave)}
 .tiles .t b.amarelo{color:var(--laranja)} .tiles .t b.vermelho{color:var(--vermelho)}
@@ -70,7 +70,7 @@ details.pessoa .linha{padding:.55rem 0 .2rem 2.9rem}
 .cockpit>small{font-size:.7rem;letter-spacing:.12em;opacity:.7}
 .cockpit .g{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem}
 .cockpit .g>span{background:#13264a;border-radius:12px;padding:.6rem;display:flex;flex-direction:column}
-.cockpit b{font-size:1.7rem;font-family:Outfit,Inter,sans-serif}.cockpit i{font-style:normal;font-size:.75rem;opacity:.75}
+.cockpit b{font-size:1.7rem;font-family:Outfit,Inter,'NT Status','Noto Emoji',sans-serif}.cockpit i{font-style:normal;font-size:.75rem;opacity:.75}
 .cockpit .amarelo{color:#fbbf24}.cockpit .vermelho{color:#f87171}.cockpit .verde{color:#4ade80}
 .tiles.tres{grid-template-columns:repeat(3,1fr)} .tiles.tres .t{min-height:84px;padding:.7rem}.tiles.tres .t b{font-size:1.5rem}
 .linha-mais{all:unset;box-sizing:border-box;cursor:pointer;background:var(--cartao,#fff);border:1px solid var(--linha);border-radius:16px;padding:.75rem .9rem;display:flex;justify-content:space-between;align-items:center;color:var(--tinta)}
