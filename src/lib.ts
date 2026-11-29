@@ -493,3 +493,59 @@ export async function lerFavoritos(): Promise<string[]> {
 export const marcarFavorito = (id: string, on: boolean) => set(ref(db, `timeadm/preferencias/favoritos/${id}`), on ? true : null)
 /** Texto sem acento e minúsculo, para a busca. */
 export const normal = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+
+/* --------------------------------------------------------------- apagar e editar (só o dono; apagar pede a senha na tela) */
+/*
+ * Apagar cliente: vai para a lixeira de clientes (timeadm/apagados) por 30 dias e pode ser restaurado.
+ * O acesso de todos do cliente é cortado na hora (config.suspenso + config.apagado). Os dados ficam guardados.
+ */
+export type ClienteApagado = Cliente & { apagado_em: number }
+export async function apagarCliente(c: Cliente) {
+  const agora = Date.now()
+  await update(ref(db), limpo({
+    [`timeadm/apagados/${c.id}`]: { ...c, apagado_em: agora },
+    [`timeadm/clientes/${c.id}`]: null,
+    [`orgaos/${c.id}/config/suspenso`]: true,
+    [`orgaos/${c.id}/config/apagado`]: true,
+    ...(c.modulos.nosso_time ? {
+      [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/suspenso`]: true,
+      [`instituicoes/${instituicaoDe(c)}/config/orgaos/${c.id}`]: null,
+    } : {}),
+  }))
+}
+export async function carregarApagados(): Promise<ClienteApagado[]> {
+  const s = await get(ref(db, 'timeadm/apagados')).catch(() => null)
+  return Object.values((s?.val() ?? {}) as Record<string, ClienteApagado>).sort((a, b) => b.apagado_em - a.apagado_em)
+}
+export async function restaurarCliente(c: ClienteApagado): Promise<Cliente> {
+  const { apagado_em: _a, ...cli } = c
+  const n: Cliente = { ...cli, status: 'suspenso' }
+  await salvarCliente(n)
+  await update(ref(db), { [`timeadm/apagados/${c.id}`]: null, [`orgaos/${c.id}/config/apagado`]: null })
+  return n
+}
+
+/** Time Operação: mudar o que a pessoa pode fazer (ADM ou as 3 permissões). */
+export async function editarPessoaOp(orgao: string, uid: string, adm: boolean, m: ModulosEquipe) {
+  const dados = adm ? { role: 'adm_operacao', escopo_tela: 'ambos', modulos: null } : dadosEquipe(m)
+  await update(ref(db, `orgaos/${orgao}/usuarios/${uid}`), limpo({ ...dados, modulos: adm ? null : m }) as object)
+}
+/** Time Operação: tira a pessoa do cliente (guarda uma cópia em timeadm/pessoas_apagadas). A conta de login continua existindo, mas sem acesso. */
+export async function apagarPessoaOp(orgao: string, uid: string) {
+  const s = await get(ref(db, `orgaos/${orgao}/usuarios/${uid}`))
+  await update(ref(db), limpo({
+    [`timeadm/pessoas_apagadas/${orgao}_${uid}_op`]: { app: 'op', orgao, uid, dados: s.val(), apagado_em: Date.now() },
+    [`orgaos/${orgao}/usuarios/${uid}`]: null,
+  }))
+}
+/** Nosso Time: mudar tipo / ADM / ativo, ou tirar a pessoa do órgão (precisa da regra de escrita do dono em membros). */
+export const editarMembroNT = (c: Cliente, uid: string, campos: { tipo?: string; adm?: boolean | null; ativo?: boolean }) =>
+  update(ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/membros/${uid}`), limpo(campos) as object)
+export async function apagarMembroNT(c: Cliente, uid: string) {
+  const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
+  const s = await get(ref(db, `${b}/membros/${uid}`))
+  await update(ref(db), limpo({
+    [`timeadm/pessoas_apagadas/${c.id}_${uid}_nt`]: { app: 'nt', orgao: c.id, uid, dados: s.val(), apagado_em: Date.now() },
+    [`${b}/membros/${uid}`]: null,
+  }))
+}
