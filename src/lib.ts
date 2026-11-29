@@ -3,6 +3,7 @@ import { getAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAnd
 import { get, getDatabase, ref, remove, set, update } from 'firebase/database'
 import { getDownloadURL, getMetadata, getStorage, listAll, ref as sref, uploadBytes, type StorageReference } from 'firebase/storage'
 import cfg from './firebase.config.json'
+import { comTrava } from './trava'
 
 /*
  * Time ADM (timeadm.site): painel mestre do dono. Mesmo projeto Firebase dos outros apps (timeoperacao-eb6d2).
@@ -22,7 +23,7 @@ export const SITE_NOSSOTIME = 'https://nossotime.site/'
 export const ehDono = (u: User | null) => Boolean(u && u.email === DONO && u.emailVerified)
 
 export const aoMudarSessao = (f: (u: User | null) => void) => onAuthStateChanged(auth, f)
-export const entrar = (email: string, senha: string) => signInWithEmailAndPassword(auth, email.trim(), senha)
+export const entrar = (email: string, senha: string) => comTrava(email, () => signInWithEmailAndPassword(auth, email.trim(), senha))
 export const sair = () => signOut(auth)
 export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
 
