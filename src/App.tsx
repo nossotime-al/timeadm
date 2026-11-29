@@ -10,11 +10,52 @@ import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
-  MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, confirmarSenha, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
+import { confirmarPin, criarPin, formatoPin, temPin } from './pin'
+
+/* Senha de 6 dígitos: 6 caixinhas (Modelo A, Caixinhas, escolhido pelo dono em 29/11). */
+function CaixasPin({ valor, onChange, disabled }: { valor: string; onChange: (v: string) => void; disabled?: boolean }) {
+  return (
+    <label className="caixas-pin">
+      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={valor} disabled={disabled} aria-label="Senha de 6 dígitos"
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+      <span className="caixas-desenho" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < valor.length ? 'on' : i === valor.length ? 'cur' : ''}>{i < valor.length ? '•' : ''}</i>)}</span>
+    </label>
+  )
+}
+
+/* Cartão do perfil: criar a senha de 6 dígitos (aparece no topo até o dono criar). */
+function SenhaPin() {
+  const [tem, setTem] = useState<boolean | null>(null)
+  const [pin, setPin] = useState('')
+  const [repete, setRepete] = useState('')
+  const [erro, setErro] = useState('')
+  const [ok, setOk] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { void temPin().then(setTem).catch(() => setTem(false)) }, [])
+  if (tem === null) return null
+  return (
+    <section className="cartao-pin">
+      <p className="secao">Senha de 6 dígitos</p>
+      <p className="dica">{tem ? 'Pedida antes de apagar, suspender ou restaurar. Você pode trocar quando quiser.' : 'Crie agora. Ela é pedida antes de apagar, suspender ou restaurar. É diferente da senha de login.'}</p>
+      <CaixasPin valor={pin} onChange={setPin} disabled={ocupado} />
+      <p className="dica">Digite de novo para confirmar</p>
+      <CaixasPin valor={repete} onChange={setRepete} disabled={ocupado} />
+      {erro && <p className="erro">{erro}</p>}
+      {ok && <p className="ok-txt">{ok}</p>}
+      <button className="primario" disabled={ocupado || !formatoPin(pin) || !formatoPin(repete)} onClick={async () => {
+        setErro(''); setOk('')
+        if (pin !== repete) return setErro('As duas senhas não batem. Digite de novo.')
+        setOcupado(true)
+        try { await criarPin(pin); setTem(true); setPin(''); setRepete(''); setOk('Senha de 6 dígitos salva.') } catch (x) { setErro(x instanceof Error ? x.message : traduzirErro(x)) } finally { setOcupado(false) }
+      }}>{tem ? 'Trocar senha de 6 dígitos' : 'Criar senha de 6 dígitos'}</button>
+    </section>
+  )
+}
 
 /*
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
@@ -251,13 +292,14 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
         <form className="confirma-senha" onSubmit={async (e) => {
           e.preventDefault(); setErro('')
           if (nomeApagar.trim() !== c.nome) return setErro(`Escreva o nome exatamente: ${c.nome}`)
-          if (!senhaApagar) return setErro('Digite a sua senha.')
+          if (!formatoPin(senhaApagar)) return setErro('Digite as 6 números da sua senha.')
           setOcupado(true)
-          try { await confirmarSenha(senhaApagar); await apagarCliente(c); apagado?.(c.id) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
+          try { await confirmarPin(senhaApagar); await apagarCliente(c); apagado?.(c.id) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
         }}>
           <p className="dica">Apagar <b>{c.nome}</b>? Todos desse cliente perdem o acesso na hora. Ele vai para a <b>lixeira de clientes</b> (aba Registro) e pode ser restaurado em até 30 dias; inspeções, chamados e comandos ficam guardados.</p>
           <input value={nomeApagar} onChange={(e) => setNomeApagar(e.target.value)} placeholder={`Escreva: ${c.nome}`} />
-          <input type="password" autoComplete="current-password" placeholder="Sua senha" value={senhaApagar} onChange={(e) => setSenhaApagar(e.target.value)} />
+          <p className="dica">Digite a sua senha de 6 dígitos:</p>
+          <CaixasPin valor={senhaApagar} onChange={setSenhaApagar} disabled={ocupado} />
           <div className="linha"><button className="suspender" disabled={ocupado}>🗑️ Apagar cliente</button><button type="button" className="quieto" onClick={() => setModo('')}>Cancelar</button></div>
         </form>
       )}
@@ -292,12 +334,12 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           {c.status !== 'suspenso' && senhaSusp !== null && (
             <form className="confirma-senha" onSubmit={async (e) => {
               e.preventDefault(); setErro('')
-              if (!senhaSusp) return setErro('Digite a sua senha.')
+              if (!formatoPin(senhaSusp)) return setErro('Digite as 6 números da sua senha.')
               setOcupado(true)
-              try { await confirmarSenha(senhaSusp); setSenhaSusp(null); await gravar({ ...c, status: 'suspenso' }) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
+              try { await confirmarPin(senhaSusp); setSenhaSusp(null); await gravar({ ...c, status: 'suspenso' }) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
             }}>
-              <p className="dica">Suspender <b>{c.nome}</b>? Ninguém desse cliente entra até você reativar. Os dados ficam guardados. Para confirmar, digite a <b>sua senha</b>.</p>
-              <input type="password" autoComplete="current-password" placeholder="Sua senha" value={senhaSusp} onChange={(e) => setSenhaSusp(e.target.value)} autoFocus />
+              <p className="dica">Suspender <b>{c.nome}</b>? Ninguém desse cliente entra até você reativar. Os dados ficam guardados. Para confirmar, digite a <b>sua senha de 6 dígitos</b>.</p>
+              <CaixasPin valor={senhaSusp} onChange={setSenhaSusp} disabled={ocupado} />
               <div className="linha"><button className="suspender" disabled={ocupado}>⏸️ Confirmar suspensão</button><button type="button" className="quieto" onClick={() => setSenhaSusp(null)}>Cancelar</button></div>
             </form>
           )}
@@ -445,6 +487,8 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
   const [l, setL] = useState<ClienteApagado[] | null>(null)
   const [erro, setErro] = useState('')
   const [fazendo, setFazendo] = useState('')
+  const [pedindo, setPedindo] = useState('')
+  const [pin, setPin] = useState('')
   useEffect(() => { void carregarApagados().then(setL).catch((x) => setErro(traduzirErro(x))) }, [])
   if (l && !l.length && !erro) return null
   return (
@@ -455,11 +499,20 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
       {(l ?? []).map((c) => (
         <article key={c.id} className="cartao-cli">
           <div className="cli-info"><b>{c.nome}</b><span className="dica">Apagado {quando(c.apagado_em)} · volta como suspenso</span></div>
-          <button className="primario" disabled={fazendo === c.id} onClick={async () => {
-            setFazendo(c.id)
-            try { const n = await restaurarCliente(c); restaurado(n); setL((x) => (x ?? []).filter((y) => y.id !== c.id)) } catch (x) { setErro(traduzirErro(x)) }
-            setFazendo('')
-          }}>{fazendo === c.id ? 'Restaurando…' : 'Restaurar'}</button>
+          {pedindo !== c.id && <button className="primario" disabled={fazendo === c.id} onClick={() => { setErro(''); setPin(''); setPedindo(c.id) }}>{fazendo === c.id ? 'Restaurando…' : 'Restaurar'}</button>}
+          {pedindo === c.id && (
+            <form className="confirma-senha" onSubmit={async (e) => {
+              e.preventDefault(); setErro('')
+              if (!formatoPin(pin)) return setErro('Digite as 6 números da sua senha.')
+              setFazendo(c.id)
+              try { await confirmarPin(pin); const n = await restaurarCliente(c); restaurado(n); setL((x) => (x ?? []).filter((y) => y.id !== c.id)); setPedindo('') } catch (x) { setErro(x instanceof Error ? x.message : traduzirErro(x)) }
+              setFazendo('')
+            }}>
+              <p className="dica">Digite a sua senha de 6 dígitos para restaurar <b>{c.nome}</b>.</p>
+              <CaixasPin valor={pin} onChange={setPin} disabled={fazendo === c.id} />
+              <div className="linha"><button className="primario" disabled={fazendo === c.id}>{fazendo === c.id ? 'Restaurando…' : 'Restaurar'}</button><button type="button" className="quieto" onClick={() => setPedindo('')}>Cancelar</button></div>
+            </form>
+          )}
         </article>
       ))}
     </section>
@@ -571,7 +624,7 @@ export default function App() {
             {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)}
               criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />}
             {aba === 'convites' && <Convites clientes={clientes} />}
-            {aba === 'registro' && <><Registro abrir={focar} />
+            {aba === 'registro' && <><SenhaPin /><Registro abrir={focar} />
               <Apagados restaurado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} /></>}
           </>
         )}

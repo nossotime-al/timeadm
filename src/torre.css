@@ -201,3 +201,12 @@ nav.lateral .tg-it span{overflow:hidden;text-overflow:ellipsis;white-space:nowra
 .tg-botoes{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;margin:.4rem 0}
 .tg-voltar{align-self:flex-start;margin-bottom:.4rem}
 .tg-c-aberto{display:flex;flex-direction:column;align-items:stretch}
+
+/* Senha de 6 dígitos (Modelo A, Caixinhas) */
+.cartao-pin{background:#fff;border-radius:16px;padding:.85rem;box-shadow:0 1px 3px #0000000f;display:flex;flex-direction:column;gap:.6rem;margin-bottom:.7rem}
+.caixas-pin{position:relative;display:block;cursor:text}
+.caixas-pin input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;padding:0;border:0}
+.caixas-desenho{display:flex;gap:.45rem;justify-content:center}
+.caixas-desenho i{width:2.7rem;height:3.3rem;border:1.5px solid var(--linha);border-radius:12px;display:grid;place-items:center;font-style:normal;font-size:1.4rem;font-weight:800;background:#fff}
+.caixas-desenho i.on{border-color:var(--escuro)}
+.caixas-desenho i.cur{border-color:var(--escuro);box-shadow:0 0 0 3px #14233a22}
