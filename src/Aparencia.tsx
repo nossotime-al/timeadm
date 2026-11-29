@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import './aparencia.css'
+import { PAINEIS, definirPainel, lerPainel, type Painel } from './Torre'
 
 export type Tema = 'noite' | 'cartao' | 'briefing' | 'claro'
 export const TEMAS: { id: Tema; nome: string; dica: string; cor: string }[] = [
@@ -37,6 +38,7 @@ export function aplicarTema(t: Tema = lerTema()) {
 export function BotaoAparencia() {
   const [aberto, setAberto] = useState(false)
   const [tema, setTema] = useState<Tema>(lerTema)
+  const [painel, setPainel] = useState<Painel>(lerPainel)
   useEffect(() => { aplicarTema(tema); try { localStorage.setItem('adm-tema', tema) } catch { /* */ } }, [tema])
   return (
     <>
@@ -50,6 +52,13 @@ export function BotaoAparencia() {
               <button key={t.id} className={tema === t.id ? 'ativo' : ''} onClick={() => { setTema(t.id); setAberto(false) }}>
                 <i className={'amostra amostra-' + t.id} aria-hidden="true" />
                 <span><b>{t.nome}</b><small>{t.dica}</small></span>
+              </button>
+            ))}
+            <b className="aparencia-sec">Painel do cliente</b>
+            {PAINEIS.map((p) => (
+              <button key={p.id} className={painel === p.id ? 'ativo' : ''} onClick={() => { setPainel(p.id); definirPainel(p.id); setAberto(false) }}>
+                <i className={'amostra amostra-p-' + p.id} aria-hidden="true" />
+                <span><b>{p.nome}</b><small>{p.dica}</small></span>
               </button>
             ))}
           </div>
