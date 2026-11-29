@@ -1,0 +1,39 @@
+# Robô de plantão: a cada 30 minutos confere se os 3 sites estão no ar (e o redirecionamento do timefiscaliza.site).
+# Se algum cair, a execução falha e o GitHub manda e-mail para o dono.
+name: Vigia dos sites
+on:
+  schedule: [{ cron: '*/30 * * * *' }]
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir os sites
+        run: |
+          falhou=0
+          for url in https://timeoperacao.site/ https://nossotime.site/ https://timeadm.site/; do
+            ok=0
+            for tentativa in 1 2 3; do
+              cod=$(curl -sL -o /tmp/p.html -w '%{http_code}' --max-time 30 "$url" || echo 000)
+              if [ "$cod" = 200 ] && grep -q 'id="root"' /tmp/p.html; then ok=1; break; fi
+              sleep 20
+            done
+            if [ $ok = 0 ]; then
+              # cadeado (HTTPS) ainda não ativo? confere pelo endereço sem cadeado antes de dar alarme
+              cod=$(curl -sL -o /tmp/p.html -w '%{http_code}' --max-time 30 "${url/https:/http:}" || echo 000)
+              if [ "$cod" = 200 ] && grep -q 'id="root"' /tmp/p.html; then echo "::warning::⚠️ $url no ar só sem cadeado (HTTPS)"; continue; fi
+            fi
+            if [ $ok = 1 ]; then echo "✅ $url no ar"; else echo "::error::❌ $url fora do ar (código $cod)"; falhou=1; fi
+          done
+          dest=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 30 http://timefiscaliza.site/ || true)
+          case "$dest" in *timeoperacao.site*) echo "✅ timefiscaliza.site redireciona";; *) echo "::warning::timefiscaliza.site não redirecionou (foi para: $dest)";; esac
+          # vigia do DNS: os 3 domínios precisam apontar só para o GitHub Pages (se alguém mexer na GoDaddy, avisa)
+          for dom in timeoperacao.site nossotime.site timeadm.site; do
+            ips=$(dig +short A "$dom" | sort | tr '\n' ' ')
+            fora=$(for ip in $ips; do case "$ip" in 185.199.108.153|185.199.109.153|185.199.110.153|185.199.111.153) ;; *) echo "$ip";; esac; done)
+            if [ -z "$ips" ]; then echo "::error::❌ $dom sem endereço no DNS"; falhou=1
+            elif [ -n "$fora" ]; then echo "::error::❌ DNS de $dom aponta para endereço estranho: $fora"; falhou=1
+            else echo "✅ DNS de $dom certo ($ips)"; fi
+          done
+          exit $falhou
