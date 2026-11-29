@@ -136,3 +136,6 @@ button,.botao,summary,.chip,.tiles .t,.ficha-topo,.seletor-abrir,.feed .it,.cock
 :is(button,.botao,a,summary,.chip,.tiles .t,.ficha-topo,.seletor-abrir,.cockpit,.linha-mais,input):focus-visible{outline:3px solid #D9A637;outline-offset:2px;border-radius:12px}
 .tiles .t.on{border-color:#D9A637;box-shadow:inset 0 0 0 1px #D9A637}
 details.li>summary{padding:.1rem 0}
+.entrar-telas{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.5rem;padding-top:.5rem;border-top:1px solid var(--linha,rgba(127,127,127,.2))}
+.entrar-telas small{flex-basis:100%;opacity:.75}
+.entrar-telas .btn{display:inline-flex;align-items:center;min-height:36px;padding:.3rem .8rem;border:1px solid currentColor;border-radius:8px;font-weight:600;font-size:.85rem;text-decoration:none;color:inherit;opacity:.9}
