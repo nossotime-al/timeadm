@@ -9,7 +9,7 @@ import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
-  MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, confirmarSenha, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, confirmarSenha, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
@@ -475,7 +475,7 @@ export default function App() {
   const [erro, setErro] = useState('')
   useEffect(() => aoMudarSessao(setUsuario), [])
   useEffect(() => {
-    if (ehDono(usuario ?? null)) void carregarClientes().then(setClientes).catch((x) => setErro(traduzirErro(x)))
+    if (ehDono(usuario ?? null)) void carregarClientes().then(corrigirMaceio).then(setClientes).catch((x) => setErro(traduzirErro(x)))
   }, [usuario])
 
   if (usuario === undefined) return <main className="entrada"><p className="dica">Carregando…</p></main>
