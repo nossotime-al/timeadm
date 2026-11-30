@@ -112,18 +112,22 @@ async function rodar(browser, s, c) {
 }
 
 const browser = await chromium.launch()
-// o Time ADM é só do dono e da equipe dele: lá só a conta ADM é testada
-for (const s of SITES) for (const c of CONTAS) if (s.sigla !== 'ADM' || c.perfil === 'ADM') await rodar(browser, s, c)
+for (const s of SITES) for (const c of CONTAS) await rodar(browser, s, c)
 await browser.close()
 
 // uma linha por falha repetida (mesma tela e código) para o relatório ficar curto
-const unicas = [...new Map(falhas.map((f) => [`${f.app}|${f.perfil}|${f.tela}|${f.codigo}`, f])).values()]
-const resultado = { quando: new Date().toISOString(), telas_conferidas: passos.length, falhas: unicas }
+const todas = [...new Map(falhas.map((f) => [`${f.app}|${f.perfil}|${f.tela}|${f.codigo}`, f])).values()]
+// regra do dono: conta sem acesso àquele app (ou sem senha cadastrada) é pulada, não conta como falha
+const PULA = /-(SEM-ACESSO|SEM-SENHA)$/
+const puladas = todas.filter((f) => PULA.test(f.codigo))
+const unicas = todas.filter((f) => !PULA.test(f.codigo))
+const resultado = { quando: new Date().toISOString(), telas_conferidas: passos.length, falhas: unicas, puladas }
 writeFileSync('resultado.json', JSON.stringify(resultado, null, 2))
 const linhas = [
   '## Robô de telas', '',
   `Telas conferidas: ${passos.length}. Falhas: ${unicas.length}.`, '',
   ...(unicas.length ? ['| App | Perfil | Tela | Código | Detalhe |', '|---|---|---|---|---|', ...unicas.map((f) => `| ${f.app} | ${f.perfil} | ${f.tela} | ${f.codigo} | ${f.detalhe.replace(/\|/g, '/')} |`)] : ['Tudo certo.']),
+  ...(puladas.length ? ['', `Puladas (sem acesso ou sem senha, não contam como falha): ${puladas.map((f) => `${f.app} · ${f.perfil}`).join('; ')}.`] : []),
   '', '<details><summary>Telas conferidas</summary>', '', ...passos.map((p) => `- ${p}`), '', '</details>',
 ]
 writeFileSync('resultado.md', linhas.join('\n'))
