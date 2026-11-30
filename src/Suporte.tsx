@@ -57,10 +57,10 @@ function PainelSuporte({ linhas, fechar }: { linhas: Linha[] | null; fechar: () 
   return (
     <div className="suporte-fundo" onClick={fechar}>
       <aside className="suporte-painel adm" role="dialog" aria-label="Suporte" onClick={(e) => e.stopPropagation()}>
-        <header className="suporte-topo">
+        <div className="suporte-topo">
           {uid ? <button className="quieto" onClick={() => setUid(null)}>‹ Lista</button> : <b>💬 Suporte</b>}
           <button className="quieto" aria-label="Fechar" onClick={fechar}>✕</button>
-        </header>
+        </div>
         {!uid && linhas === null && <p className="dica">Carregando…</p>}
         {!uid && linhas && lista.length === 0 && <p className="dica">Nenhuma conversa ainda.</p>}
         {!uid && grupos.map(([nome, itens]) => (
