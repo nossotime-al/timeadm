@@ -42,7 +42,7 @@ export function BotaoAparencia() {
   useEffect(() => { aplicarTema(tema); try { localStorage.setItem('adm-tema', tema) } catch { /* */ } }, [tema])
   return (
     <>
-      <button className="quieto btn-aparencia" title="Aparência" aria-label="Aparência" onClick={() => setAberto((a) => !a)}>🎨</button>
+      <button className="quieto btn-aparencia" title="Aparência" aria-label="Aparência" onClick={() => setAberto((a) => !a)}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ display: 'block' }}><path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7h2a4 4 0 0 0 4-4c0-4-3.8-7.2-8.5-7.2zM7.5 12.5h.01M9.5 8h.01M14.5 8h.01M17 11.5h.01" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
       {aberto && (
         <div className="aparencia-fundo" onClick={() => setAberto(false)}>
           <div className="aparencia-menu" role="dialog" aria-label="Aparência" onClick={(e) => e.stopPropagation()}>
