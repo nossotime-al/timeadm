@@ -167,3 +167,9 @@ header button.ir-inicio:focus-visible{outline:2px solid currentColor;outline-off
 /* Botão Início (30/11): pequeno, ícone de casa + "Início" */
 header .btn-inicio{margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:13px;font-weight:650;white-space:nowrap;min-height:34px}
 header .btn-inicio ~ .btn-atualizar{margin-left:0}
+/* Topo responsivo (30/11, padrão dos 3 apps): no celular nada aparece cortado. Tela pequena: só "ADM" (sem o subtítulo);
+   celular bem estreito: Início só com a casinha. Em tela maior volta tudo. */
+header > button, header > a { flex:none }
+header button.ir-inicio { flex:0 1 auto }
+@media (max-width:520px) { header .titulo small { display:none } header { gap:.45rem; padding:.7rem .75rem } header .marca { width:38px; height:38px } }
+@media (max-width:380px) { header .btn-inicio span { display:none } header .btn-inicio { padding:6px 8px } }
