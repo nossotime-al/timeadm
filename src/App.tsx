@@ -3,6 +3,7 @@ import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
 import { BotaoAparencia } from './Aparencia'
+import { BotaoSuporte } from './Suporte'
 import { AoVivo, Registro, Torre, type Area, type Foco } from './Torre'
 import { Seletor } from './Seletor'
 import { Arvore, CartoesGrupos, CartoesSecretarias, Caminho, Coluna, Funcoes, agrupar, grupoDe, nomeFuncao, useTela, useTelaGrande, type Grupo } from './TelaGrande'
@@ -608,6 +609,7 @@ export default function App() {
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           <span>Início</span>
         </button>
+        <BotaoSuporte />
         <BotaoAparencia />
         <BotaoAtualizar className="quieto" />
         <button className="quieto sair" onClick={() => void sair()}>Sair</button>
