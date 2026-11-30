@@ -266,6 +266,19 @@ export const rotuloModulos = (m: { inspecao?: boolean; abrir?: boolean; resolver
  * Convite. No Nosso Time, `op` libera junto o Time Operação com o mesmo link (o Nosso Time cria o acesso de lá
  * ao aceitar: lê orgaos/{org}/convites/{mesmo hash}).
  */
+/**
+ * Grava com o crachá do login renovado se o banco recusar: quando o e-mail do dono é confirmado depois do login,
+ * o crachá antigo continua dizendo "e-mail não confirmado" e as regras recusam até ele ser renovado (pedido do dono 30/11).
+ */
+async function gravarComCrachaNovo(f: () => Promise<unknown>) {
+  try { await f() } catch (e) {
+    const t = String((e as { code?: string })?.code ?? '') + String((e as Error)?.message ?? '')
+    if (!/permission.denied/i.test(t) || !auth.currentUser) throw e
+    await auth.currentUser.getIdToken(true)
+    await f()
+  }
+}
+
 export async function criarConvite(c: Cliente, app: App, nivel: NivelConvite, nome = '', horas: 48 | 72 = 72, op?: { adm: boolean; mods: ModulosEquipe }): Promise<string> {
   const b = crypto.getRandomValues(new Uint8Array(24))
   const token = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -274,11 +287,11 @@ export async function criarConvite(c: Cliente, app: App, nivel: NivelConvite, no
   const base = { criado_por: auth.currentUser?.uid, criado_em: agora, expira_em: agora + horas * 3600e3, usado: false, revogado: false, nome_sugerido: nome || undefined }
   const comOp = app === 'nt' && op && (op.adm || op.mods.inspecao || op.mods.abrir || op.mods.resolver)
   if (comOp) {
-    await set(ref(db, `orgaos/${c.id}/convites/${hash}`), limpo({ ...base, origem: 'nossotime', ...(op!.adm ? { role: 'adm_operacao', escopo_tela: 'ambos' } : dadosEquipe(op!.mods)) }))
+    await gravarComCrachaNovo(() => set(ref(db, `orgaos/${c.id}/convites/${hash}`), limpo({ ...base, origem: 'nossotime', ...(op!.adm ? { role: 'adm_operacao', escopo_tela: 'ambos' } : dadosEquipe(op!.mods)) })))
   }
-  await set(ref(db, `${caminhoConvites(app, c)}/${hash}`), limpo({
+  await gravarComCrachaNovo(() => set(ref(db, `${caminhoConvites(app, c)}/${hash}`), limpo({
     ...base, ...nivel.dados, ...(comOp ? { op: 'ambos', op_modulos: op!.adm ? { inspecao: true, abrir: true, resolver: true } : op!.mods } : {}),
-  }))
+  })))
   return app === 'op'
     ? `${SITE_OPERACAO}?convite=${token}&orgao=${c.id}`
     : `${SITE_NOSSOTIME}?convite=${token}&inst=${instituicaoDe(c)}&org=${c.id}`
@@ -387,7 +400,7 @@ export function traduzirErro(e: unknown): string {
   if (c.includes('invalid-verification-code')) return 'Código errado. Confira os 6 números do SMS.'
   if (c.includes('code-expired')) return 'O código venceu. Toque em "Mandar de novo".'
   if (c.includes('network')) return 'Sem internet agora. Tente de novo.'
-  if (/permission.denied|unauthorized/i.test(c + m)) return 'Sem permissão. Só o dono entra no Time ADM.'
+  if (/permission.denied|unauthorized/i.test(c + m)) return 'O banco recusou a gravação. Saia e entre de novo no Time ADM; se continuar, as regras do banco precisam ser publicadas de novo (functions/publicar-tudo.sh).'
   return m
 }
 
