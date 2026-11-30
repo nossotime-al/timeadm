@@ -173,3 +173,13 @@ header > button, header > a { flex:none }
 header button.ir-inicio { flex:0 1 auto }
 @media (max-width:520px) { header .titulo small { display:none } header { gap:.45rem; padding:.7rem .75rem } header .marca { width:38px; height:38px } }
 @media (max-width:380px) { header .btn-inicio span { display:none } header .btn-inicio { padding:6px 8px } }
+/* barra de baixo em celular pequeno: cada botão divide a largura e o nome não quebra nem sai da tela */
+@media (max-width:400px){nav.inferior{padding-left:0;padding-right:0}nav.inferior button{flex:1 1 0;min-width:0;padding:.35rem .15rem;white-space:nowrap;font-size:.7rem}}
+/* celular bem estreito (até 360px): "ADM" nunca é cortado; os botões do topo ficam mais justos para caber */
+header .titulo b{white-space:nowrap}
+@media (max-width:360px){
+  header button.ir-inicio{flex:none;gap:.5rem}
+  header{gap:.3rem}
+  header .btn-aparencia,header .btn-atualizar,header .sair{padding-left:7px;padding-right:7px}
+  header .btn-atualizar + .sair{margin-left:0}
+}
