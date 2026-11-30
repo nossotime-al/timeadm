@@ -33,6 +33,8 @@ jobs:
           ROBO_ADM_SENHA: ${{ secrets.ROBO_ADM_SENHA }}
           ROBO_SERV_EMAIL: ${{ secrets.ROBO_SERV_EMAIL }}
           ROBO_SERV_SENHA: ${{ secrets.ROBO_SERV_SENHA }}
+          ROBO_DIR_EMAIL: ${{ secrets.ROBO_DIR_EMAIL }}
+          ROBO_DIR_SENHA: ${{ secrets.ROBO_DIR_SENHA }}
         run: node robo/telas.mjs
       - name: Relatório
         if: always()

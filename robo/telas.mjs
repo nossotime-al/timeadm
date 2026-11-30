@@ -13,7 +13,9 @@ const SITES = [
 const CONTAS = [
   { perfil: 'ADM', email: process.env.ROBO_ADM_EMAIL, senha: process.env.ROBO_ADM_SENHA },
   { perfil: 'Servidor', email: process.env.ROBO_SERV_EMAIL, senha: process.env.ROBO_SERV_SENHA },
-]
+  // conta extra: só entra na rodada quando os dois segredos existem
+  { perfil: 'Diretoria', email: process.env.ROBO_DIR_EMAIL, senha: process.env.ROBO_DIR_SENHA, opcional: true },
+].filter((c) => !c.opcional || (c.email && c.senha))
 const CELULAR = { width: 393, height: 852 } // iPhone 16
 const PEQUENO = 320
 // abas que o robô nunca toca
