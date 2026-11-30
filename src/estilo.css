@@ -167,21 +167,19 @@ header button.ir-inicio:focus-visible{outline:2px solid currentColor;outline-off
 /* Botão Início (30/11): pequeno, ícone de casa + "Início" */
 header .btn-inicio{margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:13px;font-weight:650;white-space:nowrap;min-height:34px}
 header .btn-inicio ~ .btn-atualizar{margin-left:0}
-/* topo responsivo (pedido do dono 30/11): nada cortado em celular pequeno.
-   Até 520px fica só o nome curto "ADM" (sem a frase de baixo); abaixo de 340px o Início vira só o ícone da casa. */
-header .marca{flex:none}
-header button.ir-inicio{flex-shrink:1}
-header .titulo b{white-space:nowrap}
-@media (max-width:520px){
-  header{gap:.35rem;padding:.6rem .75rem}
-  header button.ir-inicio{gap:.5rem}
-  header .titulo small{display:none}
-  header .btn-inicio,header .btn-aparencia,header .btn-atualizar,header .sair{padding-left:8px;padding-right:8px}
-  header .btn-atualizar + .sair{margin-left:0}
-}
-@media (max-width:339px){
-  header .btn-inicio span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-  header .btn-inicio{padding-left:6px;padding-right:6px}
-}
+/* Topo responsivo (30/11, padrão dos 3 apps): no celular nada aparece cortado. Tela pequena: só "ADM" (sem o subtítulo);
+   celular bem estreito: Início só com a casinha. Em tela maior volta tudo. */
+header > button, header > a { flex:none }
+header button.ir-inicio { flex:0 1 auto }
+@media (max-width:520px) { header .titulo small { display:none } header { gap:.45rem; padding:.7rem .75rem } header .marca { width:38px; height:38px } }
+@media (max-width:380px) { header .btn-inicio span { display:none } header .btn-inicio { padding:6px 8px } }
 /* barra de baixo em celular pequeno: cada botão divide a largura e o nome não quebra nem sai da tela */
 @media (max-width:400px){nav.inferior{padding-left:0;padding-right:0}nav.inferior button{flex:1 1 0;min-width:0;padding:.35rem .15rem;white-space:nowrap;font-size:.7rem}}
+/* celular bem estreito (até 360px): "ADM" nunca é cortado; os botões do topo ficam mais justos para caber */
+header .titulo b{white-space:nowrap}
+@media (max-width:360px){
+  header button.ir-inicio{flex:none;gap:.5rem}
+  header{gap:.3rem}
+  header .btn-aparencia,header .btn-atualizar,header .sair{padding-left:7px;padding-right:7px}
+  header .btn-atualizar + .sair{margin-left:0}
+}
