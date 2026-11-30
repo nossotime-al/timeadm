@@ -1,0 +1,47 @@
+# Robô de telas: a cada hora entra nos 3 sites com as contas de teste do cliente "Teste"
+# (e-mail e senha normais, vindos dos segredos ROBO_*), passa pelas telas principais no tamanho de celular
+# e anota as falhas com a tela e um código. Só lê; nunca grava nem apaga nada.
+name: Robô de telas
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths: ['robo/**', '.github/workflows/robo-telas.yml']
+permissions:
+  contents: read
+concurrency:
+  group: robo-telas
+  cancel-in-progress: false
+jobs:
+  telas:
+    name: Telas no celular
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Preparar o navegador
+        run: |
+          npm i --no-save --no-audit --no-fund --prefix robo playwright@1.63.0
+          npx --prefix robo playwright install --with-deps chromium
+      - name: Conferir as telas
+        env:
+          ROBO_ADM_EMAIL: ${{ secrets.ROBO_ADM_EMAIL }}
+          ROBO_ADM_SENHA: ${{ secrets.ROBO_ADM_SENHA }}
+          ROBO_SERV_EMAIL: ${{ secrets.ROBO_SERV_EMAIL }}
+          ROBO_SERV_SENHA: ${{ secrets.ROBO_SERV_SENHA }}
+        run: node robo/telas.mjs
+      - name: Relatório
+        if: always()
+        run: if [ -f resultado.md ]; then cat resultado.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Guardar o resultado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: robo-telas
+          path: resultado.json
+          retention-days: 7
+          if-no-files-found: ignore

@@ -1,2 +1,5 @@
 node_modules/
 dist/
+robo/node_modules
+resultado.json
+resultado.md
