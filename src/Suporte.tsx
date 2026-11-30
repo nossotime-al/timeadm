@@ -35,7 +35,7 @@ export function BotaoSuporte() {
   return (
     <>
       <button className="quieto btn-suporte" title="Suporte" aria-label={`Suporte${esperam ? `, ${esperam} esperando resposta` : ''}`} onClick={() => setAberto(true)}>
-        💬 Suporte{esperam > 0 && <b className="suporte-contador">{esperam}</b>}
+        💬<span className="rotulo-suporte"> Suporte</span>{esperam > 0 && <b className="suporte-contador">{esperam}</b>}
       </button>
       {aberto && <PainelSuporte linhas={linhas} fechar={() => setAberto(false)} />}
     </>

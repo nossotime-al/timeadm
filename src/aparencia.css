@@ -84,3 +84,7 @@ header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{m
 .suporte-cartao.novo { border-color:#E0463A }
 .suporte-conversa { display:flex; flex-direction:column; gap:8px }
 .suporte-conversa .suporte-msgs { min-height:240px }
+/* cabeçalho responsivo (30/11): quebra linha em tela estreita e o rótulo do Suporte some antes de sobrepor os botões */
+header { flex-wrap:wrap; row-gap:6px }
+header .btn-suporte { gap:4px; white-space:nowrap }
+@media (max-width:560px) { header .rotulo-suporte { display:none } header .btn-suporte { padding:6px 9px } }
