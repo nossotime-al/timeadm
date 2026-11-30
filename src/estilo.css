@@ -193,3 +193,4 @@ header .titulo b{white-space:nowrap}
 .equipe-adm .linha-equipe small { display: block; opacity: .75; overflow-wrap: anywhere; }
 .equipe-adm code { display: block; overflow-wrap: anywhere; }
 .equipe-adm > .linha.quebra, .equipe-adm > .convite-pronto { margin-bottom: 12px; }
+.equipe-adm .linha-equipe .confirma-senha { flex: 1 1 100%; }

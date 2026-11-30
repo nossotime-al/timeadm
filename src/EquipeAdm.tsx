@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import logoNT from './nossotime-logo.svg'
 import { sair, traduzirErro } from './lib'
+import { formatoPin } from './pin'
 import {
   aceitarConviteAdm, apagarConviteAdm, carregarEquipeAdm, criarConviteAdm, limparLink, mudarAtivoAdm, revogarConviteAdm, situacaoConviteAdm, tirarDaEquipe,
   type ConviteAdm, type MembroAdm,
@@ -51,8 +52,11 @@ export function EntrarConviteAdm({ token, logado, pronto }: { token: string; log
   )
 }
 
-/* Só o dono vê: quem está na equipe do Time ADM, gerar convite, cancelar, desativar e tirar. */
-export function EquipeAdm() {
+/* Só o dono vê: quem está na equipe do Time ADM, gerar convite, cancelar, desativar e tirar.
+ * Desativar e tirar pedem a senha de 6 dígitos, como as outras ações graves do Time ADM. */
+export function EquipeAdm({ confirmarPin }: { confirmarPin: (pin: string) => Promise<void> }) {
+  const [pedindo, setPedindo] = useState<{ m: MembroAdm; tirar: boolean } | null>(null)
+  const [pin, setPin] = useState('')
   const [dados, setDados] = useState<{ membros: MembroAdm[]; convites: ConviteAdm[] } | null>(null)
   const [nome, setNome] = useState('')
   const [link, setLink] = useState('')
@@ -95,9 +99,21 @@ export function EquipeAdm() {
             <div key={m.uid} className="linha-equipe">
               <div><b>{m.nome}</b><small>{m.email}{m.ativo ? '' : ' · desativado'} · desde {quando(m.desde)}</small></div>
               <div className="linha">
-                <button className="quieto" onClick={() => void agir(() => mudarAtivoAdm(m.uid, !m.ativo))}>{m.ativo ? 'Desativar' : 'Reativar'}</button>
-                <button className="quieto" onClick={() => { if (confirm(`Tirar ${m.nome} da equipe do Time ADM?`)) void agir(() => tirarDaEquipe(m.uid)) }}>Tirar</button>
+                <button className="quieto" onClick={() => (m.ativo ? (setPin(''), setPedindo({ m, tirar: false })) : void agir(() => mudarAtivoAdm(m.uid, true)))}>{m.ativo ? 'Desativar' : 'Reativar'}</button>
+                <button className="quieto" onClick={() => { setPin(''); setPedindo({ m, tirar: true }) }}>Tirar</button>
               </div>
+              {pedindo?.m.uid === m.uid && (
+                <form className="confirma-senha" onSubmit={async (e) => {
+                  e.preventDefault()
+                  if (!formatoPin(pin)) return setErro('Digite os 6 números da sua senha.')
+                  const { tirar } = pedindo
+                  await agir(async () => { await confirmarPin(pin); await (tirar ? tirarDaEquipe(m.uid) : mudarAtivoAdm(m.uid, false)); setPedindo(null) })
+                }}>
+                  <p className="dica">{pedindo.tirar ? <>Tirar <b>{m.nome}</b> da equipe? Perde o acesso na hora e só volta com convite novo.</> : <>Desativar <b>{m.nome}</b>? Perde o acesso na hora; você pode reativar depois.</>}</p>
+                  <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Senha de 6 dígitos" aria-label="Senha de 6 dígitos" />
+                  <div className="linha"><button className="suspender">{pedindo.tirar ? 'Tirar da equipe' : 'Desativar'}</button><button type="button" className="quieto" onClick={() => setPedindo(null)}>Cancelar</button></div>
+                </form>
+              )}
             </div>
           ))}
           {dados.convites.length > 0 && <p className="dica"><b>Convites</b> ({valendo.length} valendo)</p>}
