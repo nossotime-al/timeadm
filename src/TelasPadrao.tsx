@@ -8,7 +8,7 @@ import { db, instituicaoDe, limpo, traduzirErro, chefeDe, type Cliente } from '.
  * Grava em instituicoes/{inst}/config/painel_padrao/{perfil}, no mesmo formato de paineis/{uid}
  * (src/lib/meuPainel.ts do Nosso Time): ordem por coluna, bloco maximizado, blocos tirados e quadros adicionados.
  */
-type Perfil = 'prefeito' | 'vice_prefeito' | 'gabinete_prefeito' | 'secretario' | 'servidor'
+type Perfil = 'prefeito' | 'vice_prefeito' | 'gabinete_prefeito' | 'secretario' | 'gabinete_secretario' | 'servidor'
 type TipoFx = 'secretaria' | 'chamados' | 'inspecoes'
 type Fixado = { id: string; tipo: TipoFx; org: string; titulo: string; sub?: string; em: number }
 type Config = { ordem?: Record<string, string[]>; max?: string; ocultos?: string[]; fixados?: Record<string, Fixado> }
@@ -25,7 +25,7 @@ export function TelasPadrao({ c, todos, confirmarPin }: { c: Cliente; todos: Cli
   const ch = chefeDe(c)
   const perfis: [Perfil, string][] = c.gabinete
     ? [['prefeito', ch], ['vice_prefeito', `Vice-${ch.toLowerCase()}`], ['gabinete_prefeito', `Gabinete do ${ch}`]]
-    : [['secretario', 'Secretário(a)'], ['servidor', 'Servidor(a)']]
+    : [['secretario', 'Secretário(a)'], ['gabinete_secretario', 'Gabinete do Secretário'], ['servidor', 'Servidor(a)']]
   const [perfil, setPerfil] = useState<Perfil>(perfis[0][0])
   const [cfg, setCfg] = useState<Config | null>(null)
   const [mudou, setMudou] = useState(false)

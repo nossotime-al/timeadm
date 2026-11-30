@@ -236,10 +236,11 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
     { id: 'op-adm', t: 'ADM', desc: 'Administra o Time Operação: escolas, acessos e convites.', dados: { role: 'adm_operacao', escopo_tela: 'ambos' } },
     { id: 'op-equipe', t: 'Equipe', desc: 'Escolha o que a pessoa pode fazer: Inspeção, Abrir chamado, Resolver chamados (pode marcar mais de um).', dados: {} },
   ],
-  // perfis fixos das secretarias (regra do dono 30/11): Secretário e Servidor
+  // perfis fixos das secretarias (regra do dono 30/11, 01:13): Secretário, Gabinete do Secretário e Servidor
   nt: [
     { id: 'nt-master', t: 'Secretário(a) · ADM master', desc: 'O 1º ADM da secretaria no Nosso Time.', dados: { tipo: 'secretario', master: true } },
     { id: 'nt-sec', t: 'Secretário(a)', desc: 'Secretário(a) da pasta. Aparece no chat do Prefeito.', dados: { tipo: 'secretario' } },
+    { id: 'nt-gabs', t: 'Gabinete do Secretário', desc: 'Equipe do gabinete do secretário: acompanha e cria comandos.', dados: { tipo: 'gabinete' } },
     { id: 'nt-adm-set', t: 'Servidor(a) · ADM', desc: 'Servidor(a) com acesso de ADM (escolhe o setor no cadastro).', dados: { tipo: 'setor', adm: true } },
     { id: 'nt-set', t: 'Servidor(a)', desc: 'Servidor(a) da secretaria (escolhe o setor no cadastro).', dados: { tipo: 'setor' } },
   ],
