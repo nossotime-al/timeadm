@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
@@ -10,6 +10,8 @@ import { Arvore, CartoesGrupos, CartoesSecretarias, Caminho, Coluna, Funcoes, ag
 import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { TelasPadrao } from './TelasPadrao'
+import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
+import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
   MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
@@ -79,7 +81,7 @@ function Logo({ c, grande }: { c: Pick<Cliente, 'logo_url' | 'nome'>; grande?: b
     : <div className={'logo-cli vazio' + (grande ? ' g' : '')} aria-hidden="true">🏛️</div>
 }
 
-/* ------------------------------------------------------------------ entrada (só o dono) */
+/* ------------------------------------------------------------------ entrada (o dono e a equipe do Time ADM) */
 function Entrar({ usuario }: { usuario: User | null }) {
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
@@ -87,7 +89,7 @@ function Entrar({ usuario }: { usuario: User | null }) {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
-  if (usuario && !ehDono(usuario)) return (
+  if (usuario) return (
     <main className="entrada"><div className="cartao">
       <img className="marca" src={iconeNT} alt="Nosso Time" />
       <h1>Sem acesso</h1><p className="dica">Esta conta não tem acesso.</p>
@@ -565,13 +567,19 @@ export default function App() {
   const [areaG, setAreaG] = useState<Area | null>(null)
   const [grupoG, setGrupoG] = useState('')
   const [nivel, setNivel] = useState<'inicio' | 'grupo' | 'cliente'>('inicio')
-  useEffect(() => aoMudarSessao(setUsuario), [])
+  // acesso: o dono ou alguém ativo na equipe do Time ADM (convite do dono, 30/11)
+  const [acesso, setAcesso] = useState<boolean | undefined>(undefined)
+  const [conviteAdm, setConviteAdm] = useState(tokenDoLink)
+  const vez = useRef(0)
+  const conferir = (u: User | null) => { const n = ++vez.current; void temAcesso(u).then((ok) => { if (n === vez.current) setAcesso(ok) }) }
+  useEffect(() => aoMudarSessao((u) => { setAcesso(undefined); setUsuario(u); conferir(u) }), [])
   useEffect(() => {
-    if (ehDono(usuario ?? null)) void carregarClientes().then(corrigirMaceio).then(setClientes).catch((x) => setErro(traduzirErro(x)))
-  }, [usuario])
+    if (acesso) void carregarClientes().then(corrigirMaceio).then(setClientes).catch((x) => setErro(traduzirErro(x)))
+  }, [usuario, acesso])
 
-  if (usuario === undefined) return <main className="entrada"><p className="dica">Carregando…</p></main>
-  if (!ehDono(usuario)) return <Entrar usuario={usuario} />
+  if (usuario === undefined || (usuario && acesso === undefined)) return <main className="entrada"><p className="dica">Carregando…</p></main>
+  if (conviteAdm && !acesso) return <EntrarConviteAdm token={conviteAdm} logado={Boolean(usuario)} pronto={() => { setConviteAdm(''); conferir(auth.currentUser) }} />
+  if (!acesso) return <Entrar usuario={usuario} />
 
   const implantando = clientes?.filter((c) => c.status === 'implantando').length ?? 0
   // "Seu dia em números": o que aparece ao tocar em 🔄
@@ -665,7 +673,7 @@ export default function App() {
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
             {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)}
               criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />}
-            {aba === 'convites' && <Convites clientes={clientes} />}
+            {aba === 'convites' && <>{ehDono(usuario) && <EquipeAdm />}<Convites clientes={clientes} /></>}
             {aba === 'registro' && <><SenhaPin /><Registro abrir={focar} />
               <Apagados restaurado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} /></>}
           </>
