@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DONO, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
-  apagarMembroNT, apagarPessoaOp, confirmarSenha, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
+  apagarMembroNT, apagarPessoaOp, confirmarSenha, darAcessoNT, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
 } from './lib'
 import './torre.css'
@@ -276,42 +276,81 @@ function Filtros<T extends string>({ op, v, set }: { op: [T, string][]; v: T; se
 
 function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (aviso: string) => Promise<void> }) {
   const [modo, setModo] = useState<'' | 'editar' | 'apagar'>('')
+  const temOp = Boolean(cli.modulos.inspecao || cli.modulos.chamados || p.op)
+  const temNt = Boolean(cli.modulos.nosso_time || p.nt)
   const opAdm = p.op?.role === 'adm_operacao'
   const [adm, setAdm] = useState(opAdm)
   const [mods, setMods] = useState<ModulosEquipe>({ inspecao: Boolean(p.op?.modulos?.inspecao ?? p.op?.role === 'inspetor'), abrir: Boolean(p.op?.modulos?.abrir ?? true), resolver: Boolean(p.op?.modulos?.resolver ?? p.op?.role === 'operador_chamados') })
-  const [tipo, setTipo] = useState(p.nt?.tipo ?? 'setor')
+  const [opAtivo, setOpAtivo] = useState(p.op?.ativo ?? true)
+  // Perfis do Nosso Time conforme o órgão: Gabinete do Prefeito tem Prefeito/Vice/Gabinete; secretaria tem Secretário/Gabinete/Servidor.
+  const tiposNt = cli.gabinete ? TIPOS_GABINETE : ['secretario', 'gabinete', 'setor']
+  if (p.nt?.tipo && !tiposNt.includes(p.nt.tipo)) tiposNt.push(p.nt.tipo)
+  const [tipo, setTipo] = useState(p.nt?.tipo ?? (cli.gabinete ? 'gabinete_prefeito' : 'setor'))
   const [ntAdm, setNtAdm] = useState(Boolean(p.nt?.adm))
   const [ntAtivo, setNtAtivo] = useState(p.nt?.ativo ?? true)
+  const [setores, setSetores] = useState<{ id: string; nome: string }[] | null>(null)
+  const [setor, setSetor] = useState('')
   const [senha, setSenha] = useState(''); const [erro, setErro] = useState(''); const [ocupado, setOcupado] = useState(false)
+  useEffect(() => {
+    if (modo !== 'editar' || p.nt || !temNt || setores) return
+    void setoresNT(cli).then((l) => { setSetores(l); setSetor((l.find((x) => x.id === 'gabinete') ?? l[0])?.id ?? '') })
+  }, [modo, p.nt, temNt, setores, cli])
   async function fazer(f: () => Promise<void>, aviso: string) {
     setErro(''); setOcupado(true)
     try { await f(); setModo(''); await pronto(aviso) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
   }
+  const nomeMods: [keyof ModulosEquipe, string][] = [['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']]
+  function salvarOp() {
+    if (!adm && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma função.')
+    if (p.op) {
+      void fazer(async () => {
+        await editarPessoaOp(cli.id, p.uid, adm, mods)
+        if (opAtivo !== p.op!.ativo) await mudarAtivo(cli.id, p.uid, opAtivo)
+      }, `Acesso de ${p.nome} no Time Operação atualizado.`)
+    } else {
+      let outro: string | null = null
+      void fazer(async () => { outro = await darAcessoOp(cli, p, adm, mods) }, `${p.nome} agora tem acesso ao Time Operação.`).then(() => {
+        if (outro) setErro(`Atenção: ${p.nome} também está no Time Operação de outro cliente (${outro}). O app abre primeiro o de lá.`)
+      })
+    }
+  }
+  function salvarNt() {
+    if (p.nt) return void fazer(() => editarMembroNT(cli, p.uid, { tipo, adm: ntAdm || null, ativo: ntAtivo }), `Acesso de ${p.nome} no Nosso Time atualizado.`)
+    const s = setores?.find((x) => x.id === setor) ?? { id: 'gabinete', nome: 'Gabinete' }
+    void fazer(() => darAcessoNT(cli, p, tipo, ntAdm, s), `${p.nome} agora tem acesso ao Nosso Time.`)
+  }
   return (
     <div className="editar-pessoa">
       <div className="linha">
-        <button className={modo === 'editar' ? 'on' : ''} onClick={() => setModo(modo === 'editar' ? '' : 'editar')}>✏️ Editar acesso</button>
+        <button className={modo === 'editar' ? 'on' : ''} onClick={() => setModo(modo === 'editar' ? '' : 'editar')}>✏️ Editar acesso e funções</button>
         <button className={'suspender' + (modo === 'apagar' ? ' on' : '')} onClick={() => setModo(modo === 'apagar' ? '' : 'apagar')}>🗑️ Apagar pessoa</button>
       </div>
       {modo === 'editar' && (
         <div className="sub">
-          {p.op && (
+          <p className="dica">Mude as funções de <b>{p.nome}</b> quando quiser. Vale na hora, sem novo convite. Se ela estiver com o app aberto, basta atualizar a tela.</p>
+          {temOp && (
             <>
-              <p className="rot">Time Operação</p>
-              <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>ADM do Time Operação</b> <small>faz tudo</small></span></label>
-              {!adm && ([['inspecao', '📝 Inspeção'], ['abrir', '🛠️ Abrir chamado'], ['resolver', '✅ Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
+              <p className="rot">Time Operação{p.op ? '' : ' · ainda sem acesso'}</p>
+              <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>ADM do Time Operação</b> <small>faz tudo: inspeção, chamados, pessoas e ajustes</small></span></label>
+              {!adm && nomeMods.map(([k, t]) => (
                 <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
               ))}
-              <button className="primario" disabled={ocupado} onClick={() => { if (!adm && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma permissão.'); void fazer(() => editarPessoaOp(cli.id, p.uid, adm, mods), `Acesso de ${p.nome} no Time Operação atualizado.`) }}>Salvar no Time Operação</button>
+              {p.op && p.email !== DONO && <label className="interruptor"><input type="checkbox" checked={opAtivo} onChange={(e) => setOpAtivo(e.target.checked)} /><span><b>Ativo</b> <small>desmarcado = não entra no Time Operação</small></span></label>}
+              <button className="primario" disabled={ocupado} onClick={salvarOp}>{p.op ? 'Salvar no Time Operação' : 'Dar acesso ao Time Operação'}</button>
             </>
           )}
-          {p.nt && (
+          {temNt && (
             <>
-              <p className="rot">Nosso Time</p>
-              <div className="chips">{(['secretario', 'gabinete', 'assessoria', 'setor'] as const).map((t) => <button key={t} className={'chip' + (tipo === t ? ' on' : '')} onClick={() => setTipo(t)}>{NOME_NT[t]}</button>)}</div>
-              <label className="interruptor"><input type="checkbox" checked={ntAdm} onChange={(e) => setNtAdm(e.target.checked)} /><span><b>ADM do Nosso Time</b></span></label>
-              <label className="interruptor"><input type="checkbox" checked={ntAtivo} onChange={(e) => setNtAtivo(e.target.checked)} /><span><b>Ativo</b> <small>desmarcado = não entra</small></span></label>
-              <button className="primario" disabled={ocupado} onClick={() => void fazer(() => editarMembroNT(cli, p.uid, { tipo, adm: ntAdm || null, ativo: ntAtivo }), `Acesso de ${p.nome} no Nosso Time atualizado.`)}>Salvar no Nosso Time</button>
+              <p className="rot">Nosso Time{p.nt ? '' : ' · ainda sem acesso'}</p>
+              <div className="chips">{tiposNt.map((t) => <button key={t} className={'chip' + (tipo === t ? ' on' : '')} onClick={() => setTipo(t)}>{NOME_NT[t] ?? t}</button>)}</div>
+              {!p.nt && setores && setores.length > 0 && (
+                <label className="campo"><span className="rot">Setor</span>
+                  <select value={setor} onChange={(e) => setSetor(e.target.value)}>{setores.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
+                </label>
+              )}
+              <label className="interruptor"><input type="checkbox" checked={ntAdm} onChange={(e) => setNtAdm(e.target.checked)} /><span><b>ADM do Nosso Time</b> <small>convida e cuida das pessoas do órgão</small></span></label>
+              {p.nt && <label className="interruptor"><input type="checkbox" checked={ntAtivo} onChange={(e) => setNtAtivo(e.target.checked)} /><span><b>Ativo</b> <small>desmarcado = não entra no Nosso Time</small></span></label>}
+              <button className="primario" disabled={ocupado} onClick={salvarNt}>{p.nt ? 'Salvar no Nosso Time' : 'Dar acesso ao Nosso Time'}</button>
             </>
           )}
         </div>

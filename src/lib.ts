@@ -615,8 +615,42 @@ export async function apagarPessoaOp(orgao: string, uid: string) {
   }))
 }
 /** Nosso Time: mudar tipo / ADM / ativo, ou tirar a pessoa do órgão (precisa da regra de escrita do dono em membros). */
-export const editarMembroNT = (c: Cliente, uid: string, campos: { tipo?: string; adm?: boolean | null; ativo?: boolean }) =>
-  update(ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/membros/${uid}`), limpo(campos) as object)
+export const TIPOS_GABINETE = ['prefeito', 'vice_prefeito', 'gabinete_prefeito']
+/** Marca de quem vê todas as secretarias: só Prefeito, Vice e Gabinete do Prefeito ativos no órgão do gabinete. Trocar o perfil tira a marca. */
+const marcaGabinete = (c: Cliente, uid: string, tipo?: string, ativo?: boolean) =>
+  c.gabinete && tipo ? { [`instituicoes/${instituicaoDe(c)}/gabinete/${uid}`]: TIPOS_GABINETE.includes(tipo) && ativo !== false ? true : null } : {}
+export async function editarMembroNT(c: Cliente, uid: string, campos: { tipo?: string; adm?: boolean | null; ativo?: boolean }) {
+  const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/membros/${uid}`
+  const m: Record<string, unknown> = { ...marcaGabinete(c, uid, campos.tipo, campos.ativo) }
+  for (const [k, v] of Object.entries(campos)) if (v !== undefined) m[`${b}/${k}`] = v
+  await update(ref(db), m)
+}
+/** Setores do órgão no Nosso Time (para escolher o setor de quem ganha acesso pelo Time ADM). */
+export async function setoresNT(c: Cliente): Promise<{ id: string; nome: string }[]> {
+  const s = await get(ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/setores`)).catch(() => null)
+  return Object.entries((s?.val() ?? {}) as Record<string, { nome?: string }>).map(([id, x]) => ({ id, nome: x.nome || id })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+/** Dá acesso ao Nosso Time a quem já tem conta (ex.: estava só no Time Operação). Sem convite: o dono escolhe o perfil aqui. */
+export async function darAcessoNT(c: Cliente, p: { uid: string; nome: string; email?: string }, tipo: string, adm: boolean, setor: { id: string; nome: string }) {
+  const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
+  await update(ref(db), limpo({
+    [`${b}/membros/${p.uid}`]: { nome: p.nome, tipo, setor_id: setor.id, setor_nome: setor.nome, ativo: true, adm: adm || undefined, criado_em: Date.now(), dado_por: 'timeadm' },
+    [`nossotime_orgaos/${p.uid}/${instituicaoDe(c)}/${c.id}`]: true,
+    ...(p.email ? { [`${b}/contatos/${p.uid}`]: { email: p.email } } : {}),
+    ...marcaGabinete(c, p.uid, tipo, true),
+  }))
+}
+/** Dá acesso ao Time Operação a quem já tem conta (ex.: estava só no Nosso Time). Se a pessoa já é de outro cliente lá, avisa. */
+export async function darAcessoOp(c: Cliente, p: { uid: string; nome: string; email?: string }, adm: boolean, m: ModulosEquipe): Promise<string | null> {
+  const ja = await get(ref(db, `usuarios_orgao/${p.uid}`)).catch(() => null)
+  const outro = ja?.exists() && ja.val() !== c.id ? String(ja.val()) : null
+  const dados = adm ? { role: 'adm_operacao', escopo_tela: 'ambos' } : dadosEquipe(m)
+  await update(ref(db), limpo({
+    [`orgaos/${c.id}/usuarios/${p.uid}`]: { nome: p.nome, email: p.email ?? '', ...dados, ativo: true, criado_em: Date.now(), dado_por: 'timeadm' },
+    ...(ja?.exists() ? {} : { [`usuarios_orgao/${p.uid}`]: c.id }),
+  }))
+  return outro
+}
 export async function apagarMembroNT(c: Cliente, uid: string) {
   const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
   const s = await get(ref(db, `${b}/membros/${uid}`))
