@@ -22,7 +22,7 @@ const haQuanto = (ms?: number) => {
 }
 export const ABERTO = (s: string) => s === 'aberto' || s === 'andamento'
 const NOME_OP: Record<string, string> = { adm_operacao: 'ADM', inspetor: 'Inspetor(a)', operador_chamados: 'Operador(a) de chamados' }
-const NOME_NT: Record<string, string> = { secretario: 'Secretário(a)', gabinete: 'Equipe de Gabinete', assessoria: 'Assessoria', setor: 'Setor' }
+const NOME_NT: Record<string, string> = { prefeito: 'Prefeito(a)', vice_prefeito: 'Vice-prefeito(a)', gabinete_prefeito: 'Gabinete do Prefeito', secretario: 'Secretário(a)', gabinete: 'Gabinete do Secretário', assessoria: 'Gabinete do Secretário', setor: 'Servidor(a)' }
 const PRIO: Record<string, string> = { urgente: 'ru', Urgente: 'ru', regular: 'al', Regular: 'al', media: 'al', Média: 'al' }
 
 export type Dados = {

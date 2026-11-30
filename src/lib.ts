@@ -238,10 +238,8 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
   ],
   // perfis fixos das secretarias (regra do dono 30/11, 01:13): Secretário, Gabinete do Secretário e Servidor
   nt: [
-    { id: 'nt-master', t: 'Secretário(a) · ADM master', desc: 'O 1º ADM da secretaria no Nosso Time.', dados: { tipo: 'secretario', master: true } },
-    { id: 'nt-sec', t: 'Secretário(a)', desc: 'Secretário(a) da pasta. Aparece no chat do Prefeito.', dados: { tipo: 'secretario' } },
+    { id: 'nt-sec', t: 'Secretário(a)', desc: 'Secretário(a) da pasta: vê tudo da secretaria. Aparece no chat do Prefeito.', dados: { tipo: 'secretario' } },
     { id: 'nt-gabs', t: 'Gabinete do Secretário', desc: 'Equipe do gabinete do secretário: acompanha e cria comandos.', dados: { tipo: 'gabinete' } },
-    { id: 'nt-adm-set', t: 'Servidor(a) · ADM', desc: 'Servidor(a) com acesso de ADM (escolhe o setor no cadastro).', dados: { tipo: 'setor', adm: true } },
     { id: 'nt-set', t: 'Servidor(a)', desc: 'Servidor(a) da secretaria (escolhe o setor no cadastro).', dados: { tipo: 'setor' } },
   ],
 }
@@ -264,12 +262,22 @@ export const dadosEquipe = (m: ModulosEquipe) => ({
 export const rotuloModulos = (m: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }) =>
   [m.inspecao && 'Inspeção', m.abrir && 'Abrir chamado', m.resolver && 'Resolver chamados'].filter(Boolean).join(' + ') || 'Equipe'
 /** Convite de ADM (master ou não) no Time Operação (op) ou no Nosso Time (nt). Uso único, vence em 72 h, pode ser revogado. */
-export async function criarConvite(c: Cliente, app: App, nivel: NivelConvite, nome = '', horas: 48 | 72 = 72): Promise<string> {
+/**
+ * Convite. No Nosso Time, `op` libera junto o Time Operação com o mesmo link (o Nosso Time cria o acesso de lá
+ * ao aceitar: lê orgaos/{org}/convites/{mesmo hash}).
+ */
+export async function criarConvite(c: Cliente, app: App, nivel: NivelConvite, nome = '', horas: 48 | 72 = 72, op?: { adm: boolean; mods: ModulosEquipe }): Promise<string> {
   const b = crypto.getRandomValues(new Uint8Array(24))
   const token = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   const agora = Date.now()
-  await set(ref(db, `${caminhoConvites(app, c)}/${await resumo(token)}`), limpo({
-    criado_por: auth.currentUser?.uid, criado_em: agora, expira_em: agora + horas * 3600e3, usado: false, revogado: false, nome_sugerido: nome || undefined, ...nivel.dados,
+  const hash = await resumo(token)
+  const base = { criado_por: auth.currentUser?.uid, criado_em: agora, expira_em: agora + horas * 3600e3, usado: false, revogado: false, nome_sugerido: nome || undefined }
+  const comOp = app === 'nt' && op && (op.adm || op.mods.inspecao || op.mods.abrir || op.mods.resolver)
+  if (comOp) {
+    await set(ref(db, `orgaos/${c.id}/convites/${hash}`), limpo({ ...base, origem: 'nossotime', ...(op!.adm ? { role: 'adm_operacao', escopo_tela: 'ambos' } : dadosEquipe(op!.mods)) }))
+  }
+  await set(ref(db, `${caminhoConvites(app, c)}/${hash}`), limpo({
+    ...base, ...nivel.dados, ...(comOp ? { op: 'ambos', op_modulos: op!.adm ? { inspecao: true, abrir: true, resolver: true } : op!.mods } : {}),
   }))
   return app === 'op'
     ? `${SITE_OPERACAO}?convite=${token}&orgao=${c.id}`
