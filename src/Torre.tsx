@@ -6,6 +6,7 @@ import {
 } from './lib'
 import './torre.css'
 import { Seletor, lembrarRecente } from './Seletor'
+import { AvisosCliente } from './Avisos'
 
 /*
  * Time ADM · Modelo 3 "Torre de controle" (escolhido pelo dono em 29/11).
@@ -70,7 +71,7 @@ function usePainel() {
 }
 const MODULOS_NOMES: [keyof Cliente['modulos'], string][] = [['inspecao', 'Inspeção'], ['chamados', 'Chamados'], ['nosso_time', 'Nosso Time']]
 
-export type Area = 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'escolas' | 'reunioes' | 'agenda' | 'estrutura' | 'conversas' | 'mais' | 'ajustes'
+export type Area = 'avisos' | 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'escolas' | 'reunioes' | 'agenda' | 'estrutura' | 'conversas' | 'mais' | 'ajustes'
 
 export type Foco = { cli: string; area: Area | null; n: number }
 export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEscolher, soConteudo, aoArea }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; foco?: Foco | null; semSeletor?: boolean; aoEscolher?: (id: string) => void; soConteudo?: boolean; aoArea?: (a: Area | null) => void }) {
@@ -130,6 +131,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
       {a === 'estrutura' && <Estrutura nt={dados.nt} />}
       {a === 'conversas' && <Conversas c={dados.nt?.conversas} />}
       {a === 'mais' && <Mais cli={cli} dados={dados} />}
+      {a === 'avisos' && <AvisosCliente cli={cli} clientes={clientes} />}
     </>
   )
   const resolvidos = (dados?.chamados ?? []).filter((c) => c.status === 'resolvido').length
@@ -145,6 +147,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
       ['agenda', '🗓️', 'Agenda', '', dados ? String(agendaProx) : '…', 'próximos 7 dias'] as [Area, string, string, string, string, string],
       ['estrutura', '🧭', 'Setores, blocos e pedidos', 'Meus blocos e pedidos de outras secretarias', dados ? String(dados.nt?.setores.length ?? 0) : '…', 'setores'] as [Area, string, string, string, string, string],
       ['conversas', '💬', 'Conversas', 'só números, nunca o texto', dados ? String(dados.nt?.conversas.ativasHoje ?? 0) : '…', 'hoje'] as [Area, string, string, string, string, string]] : []),
+    ...(nt ? [['avisos', '📣', 'Avisos fixados', 'ficam na tela até a pessoa fechar', '›'] as [Area, string, string, string, string]] : []),
     ['mais', '📦', 'Espaço, convites e lixeira', '', dados ? String(lixo) : '…', 'na lixeira'],
     ['ajustes', '⚙️', 'Ajustes', 'convidar, logo, módulos, suspender', '›'],
   ]
@@ -248,6 +251,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
             {(cli.modulos.inspecao || cli.modulos.chamados) && <Tile n={dados ? dados.unidades.filter((u) => !u.arquivada).length : null} t="Escolas / unidades" s={`${(dados?.pendencias ?? []).filter((x) => x.status === 'aberto').length} reincidências pendentes`} onClick={() => abrir('escolas')} />}
             {nt && <Tile n={dados ? agendaProx : null} t="Agenda" s="próximos 7 dias" onClick={() => abrir('agenda')} />}
             {nt && <button className="t w" onClick={() => abrir('estrutura')}><span><small>🧭 Setores · Meus blocos · Pedidos de outras secretarias</small><b>{dados ? `${dados.nt?.setores.length ?? 0} setores · ${dados.nt?.blocos.length ?? 0} blocos · ${dados.nt?.pedidos.length ?? 0} pedidos` : '…'}</b></span><i>›</i></button>}
+            {nt && <button className="t w" onClick={() => abrir('avisos')}><span><small>📣 Avisos fixados</small><b>Enviar aviso que fica na tela até a pessoa fechar</b></span><i>›</i></button>}
             <button className="t w" onClick={() => abrir('mais')}>
               <span><small>📦 Espaço · ✉️ Convites · 🗑️ Lixeira</small><b>{dados ? `${lixo} na lixeira` : '…'}</b></span><i>›</i>
             </button>
@@ -696,8 +700,8 @@ export function AoVivo({ clientes, abrir, compacto, so }: { clientes: Cliente[];
 }
 
 /* ------------------------------------------------------------------ Registro de acessos do ADM (LGPD) */
-const AREAS: string[] = ['pessoas', 'comandos', 'chamados', 'inspecoes', 'escolas', 'reunioes', 'agenda', 'estrutura', 'conversas', 'mais', 'ajustes']
-const NOME_AREA: Record<string, string> = { resumo: 'Quadros', pessoas: 'Pessoas', comandos: 'Comandos', chamados: 'Chamados', inspecoes: 'Inspeções', reunioes: 'Reuniões', conversas: 'Conversas (números)', escolas: 'Escolas', agenda: 'Agenda', estrutura: 'Setores, blocos e pedidos', mais: 'Espaço, convites e lixeira', espaco: 'Espaço usado', ajustes: 'Ajustes' }
+const AREAS: string[] = ['pessoas', 'comandos', 'chamados', 'inspecoes', 'escolas', 'reunioes', 'agenda', 'estrutura', 'conversas', 'mais', 'ajustes', 'avisos']
+const NOME_AREA: Record<string, string> = { resumo: 'Quadros', pessoas: 'Pessoas', comandos: 'Comandos', chamados: 'Chamados', inspecoes: 'Inspeções', reunioes: 'Reuniões', conversas: 'Conversas (números)', escolas: 'Escolas', agenda: 'Agenda', estrutura: 'Setores, blocos e pedidos', mais: 'Espaço, convites e lixeira', espaco: 'Espaço usado', ajustes: 'Ajustes', avisos: 'Avisos fixados' }
 export function Registro({ abrir }: { abrir: (cli: string, area: Area | null) => void }) {
   const [l, setL] = useState<Acesso[] | null>(null)
   const [erro, setErro] = useState('')
