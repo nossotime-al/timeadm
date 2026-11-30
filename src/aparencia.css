@@ -57,3 +57,6 @@ header .btn-aparencia{margin-left:auto} header .btn-aparencia + .btn-atualizar{m
 /* o topo não empurra a tela para o lado no celular (o "Sair" ficava cortado) */
 .app{grid-template-columns:minmax(0,1fr)}
 @media (width>900px){.app{grid-template-columns:220px minmax(0,1fr)}}
+/* uma configuração por botão (regra geral do dono 30/11) */
+.aparencia-menu button span{flex:1}.aparencia-menu .cfg-seta{font-style:normal;color:var(--suave);font-size:1.3rem;line-height:1}
+.aparencia-menu .cfg-volta{color:var(--azul,#1F4FD1);font-weight:700;border:0;padding:.3rem 0}
