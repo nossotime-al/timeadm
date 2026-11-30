@@ -183,3 +183,14 @@ header .titulo b{white-space:nowrap}
   header .btn-aparencia,header .btn-atualizar,header .sair{padding-left:7px;padding-right:7px}
   header .btn-atualizar + .sair{margin-left:0}
 }
+
+/* Equipe do Time ADM (só o dono vê) */
+.equipe-adm { margin-bottom: 18px; }
+.equipe-adm .cresce { flex: 1 1 220px; min-width: 0; }
+.equipe-adm .linha-equipe { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--linha, rgba(127,127,127,.2)); }
+.equipe-adm .linha-equipe > div:first-child { min-width: 0; flex: 1 1 200px; }
+.equipe-adm .linha-equipe b { display: block; overflow-wrap: anywhere; }
+.equipe-adm .linha-equipe small { display: block; opacity: .75; overflow-wrap: anywhere; }
+.equipe-adm code { display: block; overflow-wrap: anywhere; }
+.equipe-adm > .linha.quebra, .equipe-adm > .convite-pronto { margin-bottom: 12px; }
+.equipe-adm .linha-equipe .confirma-senha { flex: 1 1 100%; }
