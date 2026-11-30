@@ -543,6 +543,14 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
 }
 
 /* ------------------------------------------------------------------ app */
+const ICONES: Record<string, string> = {
+  clientes: '<rect x="4" y="3" width="16" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3" />',
+  aovivo: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21" />',
+  convites: '<rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />',
+  modelos: '<path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 13 9 5 9-5" />',
+  registro: '<path d="M7 3h8l4 4v14H7z" /><path d="M14 3v5h5M10 12h6M10 16h6" />',
+}
+const icone = (k: string) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
 export default function App() {
   const [usuario, setUsuario] = useState<User | null | undefined>(undefined)
   const [clientes, setClientes] = useState<Cliente[] | null>(null)
@@ -575,7 +583,7 @@ export default function App() {
       { rotulo: 'Suspensos', numero: clientes.filter((c) => c.status === 'suspenso').length, cor: '#ff7b7b', texto: 'clientes com acesso pausado' },
     ])
   }
-  const NAV: [Aba, string, string][] = [['clientes', '🏢', 'Clientes'], ['aovivo', '📡', 'Ao vivo'], ['convites', '✉️', 'Convites'], ['modelos', '🧩', 'Modelos'], ['registro', '📜', 'Registro']]
+  const NAV: [Aba, string, string][] = [['clientes', '', 'Clientes'], ['aovivo', '', 'Ao vivo'], ['convites', '', 'Convites'], ['modelos', '', 'Modelos'], ['registro', '', 'Registro']]
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
   const irPara = (cli: string, area: Area | null) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })) }
   const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
@@ -620,7 +628,7 @@ export default function App() {
           <button className="primario" onClick={() => { setAba('clientes'); setNovo('secretaria') }}>＋ Novo cliente</button>
           <button className="quieto" onClick={() => { setNovo(null); setAba('convites') }}>✉️ Convidar pessoa</button>
         </div>
-        {NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') setNovo(null); setAba(a) }}><i>{i}</i>{t}</button>)}
+        {NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') setNovo(null); setAba(a) }}><i>{icone(a)}</i>{t}</button>)}
         {grande && tela === '1' && clientes && clientes.length > 0 && <Arvore clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { irPara(id, null); setNovo(null); setAba('clientes') }} />}
       </nav>
       <main className={'conteudo' + (telaGrande ? ' tg-largo' : '')}>
@@ -663,7 +671,7 @@ export default function App() {
           </>
         )}
       </main>
-      <nav className="inferior">{NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') { setNovo(null); if (aba === 'clientes') setNivel('inicio') } setAba(a) }}><i>{i}</i>{t}</button>)}</nav>
+      <nav className="inferior">{NAV.map(([a, i, t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') { setNovo(null); if (aba === 'clientes') setNivel('inicio') } setAba(a) }}><i>{icone(a)}</i>{t}</button>)}</nav>
     </div>
   )
 }
