@@ -112,7 +112,8 @@ async function rodar(browser, s, c) {
 }
 
 const browser = await chromium.launch()
-for (const s of SITES) for (const c of CONTAS) await rodar(browser, s, c)
+// o Time ADM é só do dono e da equipe dele: lá só a conta ADM é testada
+for (const s of SITES) for (const c of CONTAS) if (s.sigla !== 'ADM' || c.perfil === 'ADM') await rodar(browser, s, c)
 await browser.close()
 
 // uma linha por falha repetida (mesma tela e código) para o relatório ficar curto
