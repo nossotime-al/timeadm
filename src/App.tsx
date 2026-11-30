@@ -603,6 +603,11 @@ export default function App() {
           <img className="marca" src={iconeNT} alt="Nosso Time" />
           <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
         </button>
+        {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}
+        <button type="button" className="quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setNovo(null); setNivel('inicio'); setAba('clientes'); window.scrollTo(0, 0) }}>
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          <span>Início</span>
+        </button>
         <BotaoAparencia />
         <BotaoAtualizar className="quieto" />
         <button className="quieto sair" onClick={() => void sair()}>Sair</button>

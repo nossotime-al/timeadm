@@ -164,3 +164,6 @@ header button.ir-inicio:focus-visible{outline:2px solid currentColor;outline-off
 .telas-padrao .tp-linha > span { flex:1 1 180px; font-size:14px }
 .telas-padrao .tp-linha.fora > span { opacity:.45; text-decoration:line-through }
 .telas-padrao .tp-max { color:#0B5BD3; font-weight:600 }
+/* Botão Início (30/11): pequeno, ícone de casa + "Início" */
+header .btn-inicio{margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:6px 10px;font-size:13px;font-weight:650;white-space:nowrap;min-height:34px}
+header .btn-inicio ~ .btn-atualizar{margin-left:0}
