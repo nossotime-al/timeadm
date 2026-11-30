@@ -159,3 +159,8 @@ html,body{max-width:100%;overflow-x:hidden} header .titulo{min-width:0} header .
 /* Marca do topo = botão Início */
 header button.ir-inicio{display:flex;align-items:center;gap:.7rem;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0;border-radius:8px;box-shadow:none}
 header button.ir-inicio:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+/* Telas padrão do painel (30/11) */
+.telas-padrao .tp-linha { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 0; border-bottom:1px solid #e6ebf3 }
+.telas-padrao .tp-linha > span { flex:1 1 180px; font-size:14px }
+.telas-padrao .tp-linha.fora > span { opacity:.45; text-decoration:line-through }
+.telas-padrao .tp-max { color:#0B5BD3; font-weight:600 }
