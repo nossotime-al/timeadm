@@ -8,6 +8,7 @@ import { Seletor } from './Seletor'
 import { Arvore, CartoesGrupos, CartoesSecretarias, Caminho, Coluna, Funcoes, agrupar, grupoDe, nomeFuncao, useTela, useTelaGrande, type Grupo } from './TelaGrande'
 import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
+import { TelasPadrao } from './TelasPadrao'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
   MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
@@ -241,7 +242,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 }
 
 /* ------------------------------------------------------------------ cartão do cliente */
-type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar'
+type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas'
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
   const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo })
@@ -278,6 +279,8 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
         <button className={modo === 'editar' ? 'on' : ''} onClick={() => setModo(modo === 'editar' ? '' : 'editar')}>✏️ Editar dados</button>
         <button className={'suspender' + (modo === 'apagar' ? ' on' : '')} onClick={() => setModo(modo === 'apagar' ? '' : 'apagar')}>🗑️ Apagar cliente</button>
       </div>
+      {c.modulos.nosso_time && <div className="acoes3 dois"><button className={modo === 'telas' ? 'on' : ''} onClick={() => setModo(modo === 'telas' ? '' : 'telas')}>Telas padrão do painel</button></div>}
+      {modo === 'telas' && <TelasPadrao c={c} todos={todos} confirmarPin={confirmarPin} />}
       {modo === 'editar' && (
         <div className="sub">
           <p className="rot">Nome do cliente</p>
