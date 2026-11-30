@@ -49,7 +49,6 @@ async function conferirTela(page, s, c, tela, erros) {
 }
 
 async function rodar(browser, s, c) {
-  if (!c.email || !c.senha) { falha(s, c, 'Entrada', 'SEM-SENHA', 'segredo da conta de teste não cadastrado no GitHub'); return }
   const ctx = await browser.newContext({ viewport: CELULAR, isMobile: true, hasTouch: true, locale: 'pt-BR', serviceWorkers: 'block' })
   const page = await ctx.newPage()
   const erros = []
@@ -66,6 +65,7 @@ async function rodar(browser, s, c) {
     await email.waitFor({ timeout: 30000 }).catch(() => undefined)
     if (!(await email.count())) { falha(s, c, 'Entrada', 'SEM-TELA-DE-ENTRADA', 'campo de e-mail não apareceu'); return }
     await conferirTela(page, s, c, 'Entrada', erros)
+    if (!c.email || !c.senha) { falha(s, c, 'Entrada', 'SEM-SENHA', 'segredo da conta de teste não cadastrado no GitHub'); return }
     await email.fill(c.email)
     await page.locator('input[type="password"]:visible').first().fill(c.senha)
     await page.locator('input[type="password"]:visible').first().press('Enter')
