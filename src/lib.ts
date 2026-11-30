@@ -61,6 +61,8 @@ export type Cliente = {
   marca_nome?: string
   /** Instituição fixa (ex.: "prefeitura-maceio"), quando o nome da prefeitura não dá o mesmo identificador. */
   instituicao?: string
+  /** Órgão fixo "Gabinete do Prefeito" (ou do Governador): Prefeito, Vice e Gabinete moram aqui e veem todas as secretarias. */
+  gabinete?: boolean
 }
 export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type App = 'op' | 'nt'
@@ -111,12 +113,18 @@ const DA_PREFEITURA_MACEIO = ['semed-maceio', 'sms-maceio']
 export async function corrigirMaceio(l: Cliente[]): Promise<Cliente[]> {
   const out: Cliente[] = []
   for (const c of l) {
-    if (DA_PREFEITURA_MACEIO.includes(c.id) && (c.modelo !== 'prefeitura' || c.prefeitura !== 'Prefeitura de Maceió' || c.instituicao !== 'prefeitura-maceio')) {
-      const n: Cliente = { ...c, modelo: 'prefeitura', prefeitura: 'Prefeitura de Maceió', instituicao: 'prefeitura-maceio', marca_nome: c.marca_nome || 'Maceió', modulos: { ...c.modulos, nosso_time: true } }
+    // 30/11: SEMED e Saúde (SMS) ativas na Prefeitura de Maceió
+    const ativar = c.status === 'implantando'
+    if (DA_PREFEITURA_MACEIO.includes(c.id) && (ativar || !c.modulos.nosso_time || c.modelo !== 'prefeitura' || c.prefeitura !== 'Prefeitura de Maceió' || c.instituicao !== 'prefeitura-maceio')) {
+      const n: Cliente = { ...c, status: ativar ? 'ativo' : c.status, modelo: 'prefeitura', prefeitura: 'Prefeitura de Maceió', instituicao: 'prefeitura-maceio', marca_nome: c.marca_nome || 'Maceió', modulos: { ...c.modulos, nosso_time: true } }
       try { await salvarCliente(n); out.push(n) } catch { out.push(c) }
     } else out.push(c)
   }
-  return out
+  // toda prefeitura (Maceió e as outras) com o seu Gabinete do Prefeito
+  for (const c of [...out]) {
+    try { const g = await garantirGabinete(c, out); if (g) out.push(g) } catch { /* tenta de novo na próxima vez */ }
+  }
+  return out.sort((a, b) => a.nome.localeCompare(b.nome))
 }
 
 /** Grava o cliente no Time ADM e espelha o que os apps leem em orgaos/{id}/config. */
@@ -139,8 +147,29 @@ export async function salvarCliente(c: Cliente) {
       [`instituicoes/${instituicaoDe(c)}/config/orgaos/${c.id}`]: c.nome,
       [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/suspenso`]: c.status === 'suspenso',
       [`instituicoes/${instituicaoDe(c)}/config/nome`]: c.prefeitura || c.nome,
+      ...(c.gabinete ? { [`instituicoes/${instituicaoDe(c)}/config/gabinete_org`]: c.id } : {}),
     } : {}),
   }))
+}
+
+/*
+ * Regra do dono (30/11/2026): toda prefeitura (e todo governo) nasce com o órgão fixo "Gabinete do Prefeito"
+ * (ou "Gabinete do Governador"), com os perfis Prefeito, Vice-prefeito e Gabinete do Prefeito.
+ * As secretarias têm só Secretário e Servidor.
+ */
+export const chefeDe = (c: Pick<Cliente, 'modelo'>) => (c.modelo === 'governo' ? 'Governador' : 'Prefeito')
+export const idGabinete = (c: Pick<Cliente, 'id' | 'prefeitura' | 'instituicao'>) => `gabinete-${instituicaoDe(c)}`.slice(0, 60)
+export async function garantirGabinete(base: Cliente, todos: Cliente[]): Promise<Cliente | null> {
+  if (base.modelo === 'secretaria' || base.gabinete) return null
+  const inst = instituicaoDe(base)
+  const ja = todos.find((x) => x.gabinete && instituicaoDe(x) === inst)
+  if (ja || await existeOrgao(idGabinete(base))) return null
+  const g: Cliente = {
+    id: idGabinete(base), nome: `Gabinete do ${chefeDe(base)}`, modelo: base.modelo, status: 'ativo', gabinete: true,
+    modulos: { nosso_time: true }, prefeitura: base.prefeitura, instituicao: base.instituicao, marca_nome: base.marca_nome, logo_url: base.logo_url, criado_em: Date.now(),
+  }
+  await salvarCliente(g)
+  return g
 }
 
 export async function existeOrgao(id: string) {
@@ -207,13 +236,22 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
     { id: 'op-adm', t: 'ADM', desc: 'Administra o Time Operação: escolas, acessos e convites.', dados: { role: 'adm_operacao', escopo_tela: 'ambos' } },
     { id: 'op-equipe', t: 'Equipe', desc: 'Escolha o que a pessoa pode fazer: Inspeção, Abrir chamado, Resolver chamados (pode marcar mais de um).', dados: {} },
   ],
+  // perfis fixos das secretarias (regra do dono 30/11): Secretário e Servidor
   nt: [
-    { id: 'nt-master', t: 'ADM master · Secretário(a)', desc: 'O 1º ADM do órgão no Nosso Time.', dados: { tipo: 'secretario', master: true } },
-    { id: 'nt-adm-sec', t: 'ADM · Secretário(a)', desc: 'Secretário(a) com acesso de ADM.', dados: { tipo: 'secretario', adm: true } },
-    { id: 'nt-adm-gab', t: 'ADM · Equipe de Gabinete', desc: 'Gabinete com acesso de ADM.', dados: { tipo: 'gabinete', adm: true } },
-    { id: 'nt-adm-ass', t: 'ADM · Assessoria', desc: 'Assessor(a) com acesso de ADM.', dados: { tipo: 'assessoria', adm: true } },
-    { id: 'nt-adm-set', t: 'ADM · Setor', desc: 'Pessoa de um setor com acesso de ADM (escolhe o setor no cadastro).', dados: { tipo: 'setor', adm: true } },
+    { id: 'nt-master', t: 'Secretário(a) · ADM master', desc: 'O 1º ADM da secretaria no Nosso Time.', dados: { tipo: 'secretario', master: true } },
+    { id: 'nt-sec', t: 'Secretário(a)', desc: 'Secretário(a) da pasta. Aparece no chat do Prefeito.', dados: { tipo: 'secretario' } },
+    { id: 'nt-adm-set', t: 'Servidor(a) · ADM', desc: 'Servidor(a) com acesso de ADM (escolhe o setor no cadastro).', dados: { tipo: 'setor', adm: true } },
+    { id: 'nt-set', t: 'Servidor(a)', desc: 'Servidor(a) da secretaria (escolhe o setor no cadastro).', dados: { tipo: 'setor' } },
   ],
+}
+/** Perfis fixos do Gabinete do Prefeito (ou do Governador). */
+export const niveisGabinete = (c: Pick<Cliente, 'modelo'>): NivelConvite[] => {
+  const ch = chefeDe(c)
+  return [
+    { id: 'nt-pref', t: ch, desc: `O ${ch.toLowerCase()}: vê todas as secretarias e o painel dele. Já entra como ADM do gabinete.`, dados: { tipo: 'prefeito', master: true } },
+    { id: 'nt-vice', t: `Vice-${ch.toLowerCase()}`, desc: 'Vê todas as secretarias.', dados: { tipo: 'vice_prefeito' } },
+    { id: 'nt-gabp', t: `Gabinete do ${ch}`, desc: `Equipe do gabinete do ${ch.toLowerCase()}: vê todas as secretarias.`, dados: { tipo: 'gabinete_prefeito' } },
+  ]
 }
 /** Permissões combináveis da equipe do Time Operação (orgaos/{org}/usuarios/{uid}/modulos). */
 export type ModulosEquipe = { inspecao: boolean; abrir: boolean; resolver: boolean }

@@ -10,7 +10,7 @@ import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
-  MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
@@ -170,6 +170,8 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
           }
           if (logo) c.logo_url = await enviarLogo(c.id, logo)
           await salvarCliente(c)
+          // prefeitura ou governo: cria junto o Gabinete do Prefeito (ou do Governador), se ainda não existir
+          await garantirGabinete(c, []).catch(() => undefined)
           fechar(c)
         } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
       }}>{ocupado ? 'Criando…' : 'Criar cliente'}</button>
@@ -180,10 +182,11 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
 /* ------------------------------------------------------------------ convite de ADM (master ou não; o link aparece uma vez) */
 function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [link, setLink] = useState('')
-  const [app, setApp] = useState<'op' | 'nt'>('op')
-  const [nivelId, setNivelId] = useState('op-master')
+  const [app, setApp] = useState<'op' | 'nt'>(c.gabinete ? 'nt' : 'op')
+  const [nivelId, setNivelId] = useState(c.gabinete ? 'nt-pref' : 'op-master')
   const nomeApp = app === 'op' ? 'Time Operação' : `Nosso Time ${marcaDe(c)}`
-  const niveis = NIVEIS_CONVITE[app]
+  // Gabinete do Prefeito: Prefeito, Vice e Gabinete; secretarias: Secretário e Servidor (regra do dono 30/11)
+  const niveis = app === 'nt' && c.gabinete ? niveisGabinete(c) : NIVEIS_CONVITE[app]
   const nivel = niveis.find((n) => n.id === nivelId) ?? niveis[0]
   const [nome, setNome] = useState('')
   const [erro, setErro] = useState('')
@@ -204,7 +207,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   )
   return (
     <div className="convite-form">
-      {c.modulos.nosso_time && (
+      {c.modulos.nosso_time && !c.gabinete && (
         <div className="chips">
           <button className={'chip' + (app === 'op' ? ' on' : '')} onClick={() => { setApp('op'); setNivelId('op-master') }}>Time Operação</button>
           <button className={'chip' + (app === 'nt' ? ' on' : '')} onClick={() => { setApp('nt'); setNivelId('nt-master') }}>Nosso Time</button>
@@ -603,7 +606,7 @@ export default function App() {
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
             {aba === 'clientes' && (novo
-              ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } } }} />
+              ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
               : (
                 <div className={'tg tg-' + tela}>
