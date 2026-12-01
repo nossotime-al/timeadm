@@ -674,13 +674,28 @@ export default function App() {
               <div className="painel-mestre">
                 <h2 style={{ margin: '4px 0 12px' }}>Painel mestre</h2>
                 <div className="painel-grade" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  {[
-                    { modelo: 'prefeitura', titulo: 'Secretarias', dica: 'Secretarias da prefeitura' },
-                    { modelo: 'governo', titulo: 'Secretarias estaduais', dica: 'Secretarias do governo estadual' },
-                    { modelo: 'secretaria', titulo: 'Minha secretaria', dica: 'Secretaria única' },
-                  ].filter((g) => (clientes ?? []).some((c) => c.modelo === g.modelo) || g.modelo === 'prefeitura').map((g) => (
-                    <button key={g.modelo} className="cartao-mestre" onClick={() => setAba('clientes')}><b>{g.titulo}</b><small>{g.dica}</small><span>{(clientes ?? []).filter((c) => c.modelo === g.modelo).length}</span></button>
-                  ))}
+                  {(() => {
+                    const cs = clientes ?? []
+                    const niveis = [
+                      { modelo: 'prefeitura' as const, rotulos: ['Prefeitura', 'Gabinete do prefeito', 'Secretarias'] },
+                      { modelo: 'governo' as const, rotulos: ['Governo', 'Gabinete do governador', 'Secretarias estaduais'] },
+                      { modelo: 'secretaria' as const, rotulos: ['Minha secretaria'] },
+                    ]
+                    return niveis.filter((n) => n.modelo === 'prefeitura' || cs.some((c) => c.modelo === n.modelo)).flatMap((n) => {
+                      const do_ = cs.filter((c) => c.modelo === n.modelo)
+                      if (n.modelo === 'secretaria') return [{ k: n.modelo, t: n.rotulos[0], d: 'Secretaria única', v: do_.length }]
+                      const gab = do_.filter((c) => c.gabinete)
+                      const secs = do_.filter((c) => !c.gabinete)
+                      const pref = new Set(do_.map((c) => c.prefeitura ?? c.id)).size
+                      return [
+                        { k: n.modelo + '-1', t: n.rotulos[0], d: 'Quem governa', v: pref },
+                        { k: n.modelo + '-2', t: n.rotulos[1], d: 'Chefe com visão de todas as secretarias', v: gab.length },
+                        { k: n.modelo + '-3', t: n.rotulos[2], d: 'Órgãos sob o gabinete', v: secs.length },
+                      ]
+                    }).map((c) => (
+                      <button key={c.k} className="cartao-mestre" onClick={() => setAba('clientes')}><b>{c.t}</b><small>{c.d}</small><span>{c.v}</span></button>
+                    ))
+                  })()}
                   <button className="cartao-mestre" onClick={() => setAba('modelos')}><b>Modelos</b><small>Biblioteca de modelos prontos</small><span>4</span></button>
                   <button className="cartao-mestre" disabled><b>Vitrine</b><small>Ambiente de demonstração · em breve</small><span>—</span></button>
                   <button className="cartao-mestre" disabled><b>Clonar estrutura</b><small>Copiar uma secretaria para outra · em breve</small><span>—</span></button>
