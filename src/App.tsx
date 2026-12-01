@@ -674,7 +674,13 @@ export default function App() {
               <div className="painel-mestre">
                 <h2 style={{ margin: '4px 0 12px' }}>Painel mestre</h2>
                 <div className="painel-grade" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <button className="cartao-mestre" onClick={() => setAba('clientes')}><b>Secretarias</b><small>Criar, ver e organizar as secretarias</small><span>{clientes?.length ?? 0}</span></button>
+                  {[
+                    { modelo: 'prefeitura', titulo: 'Secretarias', dica: 'Secretarias da prefeitura' },
+                    { modelo: 'governo', titulo: 'Secretarias estaduais', dica: 'Secretarias do governo estadual' },
+                    { modelo: 'secretaria', titulo: 'Minha secretaria', dica: 'Secretaria única' },
+                  ].filter((g) => (clientes ?? []).some((c) => c.modelo === g.modelo) || g.modelo === 'prefeitura').map((g) => (
+                    <button key={g.modelo} className="cartao-mestre" onClick={() => setAba('clientes')}><b>{g.titulo}</b><small>{g.dica}</small><span>{(clientes ?? []).filter((c) => c.modelo === g.modelo).length}</span></button>
+                  ))}
                   <button className="cartao-mestre" onClick={() => setAba('modelos')}><b>Modelos</b><small>Biblioteca de modelos prontos</small><span>4</span></button>
                   <button className="cartao-mestre" disabled><b>Vitrine</b><small>Ambiente de demonstração · em breve</small><span>—</span></button>
                   <button className="cartao-mestre" disabled><b>Clonar estrutura</b><small>Copiar uma secretaria para outra · em breve</small><span>—</span></button>
