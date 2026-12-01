@@ -69,7 +69,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'clientes' | 'aovivo' | 'convites' | 'modelos' | 'registro'
+type Aba = 'painel' | 'clientes' | 'aovivo' | 'convites' | 'modelos' | 'registro'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -556,7 +556,7 @@ const icone = (k: string) => <svg width="22" height="22" viewBox="0 0 24 24" fil
 export default function App() {
   const [usuario, setUsuario] = useState<User | null | undefined>(undefined)
   const [clientes, setClientes] = useState<Cliente[] | null>(null)
-  const [aba, setAba] = useState<Aba>('clientes')
+  const [aba, setAba] = useState<Aba>('painel')
   const [novo, setNovo] = useState<ModeloId | null>(null)
   const [foco, setFoco] = useState<Foco | null>(null)
   const [erro, setErro] = useState('')
@@ -591,7 +591,7 @@ export default function App() {
       { rotulo: 'Suspensos', numero: clientes.filter((c) => c.status === 'suspenso').length, cor: '#ff7b7b', texto: 'clientes com acesso pausado' },
     ])
   }
-  const NAV: [Aba, string, string][] = [['clientes', '', 'Clientes'], ['aovivo', '', 'Ao vivo'], ['convites', '', 'Convites'], ['modelos', '', 'Modelos'], ['registro', '', 'Registro']]
+  const NAV: [Aba, string, string][] = [['painel', '', 'Painel'], ['clientes', '', 'Clientes'], ['aovivo', '', 'Ao vivo'], ['convites', '', 'Convites'], ['modelos', '', 'Modelos'], ['registro', '', 'Registro']]
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
   const irPara = (cli: string, area: Area | null) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })) }
   const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
@@ -670,6 +670,17 @@ export default function App() {
                       : <div className="tg-centro">{torre(true)}</div>)}
                 </div>
               ))}
+            {aba === 'painel' && (
+              <div className="painel-mestre">
+                <h2 style={{ margin: '4px 0 12px' }}>Painel mestre</h2>
+                <div className="painel-grade" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <button className="cartao-mestre" onClick={() => setAba('clientes')}><b>Secretarias</b><small>Criar, ver e organizar as secretarias</small><span>{clientes?.length ?? 0}</span></button>
+                  <button className="cartao-mestre" onClick={() => setAba('modelos')}><b>Modelos</b><small>Biblioteca de modelos prontos</small><span>4</span></button>
+                  <button className="cartao-mestre" disabled><b>Vitrine</b><small>Ambiente de demonstração · em breve</small><span>—</span></button>
+                  <button className="cartao-mestre" disabled><b>Clonar estrutura</b><small>Copiar uma secretaria para outra · em breve</small><span>—</span></button>
+                </div>
+              </div>
+            )}
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
             {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)}
               criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />}
