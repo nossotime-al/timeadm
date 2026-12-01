@@ -69,7 +69,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'painel' | 'clientes' | 'aovivo' | 'convites' | 'modelos' | 'registro'
+type Aba = 'painel' | 'vitrine' | 'clientes' | 'aovivo' | 'convites' | 'modelos' | 'registro'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -697,9 +697,18 @@ export default function App() {
                     ))
                   })()}
                   <button className="cartao-mestre" onClick={() => setAba('modelos')}><b>Modelos</b><small>Biblioteca de modelos prontos</small><span>4</span></button>
-                  <button className="cartao-mestre" disabled><b>Vitrine</b><small>Ambiente de demonstração · em breve</small><span>—</span></button>
+                  <button className="cartao-mestre" onClick={() => setAba('vitrine')}><b>Vitrine</b><small>Ambiente de demonstração com dados fictícios</small><span>2</span></button>
                   <button className="cartao-mestre" disabled><b>Clonar estrutura</b><small>Copiar uma secretaria para outra · em breve</small><span>—</span></button>
                 </div>
+              </div>
+            )}
+            {aba === 'vitrine' && (
+              <div className="vitrine">
+                <h2 style={{ margin: '4px 0 8px' }}>Vitrine</h2>
+                <div style={{ background: '#fef3c7', color: '#92400e', fontSize: 12, padding: '8px 10px', borderRadius: 8, marginBottom: 12 }}>Ambiente de demonstração · dados fictícios · não aparece para os clientes</div>
+                <p style={{ color: '#64748b', fontSize: 13 }}>Mostre o sistema sem mexer em nenhuma secretaria real.</p>
+                <div className="cartao-mestre" style={{ marginBottom: 10 }}><b>Secretaria Exemplo de Saúde</b><small>Dados fictícios · 3 setores · 40 demandas</small><span style={{ fontSize: 13 }}>Abrir vitrine · em preparação</span></div>
+                <div className="cartao-mestre"><b>Prefeitura Exemplo</b><small>Gabinete, prefeito e 5 secretarias</small><span style={{ fontSize: 13 }}>Abrir vitrine · em preparação</span></div>
               </div>
             )}
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
