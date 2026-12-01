@@ -194,10 +194,3 @@ header .titulo b{white-space:nowrap}
 .equipe-adm code { display: block; overflow-wrap: anywhere; }
 .equipe-adm > .linha.quebra, .equipe-adm > .convite-pronto { margin-bottom: 12px; }
 .equipe-adm .linha-equipe .confirma-senha { flex: 1 1 100%; }
-
-/* Painel mestre (Bloco 6): cartões amplos */
-.cartao-mestre { background: #fff; border: 0; border-radius: 14px; padding: 16px; text-align: left; box-shadow: 0 1px 3px #0001; min-height: 110px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; font: inherit; color: inherit }
-.cartao-mestre:disabled { opacity: .55; cursor: default }
-.cartao-mestre b { font-size: 15px }
-.cartao-mestre small { color: #64748b; font-size: 12px }
-.cartao-mestre span { margin-top: auto; font-size: 26px; font-weight: 800; color: #1e3a5f }
