@@ -269,3 +269,7 @@ nav.lateral .tg-it{display:flex;justify-content:space-between;align-items:center
 /* telas grandes: barra, sugestões e fases usam mais largura */
 @media (min-width:1500px){.cmd,.insights{max-width:1100px}}
 @media (max-width:560px){.insights{padding:.75rem}.insights li b{display:none}}
+/* polimento (02/12, visto no teste): campo sem caixa interna; nomes alinhados à esquerda */
+.cmd .cmd-campo,.cmd .cmd-campo:focus{border:0!important;background:transparent!important;box-shadow:none!important;outline:none!important;padding:0!important;border-radius:0!important}
+.fase li button{align-items:flex-start;justify-content:flex-start}
+.fase li button span{text-align:left}
