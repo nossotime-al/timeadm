@@ -2,6 +2,7 @@ import { Relatorios } from './Relatorios'
 import { BarraComando, type AcaoComando } from './BarraComando'
 import { ColunasFase } from './ColunasFase'
 import { Insights } from './Insights'
+import { Bento, Orbita, SeletorLayout, useLayoutAdm } from './Layouts'
 import { useEffect, useRef, useState } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
@@ -575,6 +576,7 @@ export default function App() {
   const [acesso, setAcesso] = useState<boolean | undefined>(undefined)
   const [conviteAdm, setConviteAdm] = useState(tokenDoLink)
   const vez = useRef(0)
+  const [layout, setLayout] = useLayoutAdm() // antes dos 'return' de entrada: ganchos sempre na mesma ordem
   const conferir = (u: User | null) => { const n = ++vez.current; void temAcesso(u).then((ok) => { if (n === vez.current) setAcesso(ok) }) }
   useEffect(() => aoMudarSessao((u) => { setAcesso(undefined); setUsuario(u); conferir(u) }), [])
   useEffect(() => {
@@ -649,8 +651,9 @@ export default function App() {
         {erro && <p className="erro">{erro}</p>}
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
-            {aba === 'clientes' && !novo && clientes.length > 0 && <BarraComando clientes={clientes} abrirCliente={abrirPorComando} acao={acaoComando} />}
-            {aba === 'clientes' && !novo && clientes.length > 0 && (tela !== '3' || nivel === 'inicio') && <><Insights clientes={clientes} abrir={abrirPorComando} /><ColunasFase clientes={clientes} abrir={abrirPorComando} /></>}
+            {aba === 'clientes' && !novo && clientes.length > 0 && (tela !== '3' || nivel === 'inicio') && <SeletorLayout atual={layout} trocar={setLayout} />}
+            {aba === 'clientes' && !novo && clientes.length > 0 && layout === 'comando' && <BarraComando clientes={clientes} abrirCliente={abrirPorComando} acao={acaoComando} />}
+            {aba === 'clientes' && !novo && clientes.length > 0 && (tela !== '3' || nivel === 'inicio') && (layout === 'bento' ? <Bento clientes={clientes} abrir={abrirPorComando} acao={acaoComando} /> : layout === 'orbita' ? <Orbita clientes={clientes} abrir={abrirPorComando} acao={acaoComando} /> : <><Insights clientes={clientes} abrir={abrirPorComando} /><ColunasFase clientes={clientes} abrir={abrirPorComando} /></>)}
             {aba === 'clientes' && (novo
               ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
