@@ -256,3 +256,16 @@ nav.lateral .tg-it{display:flex;justify-content:space-between;align-items:center
   .fase{flex:0 0 82%;scroll-snap-align:start}
   .fase ul{max-height:none}
 }
+
+/* O sistema sugere (Comando inteligente, etapa 3) */
+.insights{max-width:960px;margin:0 auto 1rem;border-radius:18px;padding:.85rem 1rem;background:linear-gradient(135deg,rgba(91,224,255,.10),rgba(155,120,255,.10));border:1px solid rgba(155,120,255,.28)}
+.insights h3{margin:0 0 .5rem;font-size:.95rem;display:flex;gap:.45rem;align-items:center}.insights h3 span{color:#9b78ff}
+.insights ul{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.insights li button{width:100%;display:flex;align-items:center;gap:.6rem;text-align:left;border:0;background:transparent;color:inherit;font:inherit;padding:.5rem .4rem;border-radius:10px;min-height:44px;cursor:pointer}
+.insights li button:hover{background:rgba(91,224,255,.12)}
+.insights li i{flex:none;width:9px;height:9px;border-radius:50%}
+.insights li b{margin-left:auto;flex:none;font-size:.8rem;color:#5be0ff}
+.insights-ok{margin:0;opacity:.7;font-size:.9rem}
+/* telas grandes: barra, sugestões e fases usam mais largura */
+@media (min-width:1500px){.cmd,.insights{max-width:1100px}}
+@media (max-width:560px){.insights{padding:.75rem}.insights li b{display:none}}
