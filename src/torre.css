@@ -216,3 +216,18 @@ nav.lateral .tg-it{display:flex;justify-content:space-between;align-items:center
 .aviso-linha { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; border:1px solid rgba(127,140,160,.3); border-radius:12px }
 .aviso-linha small { display:block; opacity:.75; margin-top:3px; font-size:12.5px }
 .aviso-linha.apagado { opacity:.55 }
+
+/* Barra de comando (Comando inteligente, 01/12) */
+.cmd{position:relative;max-width:760px;margin:0 auto 1.1rem;z-index:20}
+.cmd-caixa{display:flex;align-items:center;gap:.6rem;background:linear-gradient(135deg,rgba(91,224,255,.14),rgba(155,120,255,.12));border:1px solid rgba(91,224,255,.35);border-radius:18px;padding:.35rem .5rem .35rem .9rem;box-shadow:0 10px 30px rgba(10,37,64,.18)}
+.cmd-caixa:focus-within{border-color:#5be0ff;box-shadow:0 0 0 3px rgba(91,224,255,.25),0 10px 30px rgba(10,37,64,.2)}
+.cmd-icone{color:#5be0ff;font-size:1.1rem}
+.cmd-campo{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:1rem;color:inherit;min-height:44px;outline:none}
+.cmd-atalho{font:600 .72rem ui-monospace,monospace;opacity:.6;border:1px solid currentColor;border-radius:6px;padding:.15rem .4rem}
+.cmd-lista{list-style:none;margin:.4rem 0 0;padding:.35rem;position:absolute;left:0;right:0;background:var(--cartao,#fff);border:1px solid var(--linha);border-radius:14px;box-shadow:0 18px 40px rgba(10,37,64,.25);max-height:60vh;overflow:auto}
+[data-tema=noite] .cmd-lista{background:#0c2147}
+.cmd-item{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;width:100%;text-align:left;border:0;background:transparent;border-radius:10px;padding:.6rem .75rem;min-height:44px;font:inherit;color:inherit;cursor:pointer}
+.cmd-item small{opacity:.65}
+.cmd-item.on{background:rgba(91,224,255,.16)}
+.cmd-vazio{padding:.7rem .75rem;opacity:.7}
+@media (max-width:640px){.cmd{margin:0 0 .9rem}.cmd-atalho{display:none}.cmd-campo{font-size:16px}}

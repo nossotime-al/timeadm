@@ -1,4 +1,5 @@
 import { Relatorios } from './Relatorios'
+import { BarraComando, type AcaoComando } from './BarraComando'
 import { useEffect, useRef, useState } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
@@ -597,6 +598,8 @@ export default function App() {
   const irPara = (cli: string, area: Area | null) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })) }
   const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
   const atualG = clientes?.find((c) => c.id === selG) ?? clientes?.[0]
+  const abrirPorComando = (id: string) => { irPara(id, null); setNivel('cliente'); setNovo(null); setAba('clientes') }
+  const acaoComando = (a: AcaoComando) => { setNovo(null); if (a === 'novo') { setAba('clientes'); setNovo('secretaria') } else if (a === 'convidar') setAba('convites'); else setAba(a); window.scrollTo(0, 0) }
   const torre = (grandeModo: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={grandeModo} soConteudo={grandeModo} aoEscolher={setSelG} aoArea={grandeModo ? setAreaG : undefined} novoCliente={() => setNovo('secretaria')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
   const niveis = aba === 'clientes' && !novo && clientes && clientes.length > 0
   const telaGrande = grande && niveis
@@ -644,6 +647,7 @@ export default function App() {
         {erro && <p className="erro">{erro}</p>}
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
+            {aba === 'clientes' && !novo && clientes.length > 0 && <BarraComando clientes={clientes} abrirCliente={abrirPorComando} acao={acaoComando} />}
             {aba === 'clientes' && (novo
               ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
