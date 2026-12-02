@@ -33,7 +33,10 @@ export function TelasPadrao({ c, todos, confirmarPin }: { c: Cliente; todos: Cli
   const [ok, setOk] = useState('')
   const [pin, setPin] = useState<{ acao: () => Promise<void>; t: string } | null>(null)
   const [senha, setSenha] = useState('')
-  const caminho = `instituicoes/${inst}/config/painel_padrao/${perfil}`
+  const [pessoa, setPessoa] = useState('')
+  const [pessoas, setPessoas] = useState<{ uid: string; nome: string }[]>([])
+  useEffect(() => { void get(ref(db, `instituicoes/${inst}/orgaos/${c.id}/membros`)).then((s) => setPessoas(Object.entries((s.val() ?? {}) as Record<string, { nome?: string; ativo?: boolean }>).filter(([, x]) => x?.ativo !== false).map(([uid, x]) => ({ uid, nome: x?.nome ?? uid })))).catch(() => setPessoas([])) }, [inst, c.id])
+  const caminho = pessoa ? `paineis/${pessoa}` : `instituicoes/${inst}/config/painel_padrao/${perfil}`
   // Gabinete: todas as secretarias da instituição; secretaria: só ela
   const secs = c.gabinete ? todos.filter((x) => instituicaoDe(x) === inst && !x.gabinete && x.modulos.nosso_time) : [c]
   useEffect(() => { setCfg(null); setMudou(false); setOk(''); void get(ref(db, caminho)).then((s) => setCfg((s.val() as Config) ?? {})).catch((x) => setErro(traduzirErro(x))) }, [caminho])
@@ -75,6 +78,7 @@ export function TelasPadrao({ c, todos, confirmarPin }: { c: Cliente; todos: Cli
   return (
     <div className="sub telas-padrao">
       <p className="dica">Monte a tela que cada perfil vê ao entrar no Nosso Time. Ela vale para {secs.length > 1 ? `o ${c.nome}` : c.nome} e é a tela do botão "Configurar ação padrão".</p>
+      <div className="chips"><select value={pessoa} onChange={(e) => { if (!mudou || confirm('Sair sem salvar as mudanças?')) { setPessoa(e.target.value); setMudou(false) } }} aria-label="Editar o painel de uma pessoa"><option value="">Tela padrão do perfil</option>{pessoas.map((x) => <option key={x.uid} value={x.uid}>Painel de {x.nome}</option>)}</select></div>
       <div className="chips">{perfis.map(([p, t]) => <button key={p} className={'chip' + (perfil === p ? ' on' : '')} onClick={() => { if (!mudou || confirm('Sair sem salvar as mudanças?')) setPerfil(p) }}>{t}</button>)}</div>
       {COLS.map(([k, t]) => (
         <div key={k}>
