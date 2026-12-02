@@ -11,14 +11,16 @@ export function Relatorios({ clientes }: { clientes: Cliente[] }) {
   const [sel, setSel] = useState<string>('')
   const [lista, setLista] = useState<InspecaoOp[]>([])
   const [erro, setErro] = useState('')
+  const [pronto, setPronto] = useState(false)
   const cli = clientes.find((c) => c.id === sel)
 
   useEffect(() => {
     if (!sel) return
-    setLista([]); setErro('')
-    inspecoesDoCliente(sel).then(setLista).catch(() => setErro('Não consegui carregar os relatórios deste cliente.'))
+    setLista([]); setErro(''); setPronto(false)
+    inspecoesDoCliente(sel).then(setLista).catch(() => setErro('Não consegui carregar os relatórios deste cliente.')).finally(() => setPronto(true))
   }, [sel])
 
+  const imprimir = () => window.print()
   const baixarTudo = () => lista.forEach((i) => { if (i.pdf) window.open(i.pdf, '_blank', 'noopener') })
   const baixarResumo = () => {
     const linhas = lista.map((i) => `${i.dia} · ${i.unidade} · ${i.status || 'sem status'} · péssimos: ${i.pessimos} · regulares: ${i.regulares}${i.resumo?.nivel ? ' · nível: ' + i.resumo.nivel : ''}`)
@@ -40,8 +42,10 @@ export function Relatorios({ clientes }: { clientes: Cliente[] }) {
           <div className="acoes-rel">
             <button onClick={baixarTudo} disabled={!lista.length}>Baixar tudo (PDF)</button>
             <button onClick={baixarResumo} disabled={!lista.length}>Baixar resumo</button>
+            <button onClick={imprimir}>Imprimir</button>
           </div>
-          {!lista.length && !erro && <p className="dica">Carregando…</p>}
+          {!pronto && <p className="dica">Carregando…</p>}
+          {pronto && !erro && !lista.length && <p className="dica">Nenhuma inspeção registrada para {cli.nome} até agora. Não há dados para o relatório neste período.</p>}
           <ul>
             {lista.map((i) => (
               <li key={i.id}>
