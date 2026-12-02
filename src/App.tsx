@@ -1,5 +1,6 @@
 import { Relatorios } from './Relatorios'
 import { BarraComando, type AcaoComando } from './BarraComando'
+import { ColunasFase } from './ColunasFase'
 import { useEffect, useRef, useState } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
@@ -648,6 +649,7 @@ export default function App() {
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
             {aba === 'clientes' && !novo && clientes.length > 0 && <BarraComando clientes={clientes} abrirCliente={abrirPorComando} acao={acaoComando} />}
+            {aba === 'clientes' && !novo && clientes.length > 0 && (tela !== '3' || nivel === 'inicio') && <ColunasFase clientes={clientes} abrir={abrirPorComando} />}
             {aba === 'clientes' && (novo
               ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
