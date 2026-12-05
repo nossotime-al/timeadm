@@ -15,6 +15,7 @@ import { Arvore, CartoesGrupos, CartoesSecretarias, Caminho, Coluna, Funcoes, ag
 import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { TelasPadrao } from './TelasPadrao'
+import { LugarIbge } from './LugarIbge'
 import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
@@ -265,7 +266,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas'
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
-  const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo })
+  const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo, ibge: c.ibge_codigo ?? '' })
   const [senhaApagar, setSenhaApagar] = useState('')
   const [nomeApagar, setNomeApagar] = useState('')
   const [senhaSusp, setSenhaSusp] = useState<string | null>(null)
@@ -310,11 +311,15 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           {ed.modelo !== 'secretaria' && <><p className="rot">{ed.modelo === 'governo' ? 'Governo' : 'Prefeitura'}</p><input value={ed.prefeitura} onChange={(e) => setEd({ ...ed, prefeitura: e.target.value })} placeholder={ed.modelo === 'governo' ? 'Ex.: Governo de Alagoas' : 'Ex.: Prefeitura de Maceió'} /></>}
           <p className="rot">Nome junto da marca ("Nosso Time …")</p>
           <input value={ed.marca} onChange={(e) => setEd({ ...ed, marca: e.target.value })} />
+          <p className="rot">Código IBGE ({ed.modelo === 'governo' ? 'estado' : 'cidade'}, opcional)</p>
+          <input value={ed.ibge} inputMode="numeric" maxLength={7} onChange={(e) => setEd({ ...ed, ibge: e.target.value.replace(/\D/g, '') })} placeholder={ed.modelo === 'governo' ? 'Ex.: Alagoas = 27' : 'Ex.: Maceió = 2704302'} />
+          <LugarIbge c={c} />
           <p className="dica">O endereço interno ({c.id}) não muda, para os convites e links continuarem valendo.</p>
           <button className="primario" disabled={ocupado} onClick={() => {
             if (ed.nome.trim().length < 3) return setErro('Escreva o nome.')
             if (ed.modelo !== 'secretaria' && ed.prefeitura.trim().length < 3) return setErro('Escreva a prefeitura ou o governo.')
-            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined }).then(() => setModo(''))
+            if (ed.ibge && ![2, 7].includes(ed.ibge.length)) return setErro('O código IBGE tem 7 números (cidade) ou 2 (estado).')
+            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined, ibge_codigo: ed.ibge || undefined }).then(() => setModo(''))
           }}>Salvar</button>
         </div>
       )}
