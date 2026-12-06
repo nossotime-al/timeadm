@@ -506,7 +506,7 @@ export async function inspecaoParaPdf(orgao: string, id: string) {
   ])
   const un = u?.val() as Record<string, unknown> | null
   return {
-    v, config: (c?.val() ?? {}) as { nome?: string; area?: string; cidade?: string; uf?: string; vinculo?: string; orgao?: string },
+    v, config: (c?.val() ?? {}) as { nome?: string; area?: string; cidade?: string; uf?: string; vinculo?: string; orgao?: string; logo_url?: string },
     unidade: un ? { id: Number(v.unit_id), name: '', district: '', kind: '', address: '', cnes: '', status: '', ...un } : undefined,
   }
 }

@@ -1,5 +1,4 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib'
-import marcaUrl from './assets/marca.png'
 import { CFG } from './config'
 import { REGRA_CLASSIFICACAO, impactosDoTexto, resumir } from './analise'
 import { midiaDemo } from './armazenamento'
@@ -54,7 +53,13 @@ export async function gerarPdf(v: Vistoria, u: Unidade | undefined): Promise<Res
   const r = resumir(v)
   const numero = v.id.slice(0, 8).toUpperCase()
   let logo: PDFImage | null = null
-  try { logo = await doc.embedPng(await (await fetch(marcaUrl)).arrayBuffer()) } catch { /* sem logo */ }
+  // Time ADM: logo do cliente (PNG 512x512 do Time ADM, orgaos/{id}/config/logo_url). Sem logo, o topo sai só com o texto.
+  if (CFG.logo_url) {
+    try {
+      const b = new Uint8Array(await (await fetch(CFG.logo_url)).arrayBuffer())
+      logo = b[0] === 0x89 ? await doc.embedPng(b) : await doc.embedJpg(b)
+    } catch { /* sem logo */ }
+  }
 
   let pag: PDFPage = doc.addPage([A4.w, A4.h])
   let y = A4.h - M

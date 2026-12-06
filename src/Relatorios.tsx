@@ -74,7 +74,7 @@ export function Relatorios({ clientes }: { clientes: Cliente[] }) {
   const gerarPdf = async (i: InspecaoOp): Promise<{ blob: Blob; nome: string; faltaram: number }> => {
     const [{ gerarPdf: montar }, { definirCliente }, { definirArea }] = await Promise.all([import('./pdfInspecao/pdf'), import('./pdfInspecao/config'), import('./pdfInspecao/termos')])
     const { v, unidade, config } = await inspecaoParaPdf(sel, i.id)
-    definirCliente({ nome: config.nome || cli?.nome || sel, prefeitura: config.orgao || cli?.prefeitura, vinculo: config.vinculo, cidade: config.cidade, uf: config.uf, area: config.area })
+    definirCliente({ nome: config.nome || cli?.nome || sel, prefeitura: config.orgao || cli?.prefeitura, vinculo: config.vinculo, cidade: config.cidade, uf: config.uf, area: config.area, logo_url: config.logo_url || cli?.logo_url })
     definirArea(config.area || (/saude|saúde/i.test(config.nome || cli?.nome || '') ? 'saude' : ''))
     const r = await montar(v as never, unidade as never)
     return { blob: new Blob([r.bytes as BlobPart], { type: 'application/pdf' }), nome: r.nome, faltaram: r.fotosSemArquivo }
