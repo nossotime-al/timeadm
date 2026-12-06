@@ -242,3 +242,4 @@ header .titulo b{white-space:nowrap}
 .ar-q{margin:.55rem .7rem 0;padding:.65rem .8rem;border-radius:12px;background:#16253d;color:#e8eef7;display:grid}
 .ar-q small{color:#8aa0bd;font-size:.8rem}
 @media (max-width:900px){.ar-grade{grid-template-columns:1fr}.ar-previa{max-width:320px;margin:0 auto;width:100%}}
+@media (min-width:700px){.ar-lista{grid-template-columns:repeat(3,minmax(0,1fr))}}
