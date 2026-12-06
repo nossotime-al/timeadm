@@ -240,8 +240,8 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
   ],
   // perfis fixos das secretarias (regra do dono 30/11, 01:13): Secretário, Gabinete do Secretário e Servidor
   nt: [
-    { id: 'nt-sec', t: 'Secretário(a)', desc: 'Secretário(a) da pasta: vê tudo da secretaria. Aparece no chat do Prefeito.', dados: { tipo: 'secretario' } },
-    { id: 'nt-gabs', t: 'Gabinete do Secretário', desc: 'Equipe do gabinete do secretário: acompanha e cria comandos.', dados: { tipo: 'gabinete' } },
+    { id: 'nt-sec', t: 'Secretário(a)', desc: 'Secretário(a) da pasta: vê tudo da secretaria. Aparece no chat do(a) Prefeito(a).', dados: { tipo: 'secretario' } },
+    { id: 'nt-gabs', t: 'Gabinete do Secretário', desc: 'Equipe do gabinete do(a) secretário(a): acompanha e cria comandos.', dados: { tipo: 'gabinete' } },
     { id: 'nt-set', t: 'Servidor(a)', desc: 'Servidor(a) da secretaria (escolhe o setor no cadastro).', dados: { tipo: 'setor' } },
   ],
 }
@@ -249,9 +249,9 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
 export const niveisGabinete = (c: Pick<Cliente, 'modelo'>): NivelConvite[] => {
   const ch = chefeDe(c)
   return [
-    { id: 'nt-pref', t: ch, desc: `O ${ch.toLowerCase()}: vê todas as secretarias e o painel dele. Já entra como ADM do gabinete.`, dados: { tipo: 'prefeito', master: true } },
-    { id: 'nt-vice', t: `Vice-${ch.toLowerCase()}`, desc: 'Vê todas as secretarias.', dados: { tipo: 'vice_prefeito' } },
-    { id: 'nt-gabp', t: `Gabinete do ${ch}`, desc: `Equipe do gabinete do ${ch.toLowerCase()}: vê todas as secretarias.`, dados: { tipo: 'gabinete_prefeito' } },
+    { id: 'nt-pref', t: `${ch}(a)`, desc: `O(A) ${ch.toLowerCase()}(a): vê todas as secretarias e o próprio painel. Já entra como ADM do gabinete.`, dados: { tipo: 'prefeito', master: true } },
+    { id: 'nt-vice', t: `Vice-${ch.toLowerCase()}(a)`, desc: 'Vê todas as secretarias.', dados: { tipo: 'vice_prefeito' } },
+    { id: 'nt-gabp', t: `Gabinete do ${ch}`, desc: `Equipe do gabinete do(a) ${ch.toLowerCase()}(a): vê todas as secretarias.`, dados: { tipo: 'gabinete_prefeito' } },
   ]
 }
 /** Permissões combináveis da equipe do Time Operação (orgaos/{org}/usuarios/{uid}/modulos). */

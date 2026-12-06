@@ -239,7 +239,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
         <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>Também é ADM do Nosso Time deste órgão</b> (convida pessoas e cuida dos setores)</span></label>
       )}
       {app === 'nt' && (
-        <label className="interruptor"><input type="checkbox" checked={antessala} onChange={(e) => setAntessala(e.target.checked)} /><span><b>Cuida da antessala do {chefe}</b> (TV da sala de espera, recado e agenda do {chefe.toLowerCase()})</span></label>
+        <label className="interruptor"><input type="checkbox" checked={antessala} onChange={(e) => setAntessala(e.target.checked)} /><span><b>Cuida da antessala do(a) {chefe}(a)</b> (TV da sala de espera, recado e agenda do {chefe.toLowerCase()})</span></label>
       )}
       {temOp && <>
         <p className="dica">Acesso ao Time Operação (opcional, no mesmo link)</p>
