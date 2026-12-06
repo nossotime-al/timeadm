@@ -34,7 +34,7 @@ const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 function salvar(blob: Blob, nome: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob); a.download = nome
-  document.body.appendChild(a); a.click(); a.remove()
+  document.body.appendChild(a); a.click(); document.body.removeChild(a)
   setTimeout(() => URL.revokeObjectURL(a.href), 4000)
 }
 
