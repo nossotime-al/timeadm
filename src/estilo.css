@@ -194,3 +194,10 @@ header .titulo b{white-space:nowrap}
 .equipe-adm code { display: block; overflow-wrap: anywhere; }
 .equipe-adm > .linha.quebra, .equipe-adm > .convite-pronto { margin-bottom: 12px; }
 .equipe-adm .linha-equipe .confirma-senha { flex: 1 1 100%; }
+/* B1-08 unidades do CNES */
+.cnes-lista{display:flex;flex-direction:column;gap:.35rem;max-height:420px;overflow:auto}
+.cnes-item{display:flex;gap:.6rem;align-items:flex-start;padding:.55rem .6rem;border:1px solid var(--linha);border-radius:12px;cursor:pointer}
+.cnes-item input{width:20px;height:20px;flex:none;margin-top:2px}
+.cnes-item span{min-width:0;display:flex;flex-direction:column}
+.cnes-item small{color:var(--suave);font-size:.78rem;overflow-wrap:anywhere}
+.cnes-item .cnes-parece{color:#b26a00}

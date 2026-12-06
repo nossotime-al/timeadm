@@ -16,6 +16,7 @@ import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { TelasPadrao } from './TelasPadrao'
 import { LugarIbge } from './LugarIbge'
+import { UnidadesCnes, ehClienteSaude } from './UnidadesCnes'
 import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
@@ -26,6 +27,7 @@ import {
 } from './lib'
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
 import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb } from './pin'
+import { get, ref } from 'firebase/database'
 import { auth, db } from './lib'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
@@ -263,9 +265,12 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 }
 
 /* ------------------------------------------------------------------ cartão do cliente */
-type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas'
+type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes'
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
+  // B1-08: área do cliente no Time Operação ("saude" mostra o botão das unidades do CNES)
+  const [areaOp, setAreaOp] = useState<string | null>(null)
+  useEffect(() => { void get(ref(db, `orgaos/${c.id}/config/area`)).then((s) => setAreaOp(s.val() as string | null)).catch(() => undefined) }, [c.id])
   const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo, ibge: c.ibge_codigo ?? '' })
   const [senhaApagar, setSenhaApagar] = useState('')
   const [nomeApagar, setNomeApagar] = useState('')
@@ -302,6 +307,8 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
       </div>
       {c.modulos.nosso_time && <div className="acoes3 dois"><button className={modo === 'telas' ? 'on' : ''} onClick={() => setModo(modo === 'telas' ? '' : 'telas')}>Telas padrão do painel</button></div>}
       {modo === 'telas' && <TelasPadrao c={c} todos={todos} confirmarPin={confirmarPin} />}
+      {c.modulos.inspecao && ehClienteSaude(c, areaOp) && <div className="acoes3 dois"><button className={modo === 'cnes' ? 'on' : ''} onClick={() => setModo(modo === 'cnes' ? '' : 'cnes')}>Unidades do CNES</button></div>}
+      {modo === 'cnes' && <UnidadesCnes c={c} />}
       {modo === 'editar' && (
         <div className="sub">
           <p className="rot">Nome do cliente</p>
