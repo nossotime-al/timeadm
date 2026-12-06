@@ -16,6 +16,7 @@ import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { TelasPadrao } from './TelasPadrao'
 import { LugarIbge } from './LugarIbge'
+import { LimiteIa } from './LimiteIa'
 import { UnidadesCnes, ehClienteSaude } from './UnidadesCnes'
 import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
@@ -351,6 +352,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           <p className="rot">Código IBGE ({ed.modelo === 'governo' ? 'estado' : ed.modelo === 'secretaria' ? 'cidade, ou estado se for secretaria estadual' : 'cidade'}, opcional)</p>
           <input value={ed.ibge} inputMode="numeric" maxLength={7} onChange={(e) => setEd({ ...ed, ibge: e.target.value.replace(/\D/g, '') })} placeholder={ed.modelo === 'governo' ? 'Ex.: Alagoas = 27' : ed.modelo === 'secretaria' ? 'Ex.: Maceió = 2704302 ou Alagoas = 27' : 'Ex.: Maceió = 2704302'} />
           <LugarIbge c={c} />
+          <LimiteIa c={c} />
           <p className="dica">O endereço interno ({c.id}) não muda, para os convites e links continuarem valendo.</p>
           <button className="primario" disabled={ocupado} onClick={() => {
             if (ed.nome.trim().length < 3) return setErro('Escreva o nome.')
