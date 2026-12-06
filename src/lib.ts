@@ -667,6 +667,16 @@ export async function setoresNT(c: Cliente): Promise<{ id: string; nome: string 
   const s = await get(ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/setores`)).catch(() => null)
   return Object.entries((s?.val() ?? {}) as Record<string, { nome?: string }>).map(([id, x]) => ({ id, nome: x.nome || id })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 }
+/** B2-23/24: o Time ADM cria setor no órgão (a chave é o nome normalizado, então não duplica). */
+export const chaveSetor = (nome: string) => nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
+export async function criarSetorNT(c: Cliente, nome: string): Promise<{ id: string; nome: string }> {
+  const id = chaveSetor(nome)
+  if (!id || nome.trim().length < 2) throw new Error('Escreva o nome do setor.')
+  const r = ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/setores/${id}`)
+  const ja = await get(r)
+  if (!ja.exists()) await set(r, { nome: nome.trim(), criado_por: auth.currentUser?.uid ?? '', criado_em: Date.now() })
+  return { id, nome: (ja.val() as { nome?: string } | null)?.nome ?? nome.trim() }
+}
 /** Dá acesso ao Nosso Time a quem já tem conta (ex.: estava só no Time Operação). Sem convite: o dono escolhe o perfil aqui. */
 export async function darAcessoNT(c: Cliente, p: { uid: string; nome: string; email?: string }, tipo: string, adm: boolean, setor: { id: string; nome: string }) {
   const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`

@@ -21,7 +21,7 @@ import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
-  MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
@@ -206,6 +206,13 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [adm, setAdm] = useState(false)
   // B2-18: quem cuida da antessala do chefe maior (Prefeito ou Governador, pelo tipo de cliente)
   const [antessala, setAntessala] = useState(false)
+  // B2-23/24 (dono, 06/12): o setor do servidor é escolhido aqui (ou "Entrar sem setor"); o Time ADM pode criar setor
+  const servidorNT = app === 'nt' && nivel.dados.tipo === 'setor'
+  const [setores, setSetores] = useState<{ id: string; nome: string }[]>([])
+  const [setorId, setSetorId] = useState('')
+  const [novoSetor, setNovoSetor] = useState('')
+  const [semSetor, setSemSetor] = useState(false)
+  useEffect(() => { if (servidorNT) void setoresNT(c).then(setSetores) }, [servidorNT, c])
   const chefe = chefeDe(c)
   const temOp = app === 'nt' && !c.gabinete && Boolean(c.modulos.inspecao || c.modulos.chamados)
   const [opAdm, setOpAdm] = useState(false)
@@ -239,8 +246,16 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
         <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>Também é ADM do Nosso Time deste órgão</b> (convida pessoas e cuida dos setores)</span></label>
       )}
       {app === 'nt' && (
-        <label className="interruptor"><input type="checkbox" checked={antessala} onChange={(e) => setAntessala(e.target.checked)} /><span><b>Cuida da antessala do(a) {chefe}(a)</b> (TV da sala de espera, recado e agenda do {chefe.toLowerCase()})</span></label>
+        <label className="interruptor"><input type="checkbox" checked={antessala} onChange={(e) => setAntessala(e.target.checked)} /><span><b>Cuida da antessala do(a) {chefe}(a)</b> (TV da sala de espera, recado e agenda do(a) {chefe.toLowerCase()}(a))</span></label>
       )}
+      {servidorNT && <div className="niveis-convite">
+        <p className="dica">Setor da pessoa</p>
+        <select className="largo" value={setorId} disabled={semSetor} onChange={(e) => setSetorId(e.target.value)}>
+          <option value="">Escolha o setor…</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}<option value="_novo">+ Criar setor novo</option></select>
+        {setorId === '_novo' && !semSetor && <input className="largo" value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Setor novo (ex.: Infraestrutura)" />}
+        <label className="interruptor"><input type="checkbox" checked={semSetor} onChange={(e) => setSemSetor(e.target.checked)} /><span><b>Entrar sem setor</b> (o setor é colocado depois, em Pessoas)</span></label>
+        <p className="dica">A pessoa não escolhe nem cria setor no cadastro: já entra no setor marcado aqui.</p>
+      </div>}
       {temOp && <>
         <p className="dica">Acesso ao Time Operação (opcional, no mesmo link)</p>
         <div className="niveis-convite">
@@ -262,8 +277,16 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
         <button className="primario" onClick={async () => {
           if (equipe && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma permissão.')
           const n0 = equipe ? { ...nivel, t: nomeMods, dados: dadosEquipe(mods) } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
-          const n = app === 'nt' && antessala ? { ...n0, t: `${n0.t} · Antessala`, dados: { ...n0.dados, antessala: true } } : n0
-          try { setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods } : undefined)); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
+          const n1 = app === 'nt' && antessala ? { ...n0, t: `${n0.t} · Antessala`, dados: { ...n0.dados, antessala: true } } : n0
+          if (servidorNT && !semSetor && !setorId) return setErro('Escolha o setor da pessoa ou marque "Entrar sem setor".')
+          if (servidorNT && !semSetor && setorId === '_novo' && novoSetor.trim().length < 2) return setErro('Escreva o nome do setor novo.')
+          try {
+            let n = n1
+            if (servidorNT) {
+              const sid = semSetor ? '' : setorId === '_novo' ? (await criarSetorNT(c, novoSetor)).id : setorId
+              n = { ...n1, dados: { ...n1.dados, ...(sid ? { setor_id: sid } : { sem_setor: true }) } }
+            }
+            setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods } : undefined)); aoGerar?.(); setSetorId(''); setNovoSetor(''); setSemSetor(false) } catch (x) { setErro(traduzirErro(x)) }
         }}>✉️ Gerar convite</button>
       </div>
       {erro && <p className="erro">{erro}</p>}
