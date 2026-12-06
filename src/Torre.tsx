@@ -3,6 +3,7 @@ import {
   DONO, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
   apagarMembroNT, apagarPessoaOp, confirmarSenha, darAcessoNT, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
+  chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela,
 } from './lib'
 import './torre.css'
 import { Seletor, lembrarRecente } from './Seletor'
@@ -274,6 +275,26 @@ function Filtros<T extends string>({ op, v, set }: { op: [T, string][]; v: T; se
   return <div className="chips">{op.map(([k, t]) => <button key={k} className={'chip' + (v === k ? ' on' : '')} onClick={() => set(k)}>{t}</button>)}</div>
 }
 
+/** B2-15: liberar para esta pessoa ver a tela de um chefe (só para acompanhar; nada sai em nome do chefe). */
+function VerTelaChefe({ cli, p, ocupado, fazer }: { cli: Cliente; p: Pessoa; ocupado: boolean; fazer: (f: () => Promise<void>, aviso: string) => Promise<void> }) {
+  const [chefes, setChefes] = useState<ChefeTela[] | null>(null)
+  const [marc, setMarc] = useState<string[]>([])
+  useEffect(() => {
+    void Promise.all([chefesDaInstituicao(cli), telasLiberadas(cli, p.uid)]).then(([c, t]) => { setChefes(c.filter((x) => x.uid !== p.uid)); setMarc(t) })
+  }, [cli, p.uid])
+  const cargo = (t: string) => t === 'prefeito' ? (cli.gabinete && /governo|estado/i.test(cli.nome) ? 'Governador(a)' : 'Prefeito(a)') : t === 'vice_prefeito' ? 'Vice' : 'Secretário(a)'
+  return (
+    <>
+      <p className="rot">Ver a tela de um chefe</p>
+      <p className="dica">{p.nome} passa a ter no Nosso Time um botão com a tela do chefe marcado, <b>só para acompanhar</b>: vê os comandos, números e ciência dele, mas não age em nome dele. Fica gravado quem liberou e quando, e o chefe vê quem acompanha a tela dele.</p>
+      {!chefes ? <p className="dica">Buscando os chefes...</p> : !chefes.length ? <p className="dica">Nenhum Prefeito, Vice ou Secretário ativo nesta instituição.</p> : chefes.map((c) => (
+        <label key={c.uid} className="interruptor"><input type="checkbox" checked={marc.includes(c.uid)} onChange={(e) => setMarc(e.target.checked ? [...marc, c.uid] : marc.filter((x) => x !== c.uid))} /><span><b>{c.nome}</b> <small>{cargo(c.tipo)} · {c.org_nome}</small></span></label>
+      ))}
+      {chefes && chefes.length > 0 && <button className="primario" disabled={ocupado} onClick={() => void fazer(() => salvarTelasLiberadas(cli, p, chefes, marc), `Telas de chefe de ${p.nome} atualizadas.`)}>Salvar telas liberadas</button>}
+    </>
+  )
+}
+
 function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (aviso: string) => Promise<void> }) {
   const [modo, setModo] = useState<'' | 'editar' | 'apagar'>('')
   const temOp = Boolean(cli.modulos.inspecao || cli.modulos.chamados || p.op)
@@ -353,6 +374,7 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
               <button className="primario" disabled={ocupado} onClick={salvarNt}>{p.nt ? 'Salvar no Nosso Time' : 'Dar acesso ao Nosso Time'}</button>
             </>
           )}
+          {p.nt && <VerTelaChefe cli={cli} p={p} ocupado={ocupado} fazer={fazer} />}
         </div>
       )}
       {modo === 'apagar' && (

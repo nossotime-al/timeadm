@@ -696,3 +696,43 @@ export async function apagarMembroNT(c: Cliente, uid: string) {
     [`${b}/membros/${uid}`]: null,
   }))
 }
+
+/* B2-15 (dono, 06/12): o Time ADM libera para uma pessoa ver a tela de um chefe (Prefeito/Governador, Vice ou Secretário),
+   só para acompanhar. Grava nos dois lados: acesso_telas/{pessoa}/{chefe} e telas_compartilhadas/{chefe}/{pessoa},
+   com quem liberou e quando (o chefe vê quem acompanha a tela dele). */
+export type ChefeTela = { uid: string; nome: string; tipo: string; org: string; org_nome: string }
+const TIPOS_CHEFE = ['prefeito', 'vice_prefeito', 'secretario']
+export async function chefesDaInstituicao(c: Cliente): Promise<ChefeTela[]> {
+  const inst = instituicaoDe(c)
+  const cfg = ((await get(ref(db, `instituicoes/${inst}/config`)).catch(() => null))?.val() ?? {}) as { orgaos?: Record<string, string>; gabinete_org?: string }
+  const orgs = { ...(cfg.orgaos ?? {}) }
+  if (cfg.gabinete_org && !orgs[cfg.gabinete_org]) orgs[cfg.gabinete_org] = 'Gabinete'
+  if (!orgs[c.id]) orgs[c.id] = c.nome
+  const l: ChefeTela[] = []
+  await Promise.all(Object.entries(orgs).map(async ([org, nomeOrg]) => {
+    const m = ((await get(ref(db, `instituicoes/${inst}/orgaos/${org}/membros`)).catch(() => null))?.val() ?? {}) as Record<string, { nome?: string; tipo?: string; ativo?: boolean }>
+    for (const [uid, x] of Object.entries(m)) if (x.ativo !== false && TIPOS_CHEFE.includes(x.tipo ?? '')) l.push({ uid, nome: x.nome || 'Sem nome', tipo: x.tipo!, org, org_nome: nomeOrg })
+  }))
+  const ordem = (t: string) => TIPOS_CHEFE.indexOf(t)
+  return l.sort((a, b) => ordem(a.tipo) - ordem(b.tipo) || a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+export async function telasLiberadas(c: Cliente, uid: string): Promise<string[]> {
+  const s = await get(ref(db, `instituicoes/${instituicaoDe(c)}/acesso_telas/${uid}`)).catch(() => null)
+  return Object.keys((s?.val() ?? {}) as object)
+}
+export async function salvarTelasLiberadas(c: Cliente, p: { uid: string; nome: string }, chefes: ChefeTela[], marcados: string[]) {
+  const inst = instituicaoDe(c), antes = await telasLiberadas(c, p.uid)
+  const por = auth.currentUser?.email ?? '', em = Date.now()
+  const m: Record<string, unknown> = {}
+  for (const ch of chefes) {
+    const quer = marcados.includes(ch.uid), tinha = antes.includes(ch.uid)
+    if (quer && !tinha) {
+      m[`instituicoes/${inst}/acesso_telas/${p.uid}/${ch.uid}`] = { nome: ch.nome, tipo: ch.tipo, org: ch.org, org_nome: ch.org_nome, por, em }
+      m[`instituicoes/${inst}/telas_compartilhadas/${ch.uid}/${p.uid}`] = { nome: p.nome, por, em }
+    } else if (!quer && tinha) {
+      m[`instituicoes/${inst}/acesso_telas/${p.uid}/${ch.uid}`] = null
+      m[`instituicoes/${inst}/telas_compartilhadas/${ch.uid}/${p.uid}`] = null
+    }
+  }
+  if (Object.keys(m).length) await update(ref(db), m)
+}
