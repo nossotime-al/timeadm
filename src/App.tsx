@@ -21,7 +21,7 @@ import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
-  MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
@@ -204,13 +204,16 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
   const [adm, setAdm] = useState(false)
+  // B2-18: quem cuida da antessala do chefe maior (Prefeito ou Governador, pelo tipo de cliente)
+  const [antessala, setAntessala] = useState(false)
+  const chefe = chefeDe(c)
   const temOp = app === 'nt' && !c.gabinete && Boolean(c.modulos.inspecao || c.modulos.chamados)
   const [opAdm, setOpAdm] = useState(false)
   const [mods, setMods] = useState<ModulosEquipe>({ inspecao: false, abrir: false, resolver: false })
   const equipe = nivel.id === 'op-equipe'
   const nomeMods = [mods.inspecao && 'Inspeção', mods.abrir && 'Abrir chamado', mods.resolver && 'Resolver chamados'].filter(Boolean).join(' + ')
   const nomeApp = app === 'op' ? 'Time Operação' : `Nosso Time ${marcaDe(c)}`
-  const rotulo = equipe ? nomeMods : nivel.t + (adm ? ' · ADM' : '')
+  const rotulo = (equipe ? nomeMods : nivel.t + (adm ? ' · ADM' : '')) + (app === 'nt' && antessala ? ' · Antessala' : '')
   if (link) return (
     <div className="convite-pronto">
       <p><b>Link de {rotulo} de {c.nome} no {nomeApp}</b>{temOp && (opAdm || nomeMods) ? ` (com Time Operação: ${opAdm ? 'ADM' : nomeMods})` : ''} (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
@@ -218,7 +221,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
       <div className="linha">
         <button className="primario" onClick={async () => { await navigator.clipboard.writeText(link).catch(() => undefined); setCopiado(true) }}>{copiado ? '✓ Copiado' : 'Copiar link'}</button>
         <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso (${rotulo}) ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-        <button onClick={() => { setLink(''); setNome(''); setCopiado(false) }}>Fechar</button>
+        <button onClick={() => { setLink(''); setNome(''); setCopiado(false); setAntessala(false) }}>Fechar</button>
       </div>
     </div>
   )
@@ -234,6 +237,9 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
       </div>
       {app === 'nt' && nivel.dados.master !== true && (
         <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>Também é ADM do Nosso Time deste órgão</b> (convida pessoas e cuida dos setores)</span></label>
+      )}
+      {app === 'nt' && (
+        <label className="interruptor"><input type="checkbox" checked={antessala} onChange={(e) => setAntessala(e.target.checked)} /><span><b>Cuida da antessala do {chefe}</b> (TV da sala de espera, recado e agenda do {chefe.toLowerCase()})</span></label>
       )}
       {temOp && <>
         <p className="dica">Acesso ao Time Operação (opcional, no mesmo link)</p>
@@ -255,7 +261,8 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" />
         <button className="primario" onClick={async () => {
           if (equipe && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma permissão.')
-          const n = equipe ? { ...nivel, t: nomeMods, dados: dadosEquipe(mods) } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
+          const n0 = equipe ? { ...nivel, t: nomeMods, dados: dadosEquipe(mods) } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
+          const n = app === 'nt' && antessala ? { ...n0, t: `${n0.t} · Antessala`, dados: { ...n0.dados, antessala: true } } : n0
           try { setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods } : undefined)); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
         }}>✉️ Gerar convite</button>
       </div>

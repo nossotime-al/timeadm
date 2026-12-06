@@ -345,7 +345,7 @@ export async function numerosDoCliente(orgao: string) {
 }
 
 /** Auditoria do Nosso Time do cliente: pessoas, itens e reuniões (só leitura). */
-export type MembroNT = { uid: string; nome: string; tipo: string; ativo: boolean; adm?: boolean; email?: string; criado_em?: number }
+export type MembroNT = { uid: string; nome: string; tipo: string; ativo: boolean; adm?: boolean; email?: string; criado_em?: number; antessala?: boolean }
 export async function auditoriaNT(c: Cliente) {
   const base = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
   const [m, it, re, ct] = await Promise.all([`${base}/membros`, `${base}/itens`, `${base}/reunioes`, `${base}/contatos`].map((p) => get(ref(db, p)).catch(() => null)))
@@ -695,6 +695,17 @@ export async function apagarMembroNT(c: Cliente, uid: string) {
     [`timeadm/pessoas_apagadas/${c.id}_${uid}_nt`]: { app: 'nt', orgao: c.id, uid, dados: s.val(), apagado_em: Date.now() },
     [`${b}/membros/${uid}`]: null,
   }))
+}
+
+/* B2-18 (dono, 06/12): quem cuida da antessala do Prefeito/Governador. Marca no perfil (membros/{uid}/antessala) e
+   no índice da instituição (instituicoes/{inst}/antessala/{uid}), que o Nosso Time usa para liberar a TV, o Modo TV
+   e a agenda do chefe, mesmo para quem está lotado numa secretaria. */
+export async function marcarAntessala(c: Cliente, p: { uid: string; nome: string }, sim: boolean) {
+  const inst = instituicaoDe(c)
+  await update(ref(db), {
+    [`instituicoes/${inst}/orgaos/${c.id}/membros/${p.uid}/antessala`]: sim ? true : null,
+    [`instituicoes/${inst}/antessala/${p.uid}`]: sim ? { org: c.id, nome: p.nome, por: auth.currentUser?.email ?? '', em: Date.now() } : null,
+  })
 }
 
 /* B2-15 (dono, 06/12): o Time ADM libera para uma pessoa ver a tela de um chefe (Prefeito/Governador, Vice ou Secretário),
