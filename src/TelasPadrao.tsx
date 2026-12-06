@@ -24,7 +24,7 @@ export function TelasPadrao({ c, todos, confirmarPin }: { c: Cliente; todos: Cli
   const inst = instituicaoDe(c)
   const ch = chefeDe(c)
   const perfis: [Perfil, string][] = c.gabinete
-    ? [['prefeito', ch], ['vice_prefeito', `Vice-${ch.toLowerCase()}`], ['gabinete_prefeito', `Gabinete do ${ch}`]]
+    ? [['prefeito', `${ch}(a)`], ['vice_prefeito', `Vice-${ch.toLowerCase()}(a)`], ['gabinete_prefeito', `Gabinete do ${ch}`]]
     : [['secretario', 'Secretário(a)'], ['gabinete_secretario', 'Gabinete do Secretário'], ['servidor', 'Servidor(a)']]
   const [perfil, setPerfil] = useState<Perfil>(perfis[0][0])
   const [cfg, setCfg] = useState<Config | null>(null)
@@ -117,7 +117,7 @@ export function TelasPadrao({ c, todos, confirmarPin }: { c: Cliente; todos: Cli
         <button className="primario" disabled={!mudou} onClick={() => void salvar()}>Salvar tela padrão</button>
         <button onClick={() => setPin({ t: 'Apagar a tela padrão deste perfil', acao: async () => { await remove(ref(db, caminho)); setCfg({}); setMudou(false); setOk('Tela padrão apagada: volta a de fábrica.') } })}>Voltar à de fábrica</button>
       </div>
-      <p className="dica">O {ch.toLowerCase()} {c.gabinete ? 'e o gabinete também podem' : 'e o secretário também podem'} arrastar, maximizar, adicionar e tirar quadros no próprio painel; isso não muda a tela padrão.</p>
+      <p className="dica">O(A) {ch.toLowerCase()}(a) {c.gabinete ? 'e o gabinete também podem' : 'e o(a) secretário(a) também podem'} arrastar, maximizar, adicionar e tirar quadros no próprio painel; isso não muda a tela padrão.</p>
     </div>
   )
 }

@@ -194,3 +194,31 @@ header .titulo b{white-space:nowrap}
 .equipe-adm code { display: block; overflow-wrap: anywhere; }
 .equipe-adm > .linha.quebra, .equipe-adm > .convite-pronto { margin-bottom: 12px; }
 .equipe-adm .linha-equipe .confirma-senha { flex: 1 1 100%; }
+/* B1-08 unidades do CNES */
+.cnes-lista{display:flex;flex-direction:column;gap:.35rem;max-height:420px;overflow:auto}
+.cnes-item{display:flex;gap:.6rem;align-items:flex-start;padding:.55rem .6rem;border:1px solid var(--linha);border-radius:12px;cursor:pointer}
+.cnes-item input{width:20px;height:20px;flex:none;margin-top:2px}
+.cnes-item span{min-width:0;display:flex;flex-direction:column}
+.cnes-item small{color:var(--suave);font-size:.78rem;overflow-wrap:anywhere}
+.cnes-item .cnes-parece{color:#b26a00}
+/* B2-01 aba Relatórios: período, grupos por unidade, erro com motivo */
+.relatorios .rel-periodo{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 4px}
+.relatorios .rel-periodo button{border:1px solid var(--linha);background:var(--cartao);color:var(--tinta);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
+.relatorios .rel-periodo button.on{background:var(--escuro);border-color:var(--escuro);color:#fff}
+.relatorios .acoes-rel{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.relatorios .rel-erro{margin:12px 0;padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--vermelho) 35%,transparent);background:color-mix(in srgb,var(--vermelho) 8%,var(--cartao));color:var(--vermelho)}
+.relatorios .rel-erro p{margin:0 0 8px;line-height:1.4}
+.relatorios .rel-aviso{margin:8px 0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--laranja) 12%,var(--cartao));color:var(--tinta);font-size:13px;line-height:1.4}
+.relatorios .rel-grupo{margin-top:14px;border:1px solid var(--linha);border-radius:12px;background:var(--cartao);overflow:hidden}
+.relatorios .rel-grupo h3{margin:0;padding:10px 14px;font-size:15px;border-bottom:1px solid var(--linha);display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.relatorios .rel-grupo h3 small{color:var(--suave);font-weight:400;font-size:12px;white-space:nowrap}
+.relatorios .rel-grupo ul{list-style:none;margin:0;padding:0}
+.relatorios .rel-grupo li{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px solid var(--linha)}
+.relatorios .rel-grupo li:first-child{border-top:0}
+.relatorios .rel-info{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 180px}
+.relatorios .rel-info small{color:var(--suave);font-size:12px}
+.relatorios .rel-botoes{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.relatorios .rel-botoes button{padding:6px 12px;font-size:13px}
+.relatorios .rel-botoes button.sec{background:transparent;color:var(--tinta);border:1px solid var(--linha)}
+.relatorios .rel-st{color:var(--suave);font-size:12px}
+.relatorios .rel-st.ruim{color:var(--vermelho)}

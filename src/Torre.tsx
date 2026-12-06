@@ -3,6 +3,7 @@ import {
   DONO, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
   apagarMembroNT, apagarPessoaOp, confirmarSenha, darAcessoNT, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
+  chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela, marcarAntessala, chefeDe,
 } from './lib'
 import './torre.css'
 import { Seletor, lembrarRecente } from './Seletor'
@@ -47,7 +48,7 @@ export function juntarPessoas(d: Dados): Pessoa[] {
   const m = new Map<string, Pessoa>()
   for (const u of d.usuarios) m.set(u.uid, { uid: u.uid, nome: u.nome || u.email, email: u.email, papeis: [`${u.role !== 'adm_operacao' && u.modulos ? rotuloModulos(u.modulos) : NOME_OP[u.role] ?? u.role} · Operação`], ativo: u.ativo, op: u })
   for (const x of d.membros) {
-    const papel = `${NOME_NT[x.tipo] ?? x.tipo}${x.adm ? ' · ADM' : ''} · Nosso Time`
+    const papel = `${NOME_NT[x.tipo] ?? x.tipo}${x.adm ? ' · ADM' : ''}${x.antessala ? ' · Antessala' : ''} · Nosso Time`
     const a = m.get(x.uid)
     if (a) { a.papeis.push(papel); a.ativo = a.ativo || x.ativo; a.email ||= x.email; a.nt = x } else m.set(x.uid, { uid: x.uid, nome: x.nome || x.email || '(sem nome)', email: x.email, papeis: [papel], ativo: x.ativo, nt: x })
   }
@@ -138,7 +139,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
   const pctRes = dados?.chamados.length ? Math.round((resolvidos / dados.chamados.length) * 100) : 0
   // linhas usadas pela Ficha única e pela Atividade do Espelho
   const LINHAS: [Area, string, string, string, string, string?][] = [
-    ['pessoas', '👥', 'Pessoas', 'ADM, secretário, equipe…', dados ? String(pessoas.filter((p) => p.ativo).length) : '…', `🟢 ${online} online`],
+    ['pessoas', '👥', 'Pessoas', 'ADM, secretário(a), equipe…', dados ? String(pessoas.filter((p) => p.ativo).length) : '…', `🟢 ${online} online`],
     ...(nt ? [['comandos', '📌', 'Comandos e chamados', 'Nosso Time', dados ? String(cmdAbertos.length) : '…', `${cmdAtrasados.length} atrasados`] as [Area, string, string, string, string, string]] : []),
     ...(cli.modulos.chamados ? [['chamados', '🛠️', 'Chamados das escolas', 'Time Operação', dados ? String(chAbertos.length) : '…', 'abertos'] as [Area, string, string, string, string, string]] : []),
     ...(cli.modulos.inspecao ? [['inspecoes', '📋', 'Inspeções', '', dados ? String(inspMes) : '…', 'no mês'] as [Area, string, string, string, string, string]] : []),
@@ -274,6 +275,39 @@ function Filtros<T extends string>({ op, v, set }: { op: [T, string][]; v: T; se
   return <div className="chips">{op.map(([k, t]) => <button key={k} className={'chip' + (v === k ? ' on' : '')} onClick={() => set(k)}>{t}</button>)}</div>
 }
 
+/** B2-15: liberar para esta pessoa ver a tela de um chefe (só para acompanhar; nada sai em nome do chefe). */
+function VerTelaChefe({ cli, p, ocupado, fazer }: { cli: Cliente; p: Pessoa; ocupado: boolean; fazer: (f: () => Promise<void>, aviso: string) => Promise<void> }) {
+  const [chefes, setChefes] = useState<ChefeTela[] | null>(null)
+  const [marc, setMarc] = useState<string[]>([])
+  useEffect(() => {
+    void Promise.all([chefesDaInstituicao(cli), telasLiberadas(cli, p.uid)]).then(([c, t]) => { setChefes(c.filter((x) => x.uid !== p.uid)); setMarc(t) })
+  }, [cli, p.uid])
+  const cargo = (t: string) => t === 'prefeito' ? (cli.gabinete && /governo|estado/i.test(cli.nome) ? 'Governador(a)' : 'Prefeito(a)') : t === 'vice_prefeito' ? 'Vice' : 'Secretário(a)'
+  return (
+    <>
+      <p className="rot">Ver a tela de um chefe</p>
+      <p className="dica">{p.nome} passa a ter no Nosso Time um botão com a tela do chefe marcado, <b>só para acompanhar</b>: vê os comandos, números e ciência dele, mas não age em nome dele. Fica gravado quem liberou e quando, e o chefe vê quem acompanha a tela dele.</p>
+      {!chefes ? <p className="dica">Buscando os chefes...</p> : !chefes.length ? <p className="dica">Nenhum(a) Prefeito(a), Vice ou Secretário(a) ativo(a) nesta instituição.</p> : chefes.map((c) => (
+        <label key={c.uid} className="interruptor"><input type="checkbox" checked={marc.includes(c.uid)} onChange={(e) => setMarc(e.target.checked ? [...marc, c.uid] : marc.filter((x) => x !== c.uid))} /><span><b>{c.nome}</b> <small>{cargo(c.tipo)} · {c.org_nome}</small></span></label>
+      ))}
+      {chefes && chefes.length > 0 && <button className="primario" disabled={ocupado} onClick={() => void fazer(() => salvarTelasLiberadas(cli, p, chefes, marc), `Telas de chefe de ${p.nome} atualizadas.`)}>Salvar telas liberadas</button>}
+    </>
+  )
+}
+
+/** B2-18: marcar quem cuida da antessala do Prefeito/Governador (a mesma caixinha do convite). */
+function CuidaAntessala({ cli, p, ocupado, fazer }: { cli: Cliente; p: Pessoa; ocupado: boolean; fazer: (f: () => Promise<void>, aviso: string) => Promise<void> }) {
+  const [sim, setSim] = useState(Boolean(p.nt?.antessala))
+  const chefe = chefeDe(cli)
+  return (
+    <>
+      <p className="rot">Antessala do(a) {chefe}(a)</p>
+      <label className="interruptor"><input type="checkbox" checked={sim} onChange={(e) => setSim(e.target.checked)} /><span><b>Cuida da antessala do(a) {chefe}(a)</b> <small>libera a TV da sala de espera, o recado da TV e a agenda do {chefe.toLowerCase()}</small></span></label>
+      {sim !== Boolean(p.nt?.antessala) && <button className="primario" disabled={ocupado} onClick={() => void fazer(() => marcarAntessala(cli, p, sim), sim ? `${p.nome} agora cuida da antessala do(a) ${chefe}(a).` : `${p.nome} não cuida mais da antessala.`)}>Salvar antessala</button>}
+    </>
+  )
+}
+
 function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (aviso: string) => Promise<void> }) {
   const [modo, setModo] = useState<'' | 'editar' | 'apagar'>('')
   const temOp = Boolean(cli.modulos.inspecao || cli.modulos.chamados || p.op)
@@ -353,6 +387,8 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
               <button className="primario" disabled={ocupado} onClick={salvarNt}>{p.nt ? 'Salvar no Nosso Time' : 'Dar acesso ao Nosso Time'}</button>
             </>
           )}
+          {p.nt && <CuidaAntessala cli={cli} p={p} ocupado={ocupado} fazer={fazer} />}
+          {p.nt && <VerTelaChefe cli={cli} p={p} ocupado={ocupado} fazer={fazer} />}
         </div>
       )}
       {modo === 'apagar' && (

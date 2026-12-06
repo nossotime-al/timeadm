@@ -15,16 +15,19 @@ import { Arvore, CartoesGrupos, CartoesSecretarias, Caminho, Coluna, Funcoes, ag
 import type { MultiFactorResolver, User } from 'firebase/auth'
 import { TelaCodigo } from './DuasEtapas'
 import { TelasPadrao } from './TelasPadrao'
+import { LugarIbge } from './LugarIbge'
+import { UnidadesCnes, ehClienteSaude } from './UnidadesCnes'
 import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
-  MODELOS, MODULOS, aoMudarSessao, apagarCliente, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
 import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb } from './pin'
+import { get, ref } from 'firebase/database'
 import { auth, db } from './lib'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
@@ -201,13 +204,23 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
   const [adm, setAdm] = useState(false)
+  // B2-18: quem cuida da antessala do chefe maior (Prefeito ou Governador, pelo tipo de cliente)
+  const [antessala, setAntessala] = useState(false)
+  // B2-23/24 (dono, 06/12): o setor do servidor é escolhido aqui (ou "Entrar sem setor"); o Time ADM pode criar setor
+  const servidorNT = app === 'nt' && nivel.dados.tipo === 'setor'
+  const [setores, setSetores] = useState<{ id: string; nome: string }[]>([])
+  const [setorId, setSetorId] = useState('')
+  const [novoSetor, setNovoSetor] = useState('')
+  const [semSetor, setSemSetor] = useState(false)
+  useEffect(() => { if (servidorNT) void setoresNT(c).then(setSetores) }, [servidorNT, c])
+  const chefe = chefeDe(c)
   const temOp = app === 'nt' && !c.gabinete && Boolean(c.modulos.inspecao || c.modulos.chamados)
   const [opAdm, setOpAdm] = useState(false)
   const [mods, setMods] = useState<ModulosEquipe>({ inspecao: false, abrir: false, resolver: false })
   const equipe = nivel.id === 'op-equipe'
   const nomeMods = [mods.inspecao && 'Inspeção', mods.abrir && 'Abrir chamado', mods.resolver && 'Resolver chamados'].filter(Boolean).join(' + ')
   const nomeApp = app === 'op' ? 'Time Operação' : `Nosso Time ${marcaDe(c)}`
-  const rotulo = equipe ? nomeMods : nivel.t + (adm ? ' · ADM' : '')
+  const rotulo = (equipe ? nomeMods : nivel.t + (adm ? ' · ADM' : '')) + (app === 'nt' && antessala ? ' · Antessala' : '')
   if (link) return (
     <div className="convite-pronto">
       <p><b>Link de {rotulo} de {c.nome} no {nomeApp}</b>{temOp && (opAdm || nomeMods) ? ` (com Time Operação: ${opAdm ? 'ADM' : nomeMods})` : ''} (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
@@ -215,7 +228,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
       <div className="linha">
         <button className="primario" onClick={async () => { await navigator.clipboard.writeText(link).catch(() => undefined); setCopiado(true) }}>{copiado ? '✓ Copiado' : 'Copiar link'}</button>
         <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso (${rotulo}) ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-        <button onClick={() => { setLink(''); setNome(''); setCopiado(false) }}>Fechar</button>
+        <button onClick={() => { setLink(''); setNome(''); setCopiado(false); setAntessala(false) }}>Fechar</button>
       </div>
     </div>
   )
@@ -232,6 +245,17 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
       {app === 'nt' && nivel.dados.master !== true && (
         <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>Também é ADM do Nosso Time deste órgão</b> (convida pessoas e cuida dos setores)</span></label>
       )}
+      {app === 'nt' && (
+        <label className="interruptor"><input type="checkbox" checked={antessala} onChange={(e) => setAntessala(e.target.checked)} /><span><b>Cuida da antessala do(a) {chefe}(a)</b> (TV da sala de espera, recado e agenda do(a) {chefe.toLowerCase()}(a))</span></label>
+      )}
+      {servidorNT && <div className="niveis-convite">
+        <p className="dica">Setor da pessoa</p>
+        <select className="largo" value={setorId} disabled={semSetor} onChange={(e) => setSetorId(e.target.value)}>
+          <option value="">Escolha o setor…</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}<option value="_novo">+ Criar setor novo</option></select>
+        {setorId === '_novo' && !semSetor && <input className="largo" value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Setor novo (ex.: Infraestrutura)" />}
+        <label className="interruptor"><input type="checkbox" checked={semSetor} onChange={(e) => setSemSetor(e.target.checked)} /><span><b>Entrar sem setor</b> (o setor é colocado depois, em Pessoas)</span></label>
+        <p className="dica">A pessoa não escolhe nem cria setor no cadastro: já entra no setor marcado aqui.</p>
+      </div>}
       {temOp && <>
         <p className="dica">Acesso ao Time Operação (opcional, no mesmo link)</p>
         <div className="niveis-convite">
@@ -252,8 +276,17 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" />
         <button className="primario" onClick={async () => {
           if (equipe && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma permissão.')
-          const n = equipe ? { ...nivel, t: nomeMods, dados: dadosEquipe(mods) } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
-          try { setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods } : undefined)); aoGerar?.() } catch (x) { setErro(traduzirErro(x)) }
+          const n0 = equipe ? { ...nivel, t: nomeMods, dados: dadosEquipe(mods) } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
+          const n1 = app === 'nt' && antessala ? { ...n0, t: `${n0.t} · Antessala`, dados: { ...n0.dados, antessala: true } } : n0
+          if (servidorNT && !semSetor && !setorId) return setErro('Escolha o setor da pessoa ou marque "Entrar sem setor".')
+          if (servidorNT && !semSetor && setorId === '_novo' && novoSetor.trim().length < 2) return setErro('Escreva o nome do setor novo.')
+          try {
+            let n = n1
+            if (servidorNT) {
+              const sid = semSetor ? '' : setorId === '_novo' ? (await criarSetorNT(c, novoSetor)).id : setorId
+              n = { ...n1, dados: { ...n1.dados, ...(sid ? { setor_id: sid } : { sem_setor: true }) } }
+            }
+            setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods } : undefined)); aoGerar?.(); setSetorId(''); setNovoSetor(''); setSemSetor(false) } catch (x) { setErro(traduzirErro(x)) }
         }}>✉️ Gerar convite</button>
       </div>
       {erro && <p className="erro">{erro}</p>}
@@ -262,10 +295,13 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 }
 
 /* ------------------------------------------------------------------ cartão do cliente */
-type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas'
+type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes'
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
-  const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo })
+  // B1-08: área do cliente no Time Operação ("saude" mostra o botão das unidades do CNES)
+  const [areaOp, setAreaOp] = useState<string | null>(null)
+  useEffect(() => { void get(ref(db, `orgaos/${c.id}/config/area`)).then((s) => setAreaOp(s.val() as string | null)).catch(() => undefined) }, [c.id])
+  const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo, ibge: c.ibge_codigo ?? '' })
   const [senhaApagar, setSenhaApagar] = useState('')
   const [nomeApagar, setNomeApagar] = useState('')
   const [senhaSusp, setSenhaSusp] = useState<string | null>(null)
@@ -301,6 +337,8 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
       </div>
       {c.modulos.nosso_time && <div className="acoes3 dois"><button className={modo === 'telas' ? 'on' : ''} onClick={() => setModo(modo === 'telas' ? '' : 'telas')}>Telas padrão do painel</button></div>}
       {modo === 'telas' && <TelasPadrao c={c} todos={todos} confirmarPin={confirmarPin} />}
+      {c.modulos.inspecao && ehClienteSaude(c, areaOp) && <div className="acoes3 dois"><button className={modo === 'cnes' ? 'on' : ''} onClick={() => setModo(modo === 'cnes' ? '' : 'cnes')}>Unidades do CNES</button></div>}
+      {modo === 'cnes' && <UnidadesCnes c={c} />}
       {modo === 'editar' && (
         <div className="sub">
           <p className="rot">Nome do cliente</p>
@@ -310,11 +348,15 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           {ed.modelo !== 'secretaria' && <><p className="rot">{ed.modelo === 'governo' ? 'Governo' : 'Prefeitura'}</p><input value={ed.prefeitura} onChange={(e) => setEd({ ...ed, prefeitura: e.target.value })} placeholder={ed.modelo === 'governo' ? 'Ex.: Governo de Alagoas' : 'Ex.: Prefeitura de Maceió'} /></>}
           <p className="rot">Nome junto da marca ("Nosso Time …")</p>
           <input value={ed.marca} onChange={(e) => setEd({ ...ed, marca: e.target.value })} />
+          <p className="rot">Código IBGE ({ed.modelo === 'governo' ? 'estado' : ed.modelo === 'secretaria' ? 'cidade, ou estado se for secretaria estadual' : 'cidade'}, opcional)</p>
+          <input value={ed.ibge} inputMode="numeric" maxLength={7} onChange={(e) => setEd({ ...ed, ibge: e.target.value.replace(/\D/g, '') })} placeholder={ed.modelo === 'governo' ? 'Ex.: Alagoas = 27' : ed.modelo === 'secretaria' ? 'Ex.: Maceió = 2704302 ou Alagoas = 27' : 'Ex.: Maceió = 2704302'} />
+          <LugarIbge c={c} />
           <p className="dica">O endereço interno ({c.id}) não muda, para os convites e links continuarem valendo.</p>
           <button className="primario" disabled={ocupado} onClick={() => {
             if (ed.nome.trim().length < 3) return setErro('Escreva o nome.')
             if (ed.modelo !== 'secretaria' && ed.prefeitura.trim().length < 3) return setErro('Escreva a prefeitura ou o governo.')
-            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined }).then(() => setModo(''))
+            if (ed.ibge && ![2, 7].includes(ed.ibge.length)) return setErro('O código IBGE tem 7 números (cidade) ou 2 (estado).')
+            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined, ibge_codigo: ed.ibge || undefined }).then(() => setModo(''))
           }}>Salvar</button>
         </div>
       )}

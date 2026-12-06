@@ -63,6 +63,8 @@ export type Cliente = {
   instituicao?: string
   /** Órgão fixo "Gabinete do Prefeito" (ou do Governador): Prefeito, Vice e Gabinete moram aqui e veem todas as secretarias. */
   gabinete?: boolean
+  /** Código IBGE da cidade (7 números) ou do estado (2 números). Só quando o nome não basta para o motor de coleta achar sozinho. */
+  ibge_codigo?: string
 }
 export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type App = 'op' | 'nt'
@@ -238,8 +240,8 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
   ],
   // perfis fixos das secretarias (regra do dono 30/11, 01:13): Secretário, Gabinete do Secretário e Servidor
   nt: [
-    { id: 'nt-sec', t: 'Secretário(a)', desc: 'Secretário(a) da pasta: vê tudo da secretaria. Aparece no chat do Prefeito.', dados: { tipo: 'secretario' } },
-    { id: 'nt-gabs', t: 'Gabinete do Secretário', desc: 'Equipe do gabinete do secretário: acompanha e cria comandos.', dados: { tipo: 'gabinete' } },
+    { id: 'nt-sec', t: 'Secretário(a)', desc: 'Secretário(a) da pasta: vê tudo da secretaria. Aparece no chat do(a) Prefeito(a).', dados: { tipo: 'secretario' } },
+    { id: 'nt-gabs', t: 'Gabinete do Secretário', desc: 'Equipe do gabinete do(a) secretário(a): acompanha e cria comandos.', dados: { tipo: 'gabinete' } },
     { id: 'nt-set', t: 'Servidor(a)', desc: 'Servidor(a) da secretaria (escolhe o setor no cadastro).', dados: { tipo: 'setor' } },
   ],
 }
@@ -247,9 +249,9 @@ export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
 export const niveisGabinete = (c: Pick<Cliente, 'modelo'>): NivelConvite[] => {
   const ch = chefeDe(c)
   return [
-    { id: 'nt-pref', t: ch, desc: `O ${ch.toLowerCase()}: vê todas as secretarias e o painel dele. Já entra como ADM do gabinete.`, dados: { tipo: 'prefeito', master: true } },
-    { id: 'nt-vice', t: `Vice-${ch.toLowerCase()}`, desc: 'Vê todas as secretarias.', dados: { tipo: 'vice_prefeito' } },
-    { id: 'nt-gabp', t: `Gabinete do ${ch}`, desc: `Equipe do gabinete do ${ch.toLowerCase()}: vê todas as secretarias.`, dados: { tipo: 'gabinete_prefeito' } },
+    { id: 'nt-pref', t: `${ch}(a)`, desc: `O(A) ${ch.toLowerCase()}(a): vê todas as secretarias e o próprio painel. Já entra como ADM do gabinete.`, dados: { tipo: 'prefeito', master: true } },
+    { id: 'nt-vice', t: `Vice-${ch.toLowerCase()}(a)`, desc: 'Vê todas as secretarias.', dados: { tipo: 'vice_prefeito' } },
+    { id: 'nt-gabp', t: `Gabinete do ${ch}`, desc: `Equipe do gabinete do(a) ${ch.toLowerCase()}(a): vê todas as secretarias.`, dados: { tipo: 'gabinete_prefeito' } },
   ]
 }
 /** Permissões combináveis da equipe do Time Operação (orgaos/{org}/usuarios/{uid}/modulos). */
@@ -343,7 +345,7 @@ export async function numerosDoCliente(orgao: string) {
 }
 
 /** Auditoria do Nosso Time do cliente: pessoas, itens e reuniões (só leitura). */
-export type MembroNT = { uid: string; nome: string; tipo: string; ativo: boolean; adm?: boolean; email?: string; criado_em?: number }
+export type MembroNT = { uid: string; nome: string; tipo: string; ativo: boolean; adm?: boolean; email?: string; criado_em?: number; antessala?: boolean }
 export async function auditoriaNT(c: Cliente) {
   const base = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
   const [m, it, re, ct] = await Promise.all([`${base}/membros`, `${base}/itens`, `${base}/reunioes`, `${base}/contatos`].map((p) => get(ref(db, p)).catch(() => null)))
@@ -477,13 +479,48 @@ export async function inspecoesDoCliente(orgao: string): Promise<InspecaoOp[]> {
   return Object.entries((i.val() ?? {}) as Record<string, V>).map(([id, v]) => {
     const rooms = lista(v.rooms)
     return {
-      id, unit_id: v.unit_id, unidade: un[String(v.unit_id)]?.name ?? `Unidade ${v.unit_id ?? '—'}`, dia: v.inspected_on ?? '', inspetor: v.inspector ?? '', status: v.status ?? '',
+      id, unit_id: v.unit_id, unidade: un[String(v.unit_id)]?.name ?? `Unidade ${v.unit_id ?? '—'}`, dia: String(v.inspected_on ?? ''), inspetor: v.inspector ?? '', status: v.status ?? '',
       pessimos: rooms.filter((x) => x?.situacao === 'Péssimo').length, regulares: rooms.filter((x) => x?.situacao === 'Regular').length, ambientes: rooms.length,
-      rooms, fotos: lista(v.photos).filter((f) => f.drive), observacoes: lista(v.observacoes).filter((o) => o.texto?.trim()), conclusao: v.general_reason, resumo: v.summary,
+      rooms, fotos: lista(v.photos).filter((f) => f.drive), observacoes: lista(v.observacoes).filter((o) => typeof o.texto === 'string' && o.texto.trim()), conclusao: v.general_reason, resumo: v.summary,
       pdf: rel[id]?.pdf_url || v.summary?.pdf,
     }
   }).sort((a, b) => b.dia.localeCompare(a.dia))
 }
+
+/**
+ * B2-01: dados completos de uma inspeção para o Time ADM montar o PDF (mesmo modelo do Time Operação).
+ * Lê a inspeção, a unidade e a identidade do órgão (nome, área e cidade).
+ */
+export async function inspecaoParaPdf(orgao: string, id: string) {
+  const s = await get(ref(db, `orgaos/${orgao}/inspecoes/${id}`))
+  if (!s.exists()) throw new Error('A inspeção não existe mais no banco.')
+  const v = { id, ...(s.val() as Record<string, unknown>) } as Record<string, unknown> & { unit_id?: number }
+  const lista = (x: unknown) => (Array.isArray(x) ? x : Object.values((x as object) ?? {})).filter(Boolean)
+  v.rooms = lista(v.rooms).map((r) => ({ ...(r as object), name: String((r as { name?: unknown }).name ?? 'Ambiente') }))
+  v.photos = lista(v.photos).map((m) => ({ ...(m as object), caption: String((m as { caption?: unknown }).caption ?? '') }))
+  v.observacoes = lista(v.observacoes).map((o) => ({ ...(o as object), texto: String((o as { texto?: unknown }).texto ?? ''), quem: String((o as { quem?: unknown }).quem ?? '') }))
+  v.inspected_on = String(v.inspected_on ?? ''); v.inspector = String(v.inspector ?? ''); v.general_reason = String(v.general_reason ?? '')
+  const [u, c] = await Promise.all([
+    v.unit_id != null ? get(ref(db, `orgaos/${orgao}/unidades/${v.unit_id}`)).catch(() => null) : Promise.resolve(null),
+    get(ref(db, `orgaos/${orgao}/config`)).catch(() => null),
+  ])
+  const un = u?.val() as Record<string, unknown> | null
+  return {
+    v, config: (c?.val() ?? {}) as { nome?: string; area?: string; cidade?: string; uf?: string; vinculo?: string; orgao?: string; logo_url?: string },
+    unidade: un ? { id: Number(v.unit_id), name: '', district: '', kind: '', address: '', cnes: '', status: '', ...un } : undefined,
+  }
+}
+
+/** Motivo legível de uma falha de leitura do banco. */
+export function motivoDoErro(e: unknown): string {
+  const t = String((e as { code?: string })?.code ?? '') + ' ' + String((e as Error)?.message ?? e ?? '')
+  if (/permission.denied/i.test(t)) return 'O banco recusou a leitura (permissão). Toque em "Tentar de novo": o login é renovado. Se continuar, as regras do banco que estão no ar precisam ser atualizadas.'
+  if (/network|offline|failed to fetch|unavailable/i.test(t)) return 'Sem conexão com o banco. Confira a internet e toque em "Tentar de novo".'
+  return `Erro ao ler os dados: ${t.trim().slice(0, 160) || 'desconhecido'}.`
+}
+
+/** Renova o crachá do login (e-mail confirmado depois do login, regras novas etc.). */
+export async function renovarLogin() { if (auth.currentUser) await auth.currentUser.getIdToken(true) }
 
 /** Escolas/unidades do cliente e pendências de reincidência (ambiente péssimo esperando chamado). */
 export type UnidadeOp = { id: string; nome: string; bairro?: string; tipo?: string; endereco?: string; arquivada?: boolean }
@@ -630,6 +667,16 @@ export async function setoresNT(c: Cliente): Promise<{ id: string; nome: string 
   const s = await get(ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/setores`)).catch(() => null)
   return Object.entries((s?.val() ?? {}) as Record<string, { nome?: string }>).map(([id, x]) => ({ id, nome: x.nome || id })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
 }
+/** B2-23/24: o Time ADM cria setor no órgão (a chave é o nome normalizado, então não duplica). */
+export const chaveSetor = (nome: string) => nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
+export async function criarSetorNT(c: Cliente, nome: string): Promise<{ id: string; nome: string }> {
+  const id = chaveSetor(nome)
+  if (!id || nome.trim().length < 2) throw new Error('Escreva o nome do setor.')
+  const r = ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/setores/${id}`)
+  const ja = await get(r)
+  if (!ja.exists()) await set(r, { nome: nome.trim(), criado_por: auth.currentUser?.uid ?? '', criado_em: Date.now() })
+  return { id, nome: (ja.val() as { nome?: string } | null)?.nome ?? nome.trim() }
+}
 /** Dá acesso ao Nosso Time a quem já tem conta (ex.: estava só no Time Operação). Sem convite: o dono escolhe o perfil aqui. */
 export async function darAcessoNT(c: Cliente, p: { uid: string; nome: string; email?: string }, tipo: string, adm: boolean, setor: { id: string; nome: string }) {
   const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
@@ -658,4 +705,55 @@ export async function apagarMembroNT(c: Cliente, uid: string) {
     [`timeadm/pessoas_apagadas/${c.id}_${uid}_nt`]: { app: 'nt', orgao: c.id, uid, dados: s.val(), apagado_em: Date.now() },
     [`${b}/membros/${uid}`]: null,
   }))
+}
+
+/* B2-18 (dono, 06/12): quem cuida da antessala do Prefeito/Governador. Marca no perfil (membros/{uid}/antessala) e
+   no índice da instituição (instituicoes/{inst}/antessala/{uid}), que o Nosso Time usa para liberar a TV, o Modo TV
+   e a agenda do chefe, mesmo para quem está lotado numa secretaria. */
+export async function marcarAntessala(c: Cliente, p: { uid: string; nome: string }, sim: boolean) {
+  const inst = instituicaoDe(c)
+  await update(ref(db), {
+    [`instituicoes/${inst}/orgaos/${c.id}/membros/${p.uid}/antessala`]: sim ? true : null,
+    [`instituicoes/${inst}/antessala/${p.uid}`]: sim ? { org: c.id, nome: p.nome, por: auth.currentUser?.email ?? '', em: Date.now() } : null,
+  })
+}
+
+/* B2-15 (dono, 06/12): o Time ADM libera para uma pessoa ver a tela de um chefe (Prefeito/Governador, Vice ou Secretário),
+   só para acompanhar. Grava nos dois lados: acesso_telas/{pessoa}/{chefe} e telas_compartilhadas/{chefe}/{pessoa},
+   com quem liberou e quando (o chefe vê quem acompanha a tela dele). */
+export type ChefeTela = { uid: string; nome: string; tipo: string; org: string; org_nome: string }
+const TIPOS_CHEFE = ['prefeito', 'vice_prefeito', 'secretario']
+export async function chefesDaInstituicao(c: Cliente): Promise<ChefeTela[]> {
+  const inst = instituicaoDe(c)
+  const cfg = ((await get(ref(db, `instituicoes/${inst}/config`)).catch(() => null))?.val() ?? {}) as { orgaos?: Record<string, string>; gabinete_org?: string }
+  const orgs = { ...(cfg.orgaos ?? {}) }
+  if (cfg.gabinete_org && !orgs[cfg.gabinete_org]) orgs[cfg.gabinete_org] = 'Gabinete'
+  if (!orgs[c.id]) orgs[c.id] = c.nome
+  const l: ChefeTela[] = []
+  await Promise.all(Object.entries(orgs).map(async ([org, nomeOrg]) => {
+    const m = ((await get(ref(db, `instituicoes/${inst}/orgaos/${org}/membros`)).catch(() => null))?.val() ?? {}) as Record<string, { nome?: string; tipo?: string; ativo?: boolean }>
+    for (const [uid, x] of Object.entries(m)) if (x.ativo !== false && TIPOS_CHEFE.includes(x.tipo ?? '')) l.push({ uid, nome: x.nome || 'Sem nome', tipo: x.tipo!, org, org_nome: nomeOrg })
+  }))
+  const ordem = (t: string) => TIPOS_CHEFE.indexOf(t)
+  return l.sort((a, b) => ordem(a.tipo) - ordem(b.tipo) || a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+export async function telasLiberadas(c: Cliente, uid: string): Promise<string[]> {
+  const s = await get(ref(db, `instituicoes/${instituicaoDe(c)}/acesso_telas/${uid}`)).catch(() => null)
+  return Object.keys((s?.val() ?? {}) as object)
+}
+export async function salvarTelasLiberadas(c: Cliente, p: { uid: string; nome: string }, chefes: ChefeTela[], marcados: string[]) {
+  const inst = instituicaoDe(c), antes = await telasLiberadas(c, p.uid)
+  const por = auth.currentUser?.email ?? '', em = Date.now()
+  const m: Record<string, unknown> = {}
+  for (const ch of chefes) {
+    const quer = marcados.includes(ch.uid), tinha = antes.includes(ch.uid)
+    if (quer && !tinha) {
+      m[`instituicoes/${inst}/acesso_telas/${p.uid}/${ch.uid}`] = { nome: ch.nome, tipo: ch.tipo, org: ch.org, org_nome: ch.org_nome, por, em }
+      m[`instituicoes/${inst}/telas_compartilhadas/${ch.uid}/${p.uid}`] = { nome: p.nome, por, em }
+    } else if (!quer && tinha) {
+      m[`instituicoes/${inst}/acesso_telas/${p.uid}/${ch.uid}`] = null
+      m[`instituicoes/${inst}/telas_compartilhadas/${ch.uid}/${p.uid}`] = null
+    }
+  }
+  if (Object.keys(m).length) await update(ref(db), m)
 }
