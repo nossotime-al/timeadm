@@ -222,3 +222,23 @@ header .titulo b{white-space:nowrap}
 .relatorios .rel-botoes button.sec{background:transparent;color:var(--tinta);border:1px solid var(--linha)}
 .relatorios .rel-st{color:var(--suave);font-size:12px}
 .relatorios .rel-st.ruim{color:var(--vermelho)}
+
+/* B3-01: área da secretaria (Modelo B: lista + prévia do app) */
+.ar-lista{display:grid;gap:.5rem}
+.ar-op{justify-content:flex-start;text-align:left;gap:.75rem;padding:.7rem .8rem;background:var(--cartao);font-weight:600}
+.ar-op span:last-child{display:grid}.ar-op small{color:var(--suave);font-weight:500;font-size:.82rem}
+.ar-op.on{outline:2px solid var(--ar);border-color:var(--ar)}
+.ar-ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:var(--ar);background:color-mix(in srgb,var(--ar) 16%,transparent);flex:none}
+.ar-grade{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:1rem;margin:.4rem 0 .6rem}
+.ar-pronto{border:1px solid var(--linha);border-radius:14px;padding:.6rem 1rem;background:var(--cartao)}
+.ar-pronto p{margin:.25rem 0}
+.ar-chips{display:flex;flex-wrap:wrap;gap:.35rem}
+.ar-chip{display:inline-flex;align-items:center;gap:.3rem;border-radius:999px;padding:.25rem .3rem .25rem .7rem;background:var(--fundo);border:1px solid var(--linha);font-size:.86rem;font-weight:600}
+.ar-chip button{padding:0;width:22px;height:22px;border-radius:50%;min-height:0;font-size:.9rem;line-height:1}
+.ar-somar{display:flex;gap:.4rem;margin:.5rem 0 .2rem}.ar-somar input{padding:.5rem .7rem}
+.ar-previa .rot{text-align:center}
+.ar-tel{border:7px solid #0b1220;border-radius:26px;background:#0f1b2e;overflow:hidden;padding-bottom:.8rem}
+.ar-topo{color:#fff;padding:.8rem 1rem;font-weight:800}
+.ar-q{margin:.55rem .7rem 0;padding:.65rem .8rem;border-radius:12px;background:#16253d;color:#e8eef7;display:grid}
+.ar-q small{color:#8aa0bd;font-size:.8rem}
+@media (max-width:900px){.ar-grade{grid-template-columns:1fr}.ar-previa{max-width:320px;margin:0 auto;width:100%}}

@@ -1,3 +1,4 @@
+import { AREAS, ListaAreas, ProntoEPrevia, areaPeloNome, type AreaId } from './AreaSecretaria'
 import { Relatorios } from './Relatorios'
 import { BarraComando, type AcaoComando } from './BarraComando'
 import { ColunasFase } from './ColunasFase'
@@ -22,7 +23,7 @@ import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
-  MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  MODELOS, MODULOS, nomeDaMarca, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
@@ -146,8 +147,14 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
   const m = MODELOS.find((x) => x.id === modelo)!
   const idFinal = mexeuId ? id : slug(nome)
   const grupo = modelo === 'prefeitura' || modelo === 'governo'
+  // B3-01: área da secretaria (Modelo B); vem do nome até o ADM escolher
+  const [areaEsc, setAreaEsc] = useState<AreaId | null>(null)
+  const area = areaEsc ?? areaPeloNome(nome)
+  const [ambEd, setAmbEd] = useState<string[] | null>(null)
+  const padraoAmb = AREAS.find((x) => x.id === area)!.ambientes
+  const ambientes = ambEd ?? padraoAmb
   return (
-    <section className="painel form">
+    <section className="painel form novo-cliente">
       <div className="linha"><h2>Novo cliente</h2><button className="quieto" onClick={() => fechar()}>✕</button></div>
       <p className="rot">Modelo</p>
       <div className="chips">{MODELOS.map((x) => (
@@ -161,6 +168,9 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
           <datalist id="prefs">{prefeituras.map((p) => <option key={p} value={p} />)}</datalist>
         </>
       )}
+      <p className="rot">Área</p>
+      <ListaAreas area={area} escolher={(a) => { setAreaEsc(a); setAmbEd(null) }} />
+      <ProntoEPrevia area={area} ambientes={ambientes} mudar={setAmbEd} marca={grupo ? nomeDaMarca(prefeitura) : nomeDaMarca(nome)} temNT={m.modulos.includes('nosso_time')} />
       <p className="rot">{grupo ? 'Secretaria / órgão' : 'Nome do cliente'}</p>
       <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={modelo === 'governo' ? 'Ex.: Secretaria de Estado da Educação' : modelo === 'prefeitura' ? 'Ex.: Secretaria de Saúde de Maceió' : 'Ex.: SEMED Arapiraca'} />
       <p className="rot">Endereço interno</p>
@@ -180,6 +190,7 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
           const c: Cliente = {
             id: idFinal, nome: nome.trim(), modelo, status: 'implantando', criado_em: Date.now(),
             modulos: Object.fromEntries(m.modulos.map((x) => [x, true])), prefeitura: grupo ? prefeitura.trim() : undefined,
+            area, cor: AREAS.find((x) => x.id === area)!.cor, ...(ambientes.join('|') !== padraoAmb.join('|') ? { ambientes } : {}),
           }
           if (logo) c.logo_url = await enviarLogo(c.id, logo)
           await salvarCliente(c)
