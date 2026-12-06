@@ -479,13 +479,48 @@ export async function inspecoesDoCliente(orgao: string): Promise<InspecaoOp[]> {
   return Object.entries((i.val() ?? {}) as Record<string, V>).map(([id, v]) => {
     const rooms = lista(v.rooms)
     return {
-      id, unit_id: v.unit_id, unidade: un[String(v.unit_id)]?.name ?? `Unidade ${v.unit_id ?? '—'}`, dia: v.inspected_on ?? '', inspetor: v.inspector ?? '', status: v.status ?? '',
+      id, unit_id: v.unit_id, unidade: un[String(v.unit_id)]?.name ?? `Unidade ${v.unit_id ?? '—'}`, dia: String(v.inspected_on ?? ''), inspetor: v.inspector ?? '', status: v.status ?? '',
       pessimos: rooms.filter((x) => x?.situacao === 'Péssimo').length, regulares: rooms.filter((x) => x?.situacao === 'Regular').length, ambientes: rooms.length,
-      rooms, fotos: lista(v.photos).filter((f) => f.drive), observacoes: lista(v.observacoes).filter((o) => o.texto?.trim()), conclusao: v.general_reason, resumo: v.summary,
+      rooms, fotos: lista(v.photos).filter((f) => f.drive), observacoes: lista(v.observacoes).filter((o) => typeof o.texto === 'string' && o.texto.trim()), conclusao: v.general_reason, resumo: v.summary,
       pdf: rel[id]?.pdf_url || v.summary?.pdf,
     }
   }).sort((a, b) => b.dia.localeCompare(a.dia))
 }
+
+/**
+ * B2-01: dados completos de uma inspeção para o Time ADM montar o PDF (mesmo modelo do Time Operação).
+ * Lê a inspeção, a unidade e a identidade do órgão (nome, área e cidade).
+ */
+export async function inspecaoParaPdf(orgao: string, id: string) {
+  const s = await get(ref(db, `orgaos/${orgao}/inspecoes/${id}`))
+  if (!s.exists()) throw new Error('A inspeção não existe mais no banco.')
+  const v = { id, ...(s.val() as Record<string, unknown>) } as Record<string, unknown> & { unit_id?: number }
+  const lista = (x: unknown) => (Array.isArray(x) ? x : Object.values((x as object) ?? {})).filter(Boolean)
+  v.rooms = lista(v.rooms).map((r) => ({ ...(r as object), name: String((r as { name?: unknown }).name ?? 'Ambiente') }))
+  v.photos = lista(v.photos).map((m) => ({ ...(m as object), caption: String((m as { caption?: unknown }).caption ?? '') }))
+  v.observacoes = lista(v.observacoes).map((o) => ({ ...(o as object), texto: String((o as { texto?: unknown }).texto ?? ''), quem: String((o as { quem?: unknown }).quem ?? '') }))
+  v.inspected_on = String(v.inspected_on ?? ''); v.inspector = String(v.inspector ?? ''); v.general_reason = String(v.general_reason ?? '')
+  const [u, c] = await Promise.all([
+    v.unit_id != null ? get(ref(db, `orgaos/${orgao}/unidades/${v.unit_id}`)).catch(() => null) : Promise.resolve(null),
+    get(ref(db, `orgaos/${orgao}/config`)).catch(() => null),
+  ])
+  const un = u?.val() as Record<string, unknown> | null
+  return {
+    v, config: (c?.val() ?? {}) as { nome?: string; area?: string; cidade?: string; uf?: string; vinculo?: string; orgao?: string },
+    unidade: un ? { id: Number(v.unit_id), name: '', district: '', kind: '', address: '', cnes: '', status: '', ...un } : undefined,
+  }
+}
+
+/** Motivo legível de uma falha de leitura do banco. */
+export function motivoDoErro(e: unknown): string {
+  const t = String((e as { code?: string })?.code ?? '') + ' ' + String((e as Error)?.message ?? e ?? '')
+  if (/permission.denied/i.test(t)) return 'O banco recusou a leitura (permissão). Toque em "Tentar de novo": o login é renovado. Se continuar, as regras do banco que estão no ar precisam ser atualizadas.'
+  if (/network|offline|failed to fetch|unavailable/i.test(t)) return 'Sem conexão com o banco. Confira a internet e toque em "Tentar de novo".'
+  return `Erro ao ler os dados: ${t.trim().slice(0, 160) || 'desconhecido'}.`
+}
+
+/** Renova o crachá do login (e-mail confirmado depois do login, regras novas etc.). */
+export async function renovarLogin() { if (auth.currentUser) await auth.currentUser.getIdToken(true) }
 
 /** Escolas/unidades do cliente e pendências de reincidência (ambiente péssimo esperando chamado). */
 export type UnidadeOp = { id: string; nome: string; bairro?: string; tipo?: string; endereco?: string; arquivada?: boolean }
