@@ -65,6 +65,10 @@ export type Cliente = {
   gabinete?: boolean
   /** Código IBGE da cidade (7 números) ou do estado (2 números). Só quando o nome não basta para o motor de coleta achar sozinho. */
   ibge_codigo?: string
+  /** B3-01: área da secretaria (educacao, saude, infraestrutura): palavras, ambientes e cor no Time Operação. */
+  area?: 'educacao' | 'saude' | 'infraestrutura'
+  /** Ambientes da vistoria editados na criação (sem isso, os padrão da área). */
+  ambientes?: string[]
 }
 export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type App = 'op' | 'nt'
@@ -143,6 +147,8 @@ export async function salvarCliente(c: Cliente) {
     [`orgaos/${c.id}/config/prefeitura`]: c.prefeitura ?? null,
     [`orgaos/${c.id}/config/marca_nome`]: marcaDe(c),
     [`orgaos/${c.id}/config/instituicao`]: instituicaoDe(c),
+    ...(c.area ? { [`orgaos/${c.id}/config/area`]: c.area } : {}),
+    ...(c.ambientes?.length ? { [`orgaos/${c.id}/config/ambientes`]: c.ambientes } : {}),
     ...(c.modulos.nosso_time ? {
       [`instituicoes/${instituicaoDe(c)}/config/marca_nome`]: marcaDe(c),
       [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/nome`]: c.nome,
