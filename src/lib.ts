@@ -66,11 +66,11 @@ export type Cliente = {
   /** Código IBGE da cidade (7 números) ou do estado (2 números). Só quando o nome não basta para o motor de coleta achar sozinho. */
   ibge_codigo?: string
   /** B3-01: área da secretaria (educacao, saude, infraestrutura): palavras, ambientes e cor no Time Operação. */
-  area?: 'educacao' | 'saude' | 'infraestrutura'
+  area?: 'educacao' | 'saude' | 'infraestrutura' | 'assistencia'
   /** Ambientes da vistoria editados na criação (sem isso, os padrão da área). */
   ambientes?: string[]
 }
-export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
+export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; formularios?: Record<string, boolean>; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type App = 'op' | 'nt'
 export type Convite = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; app: App; hash: string; role: string; master?: boolean; adm?: boolean; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
 
@@ -287,15 +287,16 @@ async function gravarComCrachaNovo(f: () => Promise<unknown>) {
   }
 }
 
-export async function criarConvite(c: Cliente, app: App, nivel: NivelConvite, nome = '', horas: 48 | 72 = 72, op?: { adm: boolean; mods: ModulosEquipe }): Promise<string> {
+export async function criarConvite(c: Cliente, app: App, nivel: NivelConvite, nome = '', horas: 48 | 72 = 72, op?: { adm: boolean; mods: ModulosEquipe; formularios?: Record<string, boolean> }): Promise<string> {
   const b = crypto.getRandomValues(new Uint8Array(24))
   const token = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   const agora = Date.now()
   const hash = await resumo(token)
   const base = { criado_por: auth.currentUser?.uid, criado_em: agora, expira_em: agora + horas * 3600e3, usado: false, revogado: false, nome_sugerido: nome || undefined }
-  const comOp = app === 'nt' && op && (op.adm || op.mods.inspecao || op.mods.abrir || op.mods.resolver)
+  const forms = op?.formularios && Object.keys(op.formularios).length ? op.formularios : undefined
+  const comOp = app === 'nt' && op && (op.adm || op.mods.inspecao || op.mods.abrir || op.mods.resolver || !!forms)
   if (comOp) {
-    await gravarComCrachaNovo(() => set(ref(db, `orgaos/${c.id}/convites/${hash}`), limpo({ ...base, origem: 'nossotime', ...(op!.adm ? { role: 'adm_operacao', escopo_tela: 'ambos' } : dadosEquipe(op!.mods)) })))
+    await gravarComCrachaNovo(() => set(ref(db, `orgaos/${c.id}/convites/${hash}`), limpo({ ...base, origem: 'nossotime', ...(op!.adm ? { role: 'adm_operacao', escopo_tela: 'ambos' } : { ...dadosEquipe(op!.mods), ...(forms ? { formularios: forms } : {}) }) })))
   }
   await gravarComCrachaNovo(() => set(ref(db, `${caminhoConvites(app, c)}/${hash}`), limpo({
     ...base, ...nivel.dados, ...(comOp ? { op: 'ambos', op_modulos: op!.adm ? { inspecao: true, abrir: true, resolver: true } : op!.mods } : {}),
@@ -645,9 +646,11 @@ export async function restaurarCliente(c: ClienteApagado): Promise<Cliente> {
 }
 
 /** Time Operação: mudar o que a pessoa pode fazer (ADM ou as 3 permissões). */
-export async function editarPessoaOp(orgao: string, uid: string, adm: boolean, m: ModulosEquipe) {
+export async function editarPessoaOp(orgao: string, uid: string, adm: boolean, m: ModulosEquipe, formularios?: Record<string, boolean>) {
   const dados = adm ? { role: 'adm_operacao', escopo_tela: 'ambos', modulos: null } : dadosEquipe(m)
   await update(ref(db, `orgaos/${orgao}/usuarios/${uid}`), limpo({ ...dados, modulos: adm ? null : m }) as object)
+  // B3-04: formulários das equipes liberados para a pessoa (o ADM do Time Operação vê todos)
+  if (formularios) await set(ref(db, `orgaos/${orgao}/usuarios/${uid}/formularios`), adm || !Object.keys(formularios).length ? null : formularios)
 }
 /** Time Operação: tira a pessoa do cliente (guarda uma cópia em timeadm/pessoas_apagadas). A conta de login continua existindo, mas sem acesso. */
 export async function apagarPessoaOp(orgao: string, uid: string) {
@@ -694,12 +697,12 @@ export async function darAcessoNT(c: Cliente, p: { uid: string; nome: string; em
   }))
 }
 /** Dá acesso ao Time Operação a quem já tem conta (ex.: estava só no Nosso Time). Se a pessoa já é de outro cliente lá, avisa. */
-export async function darAcessoOp(c: Cliente, p: { uid: string; nome: string; email?: string }, adm: boolean, m: ModulosEquipe): Promise<string | null> {
+export async function darAcessoOp(c: Cliente, p: { uid: string; nome: string; email?: string }, adm: boolean, m: ModulosEquipe, formularios?: Record<string, boolean>): Promise<string | null> {
   const ja = await get(ref(db, `usuarios_orgao/${p.uid}`)).catch(() => null)
   const outro = ja?.exists() && ja.val() !== c.id ? String(ja.val()) : null
   const dados = adm ? { role: 'adm_operacao', escopo_tela: 'ambos' } : dadosEquipe(m)
   await update(ref(db), limpo({
-    [`orgaos/${c.id}/usuarios/${p.uid}`]: { nome: p.nome, email: p.email ?? '', ...dados, ativo: true, criado_em: Date.now(), dado_por: 'timeadm' },
+    [`orgaos/${c.id}/usuarios/${p.uid}`]: { nome: p.nome, email: p.email ?? '', ...dados, ...(!adm && formularios && Object.keys(formularios).length ? { formularios } : {}), ativo: true, criado_em: Date.now(), dado_por: 'timeadm' },
     ...(ja?.exists() ? {} : { [`usuarios_orgao/${p.uid}`]: c.id }),
   }))
   return outro
