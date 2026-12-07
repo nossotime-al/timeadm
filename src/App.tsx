@@ -19,6 +19,7 @@ import { TelasPadrao } from './TelasPadrao'
 import { LugarIbge } from './LugarIbge'
 import { LimiteIa } from './LimiteIa'
 import { UnidadesCnes, ehClienteSaude } from './UnidadesCnes'
+import { EscolherFormularios, FormulariosCliente } from './Formularios'
 import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
@@ -229,6 +230,8 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const temOp = app === 'nt' && !c.gabinete && Boolean(c.modulos.inspecao || c.modulos.chamados)
   const [opAdm, setOpAdm] = useState(false)
   const [mods, setMods] = useState<ModulosEquipe>({ inspecao: false, abrir: false, resolver: false })
+  // B3-04: formulários das equipes liberados no convite
+  const [forms, setForms] = useState<Record<string, boolean>>({})
   const equipe = nivel.id === 'op-equipe'
   const nomeMods = [mods.inspecao && 'Inspeção', mods.abrir && 'Abrir chamado', mods.resolver && 'Resolver chamados'].filter(Boolean).join(' + ')
   const nomeApp = app === 'op' ? 'Time Operação' : `Nosso Time ${marcaDe(c)}`
@@ -275,6 +278,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
           {!opAdm && ([['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
             <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
           ))}
+          {!opAdm && <EscolherFormularios c={c} valor={forms} mudar={setForms} />}
         </div>
       </>}
       {equipe && (
@@ -282,13 +286,15 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
           {([['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
             <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
           ))}
+          <EscolherFormularios c={c} valor={forms} mudar={setForms} />
         </div>
       )}
       <div className="linha quebra">
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" />
         <button className="primario" onClick={async () => {
-          if (equipe && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma permissão.')
-          const n0 = equipe ? { ...nivel, t: nomeMods, dados: dadosEquipe(mods) } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
+          const temForms = Object.keys(forms).length > 0
+          if (equipe && !mods.inspecao && !mods.abrir && !mods.resolver && !temForms) return setErro('Marque pelo menos uma permissão ou um formulário.')
+          const n0 = equipe ? { ...nivel, t: nomeMods || 'Formulários', dados: { ...dadosEquipe(mods), ...(temForms ? { formularios: forms } : {}) } } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
           const n1 = app === 'nt' && antessala ? { ...n0, t: `${n0.t} · Antessala`, dados: { ...n0.dados, antessala: true } } : n0
           if (servidorNT && !semSetor && !setorId) return setErro('Escolha o setor da pessoa ou marque "Entrar sem setor".')
           if (servidorNT && !semSetor && setorId === '_novo' && novoSetor.trim().length < 2) return setErro('Escreva o nome do setor novo.')
@@ -298,7 +304,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
               const sid = semSetor ? '' : setorId === '_novo' ? (await criarSetorNT(c, novoSetor)).id : setorId
               n = { ...n1, dados: { ...n1.dados, ...(sid ? { setor_id: sid } : { sem_setor: true }) } }
             }
-            setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods } : undefined)); aoGerar?.(); setSetorId(''); setNovoSetor(''); setSemSetor(false) } catch (x) { setErro(traduzirErro(x)) }
+            setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods, formularios: forms } : undefined)); aoGerar?.(); setForms({}); setSetorId(''); setNovoSetor(''); setSemSetor(false) } catch (x) { setErro(traduzirErro(x)) }
         }}>✉️ Gerar convite</button>
       </div>
       {erro && <p className="erro">{erro}</p>}
@@ -307,7 +313,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 }
 
 /* ------------------------------------------------------------------ cartão do cliente */
-type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes'
+type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes' | 'formularios'
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
   // B1-08: área do cliente no Time Operação ("saude" mostra o botão das unidades do CNES)
@@ -351,6 +357,8 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
       {modo === 'telas' && <TelasPadrao c={c} todos={todos} confirmarPin={confirmarPin} />}
       {c.modulos.inspecao && ehClienteSaude(c, areaOp) && <div className="acoes3 dois"><button className={modo === 'cnes' ? 'on' : ''} onClick={() => setModo(modo === 'cnes' ? '' : 'cnes')}>Unidades do CNES</button></div>}
       {modo === 'cnes' && <UnidadesCnes c={c} />}
+      {c.modulos.inspecao && !c.gabinete && <div className="acoes3 dois"><button className={modo === 'formularios' ? 'on' : ''} onClick={() => setModo(modo === 'formularios' ? '' : 'formularios')}>Formulários das equipes</button></div>}
+      {modo === 'formularios' && <FormulariosCliente c={c} />}
       {modo === 'editar' && (
         <div className="sub">
           <p className="rot">Nome do cliente</p>

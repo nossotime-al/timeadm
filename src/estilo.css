@@ -243,3 +243,12 @@ header .titulo b{white-space:nowrap}
 .ar-q small{color:#8aa0bd;font-size:.8rem}
 @media (max-width:900px){.ar-grade{grid-template-columns:1fr}.ar-previa{max-width:320px;margin:0 auto;width:100%}}
 @media (min-width:700px){.ar-lista{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* B3-04 · formulários das equipes */
+.forms-escolher{display:grid;gap:4px;margin:6px 0}
+.forms-item{display:flex;justify-content:space-between;gap:10px;align-items:center;border-left:4px solid;padding:6px 10px;margin:6px 0;background:rgba(127,127,127,.06);border-radius:8px}
+.forms-item small{display:block;opacity:.75;font-size:.8em}
+.forms-perg{border-left:4px solid;padding:8px 10px;margin:8px 0;background:rgba(127,127,127,.06);border-radius:8px;display:grid;gap:6px}
+.forms-perg input{width:100%}
+.forms-cores{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.forms-cores button{width:28px;height:28px;min-height:0;padding:0;border-radius:50%;border:2px solid transparent}
+.forms-cores button.on{border-color:#fff;box-shadow:0 0 0 2px #0b1f33}

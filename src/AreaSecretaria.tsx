@@ -6,7 +6,7 @@ import { useState } from 'react'
  * (dá para editar), cor da área e os mesmos perfis, telas, inspeção, chamados, PDF e cartões do painel.
  * Grava orgaos/{id}/config/area e, se editados, config/ambientes (o Time Operação lê em src/lib/termos.ts).
  */
-export type AreaId = 'educacao' | 'saude' | 'infraestrutura'
+export type AreaId = 'educacao' | 'saude' | 'infraestrutura' | 'assistencia'
 export const AREAS: { id: AreaId; nome: string; sub: string; unidades: string; unidade: string; codigo: string; cor: string; corClara: string; ambientes: string[]; d: string }[] = [
   { id: 'educacao', nome: 'Educação', sub: 'escolas · código INEP', unidades: 'Escolas', unidade: 'escola', codigo: 'INEP', cor: '#1d5f96', corClara: '#5aa9ff',
     ambientes: ['Fachada / Acesso', 'Sala de Aula 01', 'Banheiro Alunos', 'Banheiro Servidores', 'Cozinha / Refeitório', 'Pátio / Quadra', 'Biblioteca / Sala de Leitura', 'Elétrica / Hidráulica / Climatização', 'Acessibilidade'],
@@ -17,8 +17,12 @@ export const AREAS: { id: AreaId; nome: string; sub: string; unidades: string; u
   { id: 'infraestrutura', nome: 'Infraestrutura', sub: 'prédios e equipamentos públicos', unidades: 'Prédios públicos', unidade: 'prédio público', codigo: 'código próprio', cor: '#c2620a', corClara: '#f0a03a',
     ambientes: ['Área externa', 'Cobertura e telhado', 'Parte elétrica', 'Hidráulica', 'Calçada e acessibilidade', 'Iluminação', 'Pavimento', 'Drenagem'],
     d: 'M3 20.5h18M5 20.5V9l7-5 7 5v11.5M9.5 20.5v-6h5v6M3.5 9.5h17' },
+  // dono 07/12: Assistência Social também vistoria os prédios (CRAS, CREAS, Centro POP, abrigos, Conselho Tutelar)
+  { id: 'assistencia', nome: 'Assistência Social', sub: 'CRAS, CREAS, abrigos · código próprio', unidades: 'Unidades', unidade: 'unidade', codigo: 'código próprio', cor: '#0e7490', corClara: '#38bdf8',
+    ambientes: ['Área externa', 'Recepção', 'Sala de atendimento', 'Sala de grupos', 'Brinquedoteca', 'Cozinha', 'Dormitório', 'Sanitário acessível', 'Administração'],
+    d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
 ]
-export const areaPeloNome = (nome: string): AreaId => (/sa[uú]de|sms/i.test(nome) ? 'saude' : /infra|obras/i.test(nome) ? 'infraestrutura' : 'educacao')
+export const areaPeloNome = (nome: string): AreaId => (/sa[uú]de|sms/i.test(nome) ? 'saude' : /infra|obras/i.test(nome) ? 'infraestrutura' : /assist|semas|cras/i.test(nome) ? 'assistencia' : 'educacao')
 
 const Ic = ({ d, t = 20 }: { d: string; t?: number }) => <svg viewBox="0 0 24 24" width={t} height={t} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 

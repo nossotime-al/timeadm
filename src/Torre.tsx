@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { EscolherFormularios } from './Formularios'
 import {
   DONO, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
   apagarMembroNT, apagarPessoaOp, confirmarSenha, darAcessoNT, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
@@ -316,6 +317,8 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
   const [adm, setAdm] = useState(opAdm)
   const [mods, setMods] = useState<ModulosEquipe>({ inspecao: Boolean(p.op?.modulos?.inspecao ?? p.op?.role === 'inspetor'), abrir: Boolean(p.op?.modulos?.abrir ?? true), resolver: Boolean(p.op?.modulos?.resolver ?? p.op?.role === 'operador_chamados') })
   const [opAtivo, setOpAtivo] = useState(p.op?.ativo ?? true)
+  // B3-04: formulários das equipes liberados para a pessoa
+  const [forms, setForms] = useState<Record<string, boolean>>(p.op?.formularios ?? {})
   // Perfis do Nosso Time conforme o órgão: Gabinete do Prefeito tem Prefeito/Vice/Gabinete; secretaria tem Secretário/Gabinete/Servidor.
   const tiposNt = cli.gabinete ? TIPOS_GABINETE : ['secretario', 'gabinete', 'setor']
   if (p.nt?.tipo && !tiposNt.includes(p.nt.tipo)) tiposNt.push(p.nt.tipo)
@@ -335,15 +338,15 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
   }
   const nomeMods: [keyof ModulosEquipe, string][] = [['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']]
   function salvarOp() {
-    if (!adm && !mods.inspecao && !mods.abrir && !mods.resolver) return setErro('Marque pelo menos uma função.')
+    if (!adm && !mods.inspecao && !mods.abrir && !mods.resolver && !Object.keys(forms).length) return setErro('Marque pelo menos uma função ou um formulário.')
     if (p.op) {
       void fazer(async () => {
-        await editarPessoaOp(cli.id, p.uid, adm, mods)
+        await editarPessoaOp(cli.id, p.uid, adm, mods, forms)
         if (opAtivo !== p.op!.ativo) await mudarAtivo(cli.id, p.uid, opAtivo)
       }, `Acesso de ${p.nome} no Time Operação atualizado.`)
     } else {
       let outro: string | null = null
-      void fazer(async () => { outro = await darAcessoOp(cli, p, adm, mods) }, `${p.nome} agora tem acesso ao Time Operação.`).then(() => {
+      void fazer(async () => { outro = await darAcessoOp(cli, p, adm, mods, forms) }, `${p.nome} agora tem acesso ao Time Operação.`).then(() => {
         if (outro) setErro(`Atenção: ${p.nome} também está no Time Operação de outro cliente (${outro}). O app abre primeiro o de lá.`)
       })
     }
@@ -369,6 +372,7 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
               {!adm && nomeMods.map(([k, t]) => (
                 <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
               ))}
+              {!adm && <EscolherFormularios c={cli} valor={forms} mudar={setForms} />}
               {p.op && p.email !== DONO && <label className="interruptor"><input type="checkbox" checked={opAtivo} onChange={(e) => setOpAtivo(e.target.checked)} /><span><b>Ativo</b> <small>desmarcado = não entra no Time Operação</small></span></label>}
               <button className="primario" disabled={ocupado} onClick={salvarOp}>{p.op ? 'Salvar no Time Operação' : 'Dar acesso ao Time Operação'}</button>
             </>
