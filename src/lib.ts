@@ -672,9 +672,23 @@ export async function editarMembroNT(c: Cliente, uid: string, campos: { tipo?: s
   await update(ref(db), m)
 }
 /** Setores do órgão no Nosso Time (para escolher o setor de quem ganha acesso pelo Time ADM). */
-export async function setoresNT(c: Cliente): Promise<{ id: string; nome: string }[]> {
+export async function setoresNT(c: Cliente, comDesligados = false): Promise<{ id: string; nome: string; ativo: boolean }[]> {
   const s = await get(ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/setores`)).catch(() => null)
-  return Object.entries((s?.val() ?? {}) as Record<string, { nome?: string }>).map(([id, x]) => ({ id, nome: x.nome || id })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  return Object.entries((s?.val() ?? {}) as Record<string, { nome?: string; ativo?: boolean }>).map(([id, x]) => ({ id, nome: x.nome || id, ativo: x.ativo !== false }))
+    .filter((x) => comDesligados || x.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+}
+/** B3-13: grava de uma vez os setores editados (nome, ligado/desligado, novos e apagados). */
+export async function salvarSetoresNT(c: Cliente, l: { id?: string; nome: string; ativo: boolean }[], apagar: string[]) {
+  const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/setores`
+  const m: Record<string, unknown> = {}
+  for (const id of apagar) m[`${b}/${id}`] = null
+  for (const x of l) {
+    const id = x.id || chaveSetor(x.nome)
+    if (!id || x.nome.trim().length < 2) continue
+    if (x.id) { m[`${b}/${id}/nome`] = x.nome.trim(); m[`${b}/${id}/ativo`] = x.ativo }
+    else m[`${b}/${id}`] = { nome: x.nome.trim(), ativo: x.ativo, criado_por: auth.currentUser?.uid ?? '', criado_em: Date.now() }
+  }
+  await update(ref(db), m)
 }
 /** B2-23/24: o Time ADM cria setor no órgão (a chave é o nome normalizado, então não duplica). */
 export const chaveSetor = (nome: string) => nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
