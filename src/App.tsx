@@ -35,6 +35,8 @@ import { CaixasPin, JanelaSenha, cancelou, pedirSenha } from './PedirSenha'
 import { Assistente } from './Assistente'
 import { AREAS, ListaAreas, ProntoEPrevia, areaPeloNome, type AreaId } from './AreaSecretaria'
 import { NovoCliente } from './NovoCliente'
+import { SetoresCliente } from './SetoresCliente'
+import { LeitorDocumento } from './LeitorDocumento'
 import { IaDosApps } from './IaDosApps'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
@@ -237,8 +239,8 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 }
 
 /* ------------------------------------------------------------------ cartão do cliente */
-type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes' | 'formularios' | 'assistente'
-const ABAS_CLI: [Exclude<ModoCartao, ''>, string][] = [['convite', 'Convidar'], ['editar', 'Dados e área'], ['logo', 'Logo'], ['modulos', 'Módulos e situação'], ['formularios', 'Formulários'], ['telas', 'Telas padrão'], ['cnes', 'Unidades do CNES'], ['assistente', 'Assistente Claude'], ['apagar', 'Apagar']]
+type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes' | 'formularios' | 'assistente' | 'setores' | 'documento'
+const ABAS_CLI: [Exclude<ModoCartao, ''>, string][] = [['convite', 'Convidar'], ['editar', 'Dados e área'], ['logo', 'Logo'], ['modulos', 'Módulos e situação'], ['formularios', 'Formulários'], ['setores', 'Setores'], ['documento', 'Ler documento (IA)'], ['telas', 'Telas padrão'], ['cnes', 'Unidades do CNES'], ['assistente', 'Assistente Claude'], ['apagar', 'Apagar']]
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
   // B1-08: área do cliente no Time em Campo ("saude" mostra o botão das unidades do CNES)
@@ -280,12 +282,14 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
       {/* dono 07/12: uma fileira só com tudo que se edita no cliente (antes eram 5 fileiras soltas) */}
       <div className="cli-abas" role="tablist">
         {c.status === 'suspenso' && <button className="reativar" disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>Reativar</button>}
-        {ABAS_CLI.filter(([k]) => k !== 'convite' || c.status !== 'suspenso').filter(([k]) => k !== 'telas' || c.modulos.nosso_time).filter(([k]) => k !== 'cnes' || (c.modulos.inspecao && ehClienteSaude(c, areaOp)))
-          .filter(([k]) => k !== 'formularios' || (c.modulos.inspecao && !c.gabinete)).filter(([k]) => k !== 'assistente' || ehDono(auth.currentUser))
+        {ABAS_CLI.filter(([k]) => k !== 'convite' || c.status !== 'suspenso').filter(([k]) => (k !== 'telas' && k !== 'setores') || c.modulos.nosso_time).filter(([k]) => k !== 'cnes' || (c.modulos.inspecao && ehClienteSaude(c, areaOp)))
+          .filter(([k]) => k !== 'formularios' || (c.modulos.inspecao && !c.gabinete)).filter(([k]) => (k !== 'assistente' && k !== 'documento') || ehDono(auth.currentUser)).filter(([k]) => k !== 'documento' || !c.gabinete)
           .map(([k, t]) => <button key={k} role="tab" aria-selected={modo === k} className={(modo === k ? 'on ' : '') + (k === 'apagar' ? 'suspender' : k === 'assistente' ? 'as-abrir' : k === 'convite' ? 'primario' : '')} onClick={() => setModo(modo === k ? '' : k)}>{t}</button>)}
       </div>
       {modo === 'telas' && <TelasPadrao c={c} todos={todos} confirmarPin={confirmarPin} />}
       {modo === 'cnes' && <UnidadesCnes c={c} />}
+      {modo === 'setores' && <SetoresCliente c={c} />}
+      {modo === 'documento' && <LeitorDocumento c={c} />}
       {modo === 'formularios' && <FormulariosCliente c={c} />}
       {modo === 'assistente' && <Assistente c={c} todos={todos} fechar={() => setModo('')} aoMudar={aoMudar} />}
       {modo === 'editar' && (

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onValue, ref, remove, set } from 'firebase/database'
-import { db, limpo, type Cliente } from './lib'
+import { auth, db, ehDono, limpo, type Cliente } from './lib'
+import { chamar } from './Assistente'
 import { cancelou, pedirSenha } from './PedirSenha'
 import { CATALOGO, formulariosDaArea, type ModeloFormulario, type Pergunta, type TipoPergunta } from './formulariosCatalogo'
 
@@ -91,6 +92,7 @@ export function FormulariosCliente({ c }: { c: Cliente }) {
   const caminhoF = (id: string) => ref(db, `orgaos/${c.id}/formularios_modelos/${id}`)
   const [novo, setNovo] = useState<ModeloFormulario | null>(null)
   const [colar, setColar] = useState('')
+  const [fab, setFab] = useState('')
   const [erro, setErro] = useState(''); const [aviso, setAviso] = useState(''); const [ocupado, setOcupado] = useState(false)
   const comecar = (perguntas: Pergunta[] = []) => setNovo({ id: '', nome: '', area: 'todas', cor: CORES[lista.length % CORES.length], local: 'endereco', foto: 'obrigatoria', perguntas })
   const mudarP = (i: number, p: Partial<Pergunta>) => novo && setNovo({ ...novo, perguntas: novo.perguntas.map((x, j) => (j === i ? { ...x, ...p } : x)) })
@@ -162,6 +164,24 @@ export function FormulariosCliente({ c }: { c: Cliente }) {
           </span>
         </div>
       ))}
+      {ehDono(auth.currentUser) && <>
+        {/* IA Extra 7: Fábrica de Secretarias e Modelos. Nome da pasta + uma frase; a IA monta e o ADM edita antes de salvar. */}
+        <p className="rot">Fábrica de formulários (IA)</p>
+        <div className="linha quebra">
+          <input className="largo" value={fab} onChange={(e) => setFab(e.target.value)} placeholder="Ex.: Defesa Civil: fiscaliza áreas de risco e encostas" />
+          <button className="as-abrir" disabled={ocupado || fab.trim().length < 3} onClick={async () => {
+            setErro(''); setAviso(''); setOcupado(true)
+            try {
+              const j = await chamar({ tipo: 'fabrica', pedido: fab.trim() })
+              const f = j.formulario as (Omit<ModeloFormulario, 'id' | 'area' | 'cor' | 'perguntas'> & { perguntas: Omit<Pergunta, 'id'>[] }) | null
+              if (!f) { setAviso(String(j.texto || 'O assistente não montou o formulário.')); return }
+              setNovo({ id: '', nome: f.nome, descricao: f.descricao, area: 'todas', cor: CORES[lista.length % CORES.length], local: f.local, foto: f.foto,
+                perguntas: f.perguntas.map((p, i) => ({ id: 'p' + (i + 1), texto: p.texto, tipo: p.tipo, ...(p.opcoes?.length ? { opcoes: p.opcoes } : {}), ...(p.ruim?.length ? { ruim: p.ruim } : {}), ...(p.indice ? { indice: true } : {}), ...(p.opcional ? { opcional: true } : {}) })) })
+              setAviso(String(j.texto || '') + ' Confira, mude o que quiser e salve.')
+            } catch (x) { setErro((x as Error).message) } finally { setOcupado(false) }
+          }}>{ocupado ? 'Montando…' : 'Montar com IA'}</button>
+        </div>
+      </>}
       <p className="rot">Criar formulário</p>
       <textarea className="largo" rows={5} value={colar} onChange={(e) => setColar(e.target.value)} placeholder={'Cole aqui a lista de perguntas, uma por linha. Exemplos:\nO local estava limpo?\nCondição do banheiro: Bom / Regular / Ruim\nQuantas pessoas atendidas'} />
       <div className="linha quebra">
@@ -173,7 +193,7 @@ export function FormulariosCliente({ c }: { c: Cliente }) {
         }} /></label>
         <button onClick={() => comecar()}>Digitar do zero</button>
       </div>
-      {ocupado && <p className="dica">Lendo o PDF…</p>}
+      {ocupado && <p className="dica">{fab ? 'Montando…' : 'Lendo o PDF…'}</p>}
       {aviso && <p className="ok">{aviso}</p>}
       {erro && <p className="erro">{erro}</p>}
     </div>

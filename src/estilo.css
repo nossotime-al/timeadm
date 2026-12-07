@@ -340,3 +340,11 @@ header .titulo b{white-space:nowrap}
 .nc-ele { background: rgba(127, 127, 127, .12); }
 .cli-abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .cli-abas button { flex: 0 1 auto; padding: .45rem .75rem; }
+.ld { display: grid; gap: 8px; }
+.ld textarea { width: 100%; box-sizing: border-box; }
+.ld-tabela { overflow-x: auto; max-height: 420px; border: 1px solid var(--linha, #d6dde6); border-radius: 8px; }
+.ld-tabela table { border-collapse: collapse; min-width: 760px; width: 100%; font-size: .9rem; }
+.ld-tabela th { position: sticky; top: 0; background: var(--fundo, #fff); text-align: left; padding: 4px 6px; }
+.ld-tabela td { padding: 2px 4px; border-top: 1px solid var(--linha, #e3e8ee); }
+.ld-tabela td input:not([type="checkbox"]) { width: 100%; min-width: 90px; padding: .3rem .4rem; }
+.ld-tabela tr.off { opacity: .45; }
