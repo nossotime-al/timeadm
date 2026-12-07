@@ -5,7 +5,7 @@ import { cancelou, pedirSenha } from './PedirSenha'
 import { formulariosDaArea, type ModeloFormulario, type Pergunta, type TipoPergunta } from './formulariosCatalogo'
 
 /*
- * B3-04 (dono 07/12): formulários das equipes do Time Operação, um por assunto.
+ * B3-04 (dono 07/12): formulários das equipes do Time em Campo, um por assunto.
  * - Liberar para cada pessoa: no convite e em Pessoas > Editar acesso (orgaos/{org}/usuarios/{uid}/formularios).
  * - Formulário próprio do cliente: colar lista, anexar PDF (o texto vira perguntas, sem IA) ou digitar.
  *   Fica em orgaos/{org}/formularios_modelos/{id}. Sem IA nesses formulários por enquanto (pedido do dono).

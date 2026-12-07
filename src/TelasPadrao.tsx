@@ -17,7 +17,7 @@ const COLS: [string, string][] = [['resumo', 'Coluna 1 · Resumo'], ['meio', 'Co
 const BLOCOS: Record<string, [string, string]> = {
   topo: ['resumo', 'Topo do painel (números do dia)'], radar: ['resumo', 'Radar de atrasados'], pedidos: ['resumo', 'Pedidos de outras secretarias'],
   convocacoes: ['resumo', 'Convocações de reunião'], lista: ['meio', 'Meus comandos e monitoramentos'], equipe: ['meio', 'Chamados da equipe'],
-  lado: ['lado', 'Agenda, online e obras'], operacao: ['lado', 'Chamados das unidades (Time Operação)'], inspecao: ['lado', 'Inspeções das unidades'], blocos: ['lado', 'Meus blocos (câmeras e links)'],
+  lado: ['lado', 'Agenda, online e obras'], operacao: ['lado', 'Chamados das unidades (Time em Campo)'], inspecao: ['lado', 'Inspeções das unidades'], blocos: ['lado', 'Meus blocos (câmeras e links)'],
 }
 const TIPOS: [TipoFx, string][] = [['secretaria', 'Resumo'], ['chamados', 'Chamados'], ['inspecoes', 'Inspeções']]
 

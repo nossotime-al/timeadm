@@ -1,10 +1,10 @@
 /*
- * Identidade usada no PDF da inspeção gerado pelo Time ADM. Mesmo formato do modelo.config.json do Time Operação,
+ * Identidade usada no PDF da inspeção gerado pelo Time ADM. Mesmo formato do modelo.config.json do Time em Campo,
  * mas preenchida com os dados do cliente escolhido antes de gerar (definirCliente).
  */
 export const CFG = {
   orgao: 'Prefeitura', orgao_logo_alt: '', cidade: '', uf: '', secretaria: 'Secretaria', vinculo: 'Secretaria', area: '',
-  titulo: 'Time Operação · Inspeção', nome_curto: 'Time Operação', rede: 'rede', unidade_tipo: 'unidade', cor: '#103656', site_url: '', chave_local: 'timeadm', ia_ativa: false,
+  titulo: 'Time em Campo · Inspeção', nome_curto: 'Time em Campo', rede: 'rede', unidade_tipo: 'unidade', cor: '#103656', site_url: '', chave_local: 'timeadm', ia_ativa: false,
   /** Logo do cliente (Time ADM). Vazio = PDF sem logo. */
   logo_url: '',
 }

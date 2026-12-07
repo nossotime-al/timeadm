@@ -1,4 +1,4 @@
-# Robô de plantão: a cada 30 minutos confere se os 3 sites estão no ar (e o redirecionamento do timefiscaliza.site).
+# Robô de plantão: a cada 30 minutos confere se os 3 sites estão no ar (e o redirecionamento do timefiscaliza.site e do timeoperacao.site).
 # Se algum cair, a execução falha e o GitHub manda e-mail para o dono.
 name: Vigia dos sites
 on:
@@ -12,7 +12,7 @@ jobs:
       - name: Conferir os sites
         run: |
           falhou=0
-          for url in https://timeoperacao.site/ https://nossotime.site/ https://timeadm.site/; do
+          for url in https://timeemcampo.site/ https://nossotime.site/ https://timeadm.site/; do
             ok=0
             for tentativa in 1 2 3; do
               cod=$(curl -sL -o /tmp/p.html -w '%{http_code}' --max-time 30 "$url" || echo 000)
@@ -27,9 +27,12 @@ jobs:
             if [ $ok = 1 ]; then echo "✅ $url no ar"; else echo "::error::❌ $url fora do ar (código $cod)"; falhou=1; fi
           done
           dest=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 30 http://timefiscaliza.site/ || true)
-          case "$dest" in *timeoperacao.site*) echo "✅ timefiscaliza.site redireciona";; *) echo "::warning::timefiscaliza.site não redirecionou (foi para: $dest)";; esac
+          case "$dest" in *timeoperacao.site*|*timeemcampo.site*) echo "✅ timefiscaliza.site redireciona";; *) echo "::warning::timefiscaliza.site não redirecionou (foi para: $dest)";; esac
+          # 07/12: o nome antigo timeoperacao.site leva para timeemcampo.site
+          dest=$(curl -sL -o /dev/null -w '%{url_effective}' --max-time 30 http://timeoperacao.site/ || true)
+          case "$dest" in *timeemcampo.site*) echo "✅ timeoperacao.site redireciona";; *) echo "::warning::timeoperacao.site não redirecionou (foi para: $dest)";; esac
           # vigia do DNS: os 3 domínios precisam apontar só para o GitHub Pages (se alguém mexer na GoDaddy, avisa)
-          for dom in timeoperacao.site nossotime.site timeadm.site; do
+          for dom in timeemcampo.site nossotime.site timeadm.site; do
             ips=$(dig +short A "$dom" | sort | tr '\n' ' ')
             fora=$(for ip in $ips; do case "$ip" in 185.199.108.153|185.199.109.153|185.199.110.153|185.199.111.153) ;; *) echo "$ip";; esac; done)
             if [ -z "$ips" ]; then echo "::error::❌ $dom sem endereço no DNS"; falhou=1

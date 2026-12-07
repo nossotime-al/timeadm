@@ -4,7 +4,7 @@ import { NIVEIS_CONVITE, auth, criarConvite, dadosEquipe, db, existeOrgao, limpo
 
 /*
  * Trazer os dados do sistema de origem "Vistoria Saúde Maceió" (vistoria-saude.github.io, banco Supabase)
- * para um cliente do ecossistema: orgaos/sms-maceio (Time Operação) e o mesmo órgão no Nosso Time.
+ * para um cliente do ecossistema: orgaos/sms-maceio (Time em Campo) e o mesmo órgão no Nosso Time.
  * É CÓPIA: nada é apagado nem alterado na origem (só leitura). Pode rodar de novo: continua de onde parou
  * e não duplica (cada vistoria e cada foto mantém o mesmo identificador).
  * A senha do sistema de origem é usada só nesta página, para entrar lá, e não é guardada.
@@ -114,14 +114,14 @@ export async function importarSaude(email: string, senha: string, passo: Passo):
     criado = { ...CLIENTE_SAUDE, criado_em: Date.now() }
     await salvarCliente(criado)
   }
-  // 2) o dono entra como ADM do Time Operação deste cliente (é o que libera gravar vistorias e relatórios)
+  // 2) o dono entra como ADM do Time em Campo deste cliente (é o que libera gravar vistorias e relatórios)
   const meu = await get(ref(db, O('usuarios', eu.uid)))
   if (!meu.exists()) await set(ref(db, O('usuarios', eu.uid)), {
     id: eu.uid, email: eu.email, name: eu.displayName || 'Dono', approved: true, ativo: true, role: 'adm_operacao',
     escopo_tela: 'ambos', modulos: { inspecao: true, abrir: true, resolver: true }, criado_em: Date.now(),
   })
 
-  await set(ref(db, O('config', 'area')), 'saude')   // o Time Operação passa a dizer "unidade de saúde" no lugar de "escola"
+  await set(ref(db, O('config', 'area')), 'saude')   // o Time em Campo passa a dizer "unidade de saúde" no lugar de "escola"
 
   // 3) unidades de saúde
   passo(`Copiando ${unidades.length} unidades…`)

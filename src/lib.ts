@@ -9,7 +9,7 @@ import { pedeSegundaEtapa, resolvedorDe } from './segundaEtapa'
 /*
  * Time ADM (timeadm.site): painel mestre do dono. Mesmo projeto Firebase dos outros apps (timeoperacao-eb6d2).
  * Só o e-mail do dono entra (as regras do banco também barram qualquer outro).
- * Cada cliente é um órgão do Time Operação: orgaos/{orgao_id}. O cadastro do Time ADM fica em timeadm/clientes.
+ * Cada cliente é um órgão do Time em Campo: orgaos/{orgao_id}. O cadastro do Time ADM fica em timeadm/clientes.
  * Zero IA: tudo é regra fixa.
  */
 const { _leia: _, ...config } = cfg
@@ -19,7 +19,7 @@ export const db = getDatabase(app)
 export const storage = getStorage(app)
 
 export const DONO = 'bene.jr84@gmail.com'
-export const SITE_OPERACAO = 'https://timeoperacao.site/'
+export const SITE_OPERACAO = 'https://timeemcampo.site/'
 export const SITE_NOSSOTIME = 'https://nossotime.site/'
 export const ehDono = (u: User | null) => Boolean(u && u.email === DONO && u.emailVerified)
 
@@ -41,8 +41,8 @@ export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, em
 /* --------------------------------------------------------------- modelos prontos (matrizes) */
 export type Modulo = 'inspecao' | 'chamados' | 'nosso_time'
 export const MODULOS: { id: Modulo; nome: string; site: string }[] = [
-  { id: 'inspecao', nome: 'Inspeção', site: 'timeoperacao.site' },
-  { id: 'chamados', nome: 'Chamados', site: 'timeoperacao.site' },
+  { id: 'inspecao', nome: 'Inspeção', site: 'timeemcampo.site' },
+  { id: 'chamados', nome: 'Chamados', site: 'timeemcampo.site' },
   { id: 'nosso_time', nome: 'Nosso Time', site: 'nossotime.site' },
 ]
 export type ModeloId = 'secretaria' | 'prefeitura' | 'governo'
@@ -65,7 +65,7 @@ export type Cliente = {
   gabinete?: boolean
   /** Código IBGE da cidade (7 números) ou do estado (2 números). Só quando o nome não basta para o motor de coleta achar sozinho. */
   ibge_codigo?: string
-  /** B3-01: área da secretaria (educacao, saude, infraestrutura): palavras, ambientes e cor no Time Operação. */
+  /** B3-01: área da secretaria (educacao, saude, infraestrutura): palavras, ambientes e cor no Time em Campo. */
   area?: 'educacao' | 'saude' | 'infraestrutura' | 'assistencia'
   /** Ambientes da vistoria editados na criação (sem isso, os padrão da área). */
   ambientes?: string[]
@@ -240,8 +240,8 @@ const caminhoConvites = (app: App, c: Pick<Cliente, 'id' | 'prefeitura'>) =>
 export type NivelConvite = { id: string; t: string; desc: string; dados: Record<string, unknown> }
 export const NIVEIS_CONVITE: Record<App, NivelConvite[]> = {
   op: [
-    { id: 'op-master', t: 'ADM master (1º ADM)', desc: 'Dono do Time Operação do cliente: cuida de tudo e convida os outros.', dados: { role: 'adm_operacao', escopo_tela: 'ambos', master: true } },
-    { id: 'op-adm', t: 'ADM', desc: 'Administra o Time Operação: escolas, acessos e convites.', dados: { role: 'adm_operacao', escopo_tela: 'ambos' } },
+    { id: 'op-master', t: 'ADM master (1º ADM)', desc: 'Dono do Time em Campo do cliente: cuida de tudo e convida os outros.', dados: { role: 'adm_operacao', escopo_tela: 'ambos', master: true } },
+    { id: 'op-adm', t: 'ADM', desc: 'Administra o Time em Campo: escolas, acessos e convites.', dados: { role: 'adm_operacao', escopo_tela: 'ambos' } },
     { id: 'op-equipe', t: 'Equipe', desc: 'Escolha o que a pessoa pode fazer: Inspeção, Abrir chamado, Resolver chamados (pode marcar mais de um).', dados: {} },
   ],
   // perfis fixos das secretarias (regra do dono 30/11, 01:13): Secretário, Gabinete do Secretário e Servidor
@@ -260,7 +260,7 @@ export const niveisGabinete = (c: Pick<Cliente, 'modelo'>): NivelConvite[] => {
     { id: 'nt-gabp', t: `Gabinete do ${ch}`, desc: `Equipe do gabinete do(a) ${ch.toLowerCase()}(a): vê todas as secretarias.`, dados: { tipo: 'gabinete_prefeito' } },
   ]
 }
-/** Permissões combináveis da equipe do Time Operação (orgaos/{org}/usuarios/{uid}/modulos). */
+/** Permissões combináveis da equipe do Time em Campo (orgaos/{org}/usuarios/{uid}/modulos). */
 export type ModulosEquipe = { inspecao: boolean; abrir: boolean; resolver: boolean }
 export const dadosEquipe = (m: ModulosEquipe) => ({
   modulos: m,
@@ -269,9 +269,9 @@ export const dadosEquipe = (m: ModulosEquipe) => ({
 })
 export const rotuloModulos = (m: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }) =>
   [m.inspecao && 'Inspeção', m.abrir && 'Abrir chamado', m.resolver && 'Resolver chamados'].filter(Boolean).join(' + ') || 'Equipe'
-/** Convite de ADM (master ou não) no Time Operação (op) ou no Nosso Time (nt). Uso único, vence em 72 h, pode ser revogado. */
+/** Convite de ADM (master ou não) no Time em Campo (op) ou no Nosso Time (nt). Uso único, vence em 72 h, pode ser revogado. */
 /**
- * Convite. No Nosso Time, `op` libera junto o Time Operação com o mesmo link (o Nosso Time cria o acesso de lá
+ * Convite. No Nosso Time, `op` libera junto o Time em Campo com o mesmo link (o Nosso Time cria o acesso de lá
  * ao aceitar: lê orgaos/{org}/convites/{mesmo hash}).
  */
 /**
@@ -394,7 +394,7 @@ export async function espacoUsado(c: Cliente, aoAndar?: (arquivos: number) => vo
   const nos = [`orgaos/${c.id}/inspecoes`, `orgaos/${c.id}/chamados`, `orgaos/${c.id}/unidades`, `orgaos/${c.id}/usuarios`]
   if (c.modulos.nosso_time) { const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`; nos.push(`${b}/itens`, `${b}/reunioes`, `${b}/membros`) }
   const snaps = await Promise.all(nos.map((p) => get(ref(db, p)).catch(() => null)))
-  const NOME_NO: Record<string, string> = { inspecoes: 'Inspeções', chamados: 'Chamados', unidades: 'Escolas', usuarios: 'Pessoas (Operação)', itens: 'Comandos e chamados', reunioes: 'Reuniões', membros: 'Pessoas (Nosso Time)' }
+  const NOME_NO: Record<string, string> = { inspecoes: 'Inspeções', chamados: 'Chamados', unidades: 'Escolas', usuarios: 'Pessoas (Time em Campo)', itens: 'Comandos e chamados', reunioes: 'Reuniões', membros: 'Pessoas (Nosso Time)' }
   const porNo = nos.map((p, k) => ({ nome: NOME_NO[p.split('/').pop()!] ?? p, bytes: snaps[k]?.exists() ? new Blob([JSON.stringify(snaps[k]!.val())]).size : 0 })).sort((a, b) => b.bytes - a.bytes)
   const banco = porNo.reduce((n, x) => n + x.bytes, 0)
   return { bytes, arquivos, banco, parcial: parou, porPasta, porNo }
@@ -452,7 +452,7 @@ export async function presencaDoCliente(c: Cliente): Promise<Record<string, Pres
 /** "online" só vale se foi visto nos últimos 5 minutos (protege contra app fechado sem avisar). */
 export const estaOnline = (p?: Presenca) => Boolean(p?.online && (p.visto_em ?? 0) > Date.now() - 5 * 60e3)
 
-/** Chamados das escolas (Time Operação): tudo, com fotos antes/depois, relato, histórico e reincidências. */
+/** Chamados das escolas (Time em Campo): tudo, com fotos antes/depois, relato, histórico e reincidências. */
 export type FotoOp = { url: string; em?: number; lat?: number; lng?: number }
 export type EventoOp = { em: number; nome: string; acao: string; texto?: string }
 export type ChamadoOp = {
@@ -470,7 +470,7 @@ export async function chamadosDoCliente(orgao: string): Promise<ChamadoOp[]> {
   }).sort((a, b) => b.aberto_em - a.aberto_em)
 }
 
-/** Inspeções (Time Operação): ambientes com situação, descrição, ocorrências e fotos; observações; PDF. */
+/** Inspeções (Time em Campo): ambientes com situação, descrição, ocorrências e fotos; observações; PDF. */
 export type FotoInsp = { id: string; caption?: string; room?: string; drive?: string; tirada_em?: string; lat?: number; lng?: number }
 export type AmbienteInsp = { id: string; name: string; situacao?: string; descricao?: string; categoria_problema?: string; findings?: { item: string; issue: string; action: string; priority: string }[] }
 export type InspecaoOp = {
@@ -495,7 +495,7 @@ export async function inspecoesDoCliente(orgao: string): Promise<InspecaoOp[]> {
 }
 
 /**
- * B2-01: dados completos de uma inspeção para o Time ADM montar o PDF (mesmo modelo do Time Operação).
+ * B2-01: dados completos de uma inspeção para o Time ADM montar o PDF (mesmo modelo do Time em Campo).
  * Lê a inspeção, a unidade e a identidade do órgão (nome, área e cidade).
  */
 export async function inspecaoParaPdf(orgao: string, id: string) {
@@ -542,7 +542,7 @@ export async function pendenciasDoCliente(orgao: string): Promise<{ id: string; 
   return Object.entries((s?.val() ?? {}) as Record<string, object>).map(([id, x]) => ({ id, ...(x as object) }))
 }
 
-/** Lixeira (30 dias) do Time Operação: só título e quem excluiu. */
+/** Lixeira (30 dias) do Time em Campo: só título e quem excluiu. */
 export type ItemLixeira = { id: string; titulo: string; tipo: string; excluido_nome?: string; excluido_em: number }
 export async function lixeiraDoCliente(orgao: string): Promise<ItemLixeira[]> {
   const s = await get(ref(db, `orgaos/${orgao}/lixeira`)).catch(() => null)
@@ -645,14 +645,14 @@ export async function restaurarCliente(c: ClienteApagado): Promise<Cliente> {
   return n
 }
 
-/** Time Operação: mudar o que a pessoa pode fazer (ADM ou as 3 permissões). */
+/** Time em Campo: mudar o que a pessoa pode fazer (ADM ou as 3 permissões). */
 export async function editarPessoaOp(orgao: string, uid: string, adm: boolean, m: ModulosEquipe, formularios?: Record<string, boolean>) {
   const dados = adm ? { role: 'adm_operacao', escopo_tela: 'ambos', modulos: null } : dadosEquipe(m)
   await update(ref(db, `orgaos/${orgao}/usuarios/${uid}`), limpo({ ...dados, modulos: adm ? null : m }) as object)
-  // B3-04: formulários das equipes liberados para a pessoa (o ADM do Time Operação vê todos)
+  // B3-04: formulários das equipes liberados para a pessoa (o ADM do Time em Campo vê todos)
   if (formularios) await set(ref(db, `orgaos/${orgao}/usuarios/${uid}/formularios`), adm || !Object.keys(formularios).length ? null : formularios)
 }
-/** Time Operação: tira a pessoa do cliente (guarda uma cópia em timeadm/pessoas_apagadas). A conta de login continua existindo, mas sem acesso. */
+/** Time em Campo: tira a pessoa do cliente (guarda uma cópia em timeadm/pessoas_apagadas). A conta de login continua existindo, mas sem acesso. */
 export async function apagarPessoaOp(orgao: string, uid: string) {
   const s = await get(ref(db, `orgaos/${orgao}/usuarios/${uid}`))
   await update(ref(db), limpo({
@@ -686,7 +686,7 @@ export async function criarSetorNT(c: Cliente, nome: string): Promise<{ id: stri
   if (!ja.exists()) await set(r, { nome: nome.trim(), criado_por: auth.currentUser?.uid ?? '', criado_em: Date.now() })
   return { id, nome: (ja.val() as { nome?: string } | null)?.nome ?? nome.trim() }
 }
-/** Dá acesso ao Nosso Time a quem já tem conta (ex.: estava só no Time Operação). Sem convite: o dono escolhe o perfil aqui. */
+/** Dá acesso ao Nosso Time a quem já tem conta (ex.: estava só no Time em Campo). Sem convite: o dono escolhe o perfil aqui. */
 export async function darAcessoNT(c: Cliente, p: { uid: string; nome: string; email?: string }, tipo: string, adm: boolean, setor: { id: string; nome: string }) {
   const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
   await update(ref(db), limpo({
@@ -696,7 +696,7 @@ export async function darAcessoNT(c: Cliente, p: { uid: string; nome: string; em
     ...marcaGabinete(c, p.uid, tipo, true),
   }))
 }
-/** Dá acesso ao Time Operação a quem já tem conta (ex.: estava só no Nosso Time). Se a pessoa já é de outro cliente lá, avisa. */
+/** Dá acesso ao Time em Campo a quem já tem conta (ex.: estava só no Nosso Time). Se a pessoa já é de outro cliente lá, avisa. */
 export async function darAcessoOp(c: Cliente, p: { uid: string; nome: string; email?: string }, adm: boolean, m: ModulosEquipe, formularios?: Record<string, boolean>): Promise<string | null> {
   const ja = await get(ref(db, `usuarios_orgao/${p.uid}`)).catch(() => null)
   const outro = ja?.exists() && ja.val() !== c.id ? String(ja.val()) : null

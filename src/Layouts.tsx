@@ -27,7 +27,7 @@ export function SeletorLayout({ atual, trocar }: { atual: LayoutAdm; trocar: (l:
 const COR: Record<Status, string> = { ativo: '#4fe3a1', implantando: '#F2C25B', suspenso: '#ff7b7b' }
 const NOME: Record<Status, string> = { ativo: 'ativo', implantando: 'implantando', suspenso: 'suspenso' }
 const sigla = (n: string) => n.replace(/^(secretaria|gabinete)\s+(de\s+|do\s+|da\s+|municipal\s+)?/i, '').split(/\s+/).filter((p) => p.length > 2).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || n.slice(0, 2).toUpperCase()
-const modulos = (c: Cliente) => [c.modulos?.nosso_time && 'Nosso Time', (c.modulos?.inspecao || c.modulos?.chamados) && 'Operação'].filter(Boolean).join(' + ') || 'sem módulo'
+const modulos = (c: Cliente) => [c.modulos?.nosso_time && 'Nosso Time', (c.modulos?.inspecao || c.modulos?.chamados) && 'Time em Campo'].filter(Boolean).join(' + ') || 'sem módulo'
 const contar = (cl: Cliente[]) => ({ ativo: cl.filter((c) => c.status === 'ativo').length, implantando: cl.filter((c) => c.status === 'implantando').length, suspenso: cl.filter((c) => c.status === 'suspenso').length })
 
 /* ▦ Bento Neon: grade de blocos coloridos com números grandes */

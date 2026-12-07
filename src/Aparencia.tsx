@@ -1,5 +1,5 @@
 /*
- * Aparências do Time ADM (29/11/2026), iguais às do Nosso Time e do Time Operação:
+ * Aparências do Time ADM (29/11/2026), iguais às do Nosso Time e do Time em Campo:
  * Noite premium (padrão) e Cartão premium; o Briefing saiu (dono, 29/11). A terceira opção espera a referência de cor do dono.
  * A escolha fica neste aparelho.
  */

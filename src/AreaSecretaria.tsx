@@ -4,7 +4,7 @@ import { useState } from 'react'
  * B3-01 (dono 06/12, Modelo B: lista + prévia do app). Ao criar uma secretaria, o Time ADM escolhe a área
  * e ela já nasce pronta: palavras do app (escola / unidade de saúde / prédio público), ambientes da vistoria
  * (dá para editar), cor da área e os mesmos perfis, telas, inspeção, chamados, PDF e cartões do painel.
- * Grava orgaos/{id}/config/area e, se editados, config/ambientes (o Time Operação lê em src/lib/termos.ts).
+ * Grava orgaos/{id}/config/area e, se editados, config/ambientes (o Time em Campo lê em src/lib/termos.ts).
  */
 export type AreaId = 'educacao' | 'saude' | 'infraestrutura' | 'assistencia'
 export const AREAS: { id: AreaId; nome: string; sub: string; unidades: string; unidade: string; codigo: string; cor: string; corClara: string; ambientes: string[]; d: string }[] = [
@@ -39,7 +39,7 @@ export function ListaAreas({ area, escolher }: { area: AreaId; escolher: (a: Are
   )
 }
 
-/** Meio e direita do Modelo B: o que vem pronto, ambientes (editáveis) e a prévia do Time Operação no celular. */
+/** Meio e direita do Modelo B: o que vem pronto, ambientes (editáveis) e a prévia do Time em Campo no celular. */
 export function ProntoEPrevia({ area, ambientes, mudar, marca, temNT }: { area: AreaId; ambientes: string[]; mudar: (l: string[]) => void; marca: string; temNT: boolean }) {
   const a = AREAS.find((x) => x.id === area)!
   const [novo, setNovo] = useState('')
@@ -61,7 +61,7 @@ export function ProntoEPrevia({ area, ambientes, mudar, marca, temNT }: { area: 
         <p>{area === 'educacao' ? <>"escola" e código INEP</> : <>"escola" vira <b style={{ color: a.cor }}>"{a.unidade}"</b>{area === 'saude' ? ' e INEP vira CNES' : ''}</>} · cor da área: <b style={{ color: a.cor }}>{area === 'educacao' ? 'azul' : area === 'saude' ? 'verde' : 'laranja'}</b></p>
       </div>
       <div className="ar-previa" aria-hidden="true">
-        <p className="rot">Prévia · Time Operação</p>
+        <p className="rot">Prévia · Time em Campo</p>
         <div className="ar-tel">
           <div className="ar-topo" style={{ background: a.cor }}>nossotime. · {marca || a.nome}</div>
           <div className="ar-q"><b>{a.unidades}</b><small>cadastrados pelo ADM</small></div>

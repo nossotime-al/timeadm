@@ -4,7 +4,7 @@ import { get, onValue, ref, update } from 'firebase/database'
 import { db, instituicaoDe, limpo, type Cliente } from './lib'
 
 /*
- * B1-08: unidades de saúde do CNES entram na lista de inspeção do Time Operação (orgaos/{cliente}/unidades).
+ * B1-08: unidades de saúde do CNES entram na lista de inspeção do Time em Campo (orgaos/{cliente}/unidades).
  * O robô da coleta (functions/cnes.js no repo nossotime) guarda a rede da cidade em
  * instituicoes_extensoes/{inst}/indicadores/cnes. Aqui o ADM confere e confirma.
  * Regras: nada que já existe é apagado nem mudado; não duplica (mesmo código CNES, ou mesmo nome);
@@ -17,7 +17,7 @@ const sem = (t = '') => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowe
   .replace(/\b(unidade|de|da|do|saude|ubs|usf|us|basica|familia|posto|centro|ds|ii|i)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim()
 const codigo = (c?: string) => (c || '').replace(/\D/g, '').padStart(7, '0')
 
-/** Cliente de Saúde: área marcada no Time Operação ou "saúde" no nome. */
+/** Cliente de Saúde: área marcada no Time em Campo ou "saúde" no nome. */
 export function ehClienteSaude(c: Cliente, area?: string | null) {
   return area === 'saude' || /sa[uú]de|\bsms\b|sesau|semsa/i.test(c.nome)
 }
