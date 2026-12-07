@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { onValue, ref, remove, set } from 'firebase/database'
 import { db, limpo, type Cliente } from './lib'
 import { cancelou, pedirSenha } from './PedirSenha'
-import { formulariosDaArea, type ModeloFormulario, type Pergunta, type TipoPergunta } from './formulariosCatalogo'
+import { CATALOGO, formulariosDaArea, type ModeloFormulario, type Pergunta, type TipoPergunta } from './formulariosCatalogo'
 
 /*
  * B3-04 (dono 07/12): formulários das equipes do Time em Campo, um por assunto.
@@ -10,12 +10,12 @@ import { formulariosDaArea, type ModeloFormulario, type Pergunta, type TipoPergu
  * - Formulário próprio do cliente: colar lista, anexar PDF (o texto vira perguntas, sem IA) ou digitar.
  *   Fica em orgaos/{org}/formularios_modelos/{id}. Sem IA nesses formulários por enquanto (pedido do dono).
  */
-export function useFormularios(c: Cliente) {
+export function useFormularios(c: Cliente, comOcultos = false) {
   const [proprios, setProprios] = useState<ModeloFormulario[]>([])
   useEffect(() => onValue(ref(db, `orgaos/${c.id}/formularios_modelos`), (s) => {
     setProprios(Object.entries((s.val() ?? {}) as Record<string, ModeloFormulario>).map(([id, f]) => ({ ...f, id })))
   }, () => setProprios([])), [c.id])
-  return formulariosDaArea(c.area, proprios)
+  return formulariosDaArea(c.area, proprios, comOcultos)
 }
 
 /** Caixinhas dos formulários (convite e Editar acesso). */
@@ -36,6 +36,7 @@ export function EscolherFormularios({ c, valor, mudar }: { c: Cliente; valor: Re
 }
 
 /* ------------------------------------------------------------------ montar perguntas a partir de texto */
+const ehPronto = (id: string) => CATALOGO.some((f) => f.id === id)
 const slug = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'p'
 
 /** Cada linha vira uma pergunta. "Pergunta?" = Sim/Não; "Pergunta: A / B / C" = escolha; "quantos/quantidade/número" = número. */
@@ -80,7 +81,14 @@ const CORES = ['#0f6b4f', '#1d4ed8', '#7c3aed', '#b45309', '#c2620a', '#0891b2',
 
 /** Tela do cliente: formulários prontos da área + próprios; criar por colar lista, PDF ou digitar. */
 export function FormulariosCliente({ c }: { c: Cliente }) {
-  const lista = useFormularios(c)
+  const lista = useFormularios(c, true)
+  /** dono 07/12: tudo é editável. Pronto editado = cópia do cliente com o mesmo id; tirar = oculto; voltar = apagar a cópia. */
+  const mexer = async (motivo: string, f: () => Promise<void>) => {
+    setErro(''); setAviso('')
+    try { await pedirSenha(motivo) } catch (x) { if (!cancelou(x)) setErro((x as Error).message); return }
+    try { await f() } catch (x) { setErro((x as Error).message) }
+  }
+  const caminhoF = (id: string) => ref(db, `orgaos/${c.id}/formularios_modelos/${id}`)
   const [novo, setNovo] = useState<ModeloFormulario | null>(null)
   const [colar, setColar] = useState('')
   const [erro, setErro] = useState(''); const [aviso, setAviso] = useState(''); const [ocupado, setOcupado] = useState(false)
@@ -97,8 +105,8 @@ export function FormulariosCliente({ c }: { c: Cliente }) {
     setOcupado(true); setErro('')
     try {
       const id = novo.id || `p_${slug(novo.nome)}_${Date.now().toString(36)}`
-      const { proprio: _p, ...sem } = novo
-      await set(ref(db, `orgaos/${c.id}/formularios_modelos/${id}`), limpo({ ...sem, id, area: 'todas', criado_em: novo.criado_em ?? Date.now() }))
+      const { proprio: _p, editado: _e, oculto: _o, ...sem } = novo
+      await set(ref(db, `orgaos/${c.id}/formularios_modelos/${id}`), limpo({ ...sem, id, area: ehPronto(id) ? novo.area : 'todas', criado_em: novo.criado_em ?? Date.now() }))
       setNovo(null); setColar(''); setAviso('Formulário salvo. Agora libere para as pessoas em Pessoas > Editar acesso, ou no convite.')
     } catch (x) { setErro(String((x as Error).message)) } finally { setOcupado(false) }
   }
@@ -141,9 +149,17 @@ export function FormulariosCliente({ c }: { c: Cliente }) {
     <div className="sub forms-cliente">
       <p className="dica">Formulários das equipes técnicas (trabalho de campo que não é a vistoria do prédio). Cada um é um assunto e só aparece para quem for liberado.</p>
       {lista.map((f) => (
-        <div key={f.id} className="forms-item" style={{ borderLeftColor: f.cor }}>
-          <span><b>{f.nome}</b><small>{f.perguntas.length} perguntas · {f.local === 'unidade' ? 'numa unidade' : 'num endereço'} · {f.foto === 'opcional' ? 'foto se quiser' : 'foto obrigatória'}{f.proprio ? ' · próprio' : ' · pronto'}</small></span>
-          {f.proprio && <span className="linha"><button className="quieto" onClick={() => setNovo(f)}>Editar</button><button className="quieto" onClick={() => { if (confirm(`Apagar o formulário "${f.nome}"? As respostas já enviadas continuam guardadas.`)) void pedirSenha(`Apagar o formulário "${f.nome}" de ${c.nome}.`).then(() => remove(ref(db, `orgaos/${c.id}/formularios_modelos/${f.id}`))).catch((x) => { if (!cancelou(x)) setErro((x as Error).message) }) }}>Apagar</button></span>}
+        <div key={f.id} className={'forms-item' + (f.oculto ? ' forms-oculto' : '')} style={{ borderLeftColor: f.cor }}>
+          <span><b>{f.nome}</b><small>{f.perguntas.length} perguntas · {f.local === 'unidade' ? 'numa unidade' : 'num endereço'} · {f.foto === 'opcional' ? 'foto se quiser' : 'foto obrigatória'}{f.proprio ? ' · próprio' : f.oculto ? ' · tirado deste cliente' : f.editado ? ' · pronto, editado' : ' · pronto'}</small></span>
+          <span className="linha">
+            {f.oculto
+              ? <button className="quieto" onClick={() => void mexer(`Voltar o formulário "${f.nome}" para ${c.nome}.`, () => remove(caminhoF(f.id)))}>Voltar a usar</button>
+              : <>
+                <button className="quieto" onClick={() => setNovo({ ...f })}>Editar</button>
+                {f.editado && <button className="quieto" onClick={() => { if (confirm(`Voltar "${f.nome}" ao original pronto? As mudanças deste cliente saem.`)) void mexer(`Voltar "${f.nome}" ao original em ${c.nome}.`, () => remove(caminhoF(f.id))) }}>Voltar ao original</button>}
+                <button className="quieto" onClick={() => { if (confirm(f.proprio ? `Apagar o formulário "${f.nome}"? As respostas já enviadas continuam guardadas.` : `Tirar "${f.nome}" de ${c.nome}? Some para a equipe; dá para voltar depois. As respostas continuam guardadas.`)) void mexer(f.proprio ? `Apagar o formulário "${f.nome}" de ${c.nome}.` : `Tirar o formulário "${f.nome}" de ${c.nome}.`, () => (f.proprio ? remove(caminhoF(f.id)) : set(caminhoF(f.id), { oculto: true, nome: f.nome, em: Date.now() }))) }}>{f.proprio ? 'Apagar' : 'Tirar'}</button>
+              </>}
+          </span>
         </div>
       ))}
       <p className="rot">Criar formulário</p>

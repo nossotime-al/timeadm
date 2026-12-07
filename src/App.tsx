@@ -1,4 +1,3 @@
-import { AREAS, ListaAreas, ProntoEPrevia, areaPeloNome, type AreaId } from './AreaSecretaria'
 import { Relatorios } from './Relatorios'
 import { BarraComando, type AcaoComando } from './BarraComando'
 import { ColunasFase } from './ColunasFase'
@@ -24,8 +23,8 @@ import { EntrarConviteAdm, EquipeAdm } from './EquipeAdm'
 import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
-  MODELOS, MODULOS, nomeDaMarca, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, garantirGabinete, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
-  ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, existeOrgao, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, slug, traduzirErro,
+  MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
+  ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
 } from './lib'
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
@@ -34,6 +33,8 @@ import { get, ref } from 'firebase/database'
 import { auth, db } from './lib'
 import { CaixasPin, JanelaSenha, cancelou, pedirSenha } from './PedirSenha'
 import { Assistente } from './Assistente'
+import { AREAS, ListaAreas, ProntoEPrevia, areaPeloNome, type AreaId } from './AreaSecretaria'
+import { NovoCliente } from './NovoCliente'
 import { IaDosApps } from './IaDosApps'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
@@ -72,7 +73,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'clientes' | 'aovivo' | 'convites' | 'modelos' | 'relatorios' | 'registro' | 'ia'
+type Aba = 'clientes' | 'aovivo' | 'convites' | 'relatorios' | 'registro' | 'ia'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -124,76 +125,6 @@ function Entrar({ usuario }: { usuario: User | null }) {
         }}>Esqueci a senha</button>
       </form>
     </main>
-  )
-}
-
-/* ------------------------------------------------------------------ novo cliente a partir de modelo */
-function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: ModeloId; prefeituras: string[]; fechar: (c?: Cliente) => void }) {
-  const [modelo, setModelo] = useState<ModeloId>(modeloInicial)
-  const [nome, setNome] = useState('')
-  const [prefeitura, setPrefeitura] = useState('')
-  const [id, setId] = useState('')
-  const [mexeuId, setMexeuId] = useState(false)
-  const [logo, setLogo] = useState<File | null>(null)
-  const [erro, setErro] = useState('')
-  const [ocupado, setOcupado] = useState(false)
-  const m = MODELOS.find((x) => x.id === modelo)!
-  const idFinal = mexeuId ? id : slug(nome)
-  const grupo = modelo === 'prefeitura' || modelo === 'governo'
-  // B3-01: área da secretaria (Modelo B); vem do nome até o ADM escolher
-  const [areaEsc, setAreaEsc] = useState<AreaId | null>(null)
-  const area = areaEsc ?? areaPeloNome(nome)
-  const [ambEd, setAmbEd] = useState<string[] | null>(null)
-  const padraoAmb = AREAS.find((x) => x.id === area)!.ambientes
-  const ambientes = ambEd ?? padraoAmb
-  return (
-    <section className="painel form novo-cliente">
-      <div className="linha"><h2>Novo cliente</h2><button className="quieto" onClick={() => fechar()}>✕</button></div>
-      <p className="rot">Modelo</p>
-      <div className="chips">{MODELOS.map((x) => (
-        <button key={x.id} disabled={!x.ativo} className={'chip' + (modelo === x.id ? ' on' : '')} onClick={() => setModelo(x.id)}>{x.nome}{!x.ativo && ' (futuro)'}</button>
-      ))}</div>
-      <p className="dica">{m.desc}</p>
-      {grupo && (
-        <>
-          <p className="rot">{modelo === 'governo' ? 'Governo' : 'Prefeitura'}</p>
-          <input value={prefeitura} onChange={(e) => setPrefeitura(e.target.value)} placeholder={modelo === 'governo' ? 'Ex.: Governo de Alagoas' : 'Ex.: Prefeitura de Maceió'} list="prefs" />
-          <datalist id="prefs">{prefeituras.map((p) => <option key={p} value={p} />)}</datalist>
-        </>
-      )}
-      <p className="rot">Área</p>
-      <ListaAreas area={area} escolher={(a) => { setAreaEsc(a); setAmbEd(null) }} />
-      <ProntoEPrevia area={area} ambientes={ambientes} mudar={setAmbEd} marca={grupo ? nomeDaMarca(prefeitura) : nomeDaMarca(nome)} temNT={m.modulos.includes('nosso_time')} />
-      <p className="rot">{grupo ? 'Secretaria / órgão' : 'Nome do cliente'}</p>
-      <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={modelo === 'governo' ? 'Ex.: Secretaria de Estado da Educação' : modelo === 'prefeitura' ? 'Ex.: Secretaria de Saúde de Maceió' : 'Ex.: SEMED Arapiraca'} />
-      <p className="rot">Endereço interno</p>
-      <input value={idFinal} onChange={(e) => { setMexeuId(true); setId(slug(e.target.value)) }} />
-      <p className="dica">Vai no link do convite (?orgao={idFinal || '…'}). Não muda depois.</p>
-      <p className="rot">Brasão / logo oficial</p>
-      <label className="botao">🖼️ {logo ? logo.name : 'Escolher imagem'}<input hidden type="file" accept="image/*" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} /></label>
-      {erro && <p className="erro">{erro}</p>}
-      <button className="primario" disabled={ocupado} onClick={async () => {
-        setErro('')
-        if (nome.trim().length < 3) return setErro('Escreva o nome.')
-        if (grupo && prefeitura.trim().length < 3) return setErro(modelo === 'governo' ? 'Escreva o governo.' : 'Escreva a prefeitura.')
-        if (idFinal.length < 3) return setErro('Endereço interno muito curto.')
-        try { await pedirSenha(`Criar o cliente ${nome.trim()}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
-        setOcupado(true)
-        try {
-          if (await existeOrgao(idFinal)) throw new Error('Já existe um cliente com esse endereço interno. Mude o nome ou o endereço.')
-          const c: Cliente = {
-            id: idFinal, nome: nome.trim(), modelo, status: 'implantando', criado_em: Date.now(),
-            modulos: Object.fromEntries(m.modulos.map((x) => [x, true])), prefeitura: grupo ? prefeitura.trim() : undefined,
-            area, cor: AREAS.find((x) => x.id === area)!.cor, ...(ambientes.join('|') !== padraoAmb.join('|') ? { ambientes } : {}),
-          }
-          if (logo) c.logo_url = await enviarLogo(c.id, logo)
-          await salvarCliente(c)
-          // prefeitura ou governo: cria junto o Gabinete do Prefeito (ou do Governador), se ainda não existir
-          await garantirGabinete(c, []).catch(() => undefined)
-          fechar(c)
-        } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
-      }}>{ocupado ? 'Criando…' : 'Criar cliente'}</button>
-    </section>
   )
 }
 
@@ -307,12 +238,20 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 
 /* ------------------------------------------------------------------ cartão do cliente */
 type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes' | 'formularios' | 'assistente'
+const ABAS_CLI: [Exclude<ModoCartao, ''>, string][] = [['convite', 'Convidar'], ['editar', 'Dados e área'], ['logo', 'Logo'], ['modulos', 'Módulos e situação'], ['formularios', 'Formulários'], ['telas', 'Telas padrão'], ['cnes', 'Unidades do CNES'], ['assistente', 'Assistente Claude'], ['apagar', 'Apagar']]
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
   // B1-08: área do cliente no Time em Campo ("saude" mostra o botão das unidades do CNES)
   const [areaOp, setAreaOp] = useState<string | null>(null)
   useEffect(() => { void get(ref(db, `orgaos/${c.id}/config/area`)).then((s) => setAreaOp(s.val() as string | null)).catch(() => undefined) }, [c.id])
   const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo, ibge: c.ibge_codigo ?? '' })
+  // dono 07/12: área e ambientes da vistoria também se editam depois de criado (lidos do órgão, que é o que o Time em Campo usa)
+  const [edArea, setEdArea] = useState<AreaId | null>(null)
+  const [edAmb, setEdAmb] = useState<string[] | null>(null)
+  useEffect(() => { if (modo === 'editar') void get(ref(db, `orgaos/${c.id}/config/ambientes`)).then((s) => setEdAmb((s.val() as string[] | null) ?? null)).catch(() => undefined) }, [modo, c.id])
+  const areaAtual: AreaId = edArea ?? ((areaOp as AreaId | null) || c.area || areaPeloNome(c.nome))
+  const ambPadrao = AREAS.find((x) => x.id === areaAtual)!.ambientes
+  const ambAtual = edAmb ?? ambPadrao
   const [senhaApagar, setSenhaApagar] = useState('')
   const [nomeApagar, setNomeApagar] = useState('')
   const [senhaSusp, setSenhaSusp] = useState<string | null>(null)
@@ -322,9 +261,9 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
   /** Dono 07/12: toda alteração grande no Time ADM pede a senha de 6 dígitos (a suspensão já pediu antes). */
   async function gravar(n: Cliente, motivo = `Salvar a alteração em ${c.nome}.`, jaConfirmou = false) {
     setErro('')
-    try { if (!jaConfirmou) await pedirSenha(motivo) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
+    try { if (!jaConfirmou) await pedirSenha(motivo) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return false }
     setOcupado(true)
-    try { await salvarCliente(n); aoMudar(n) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
+    try { await salvarCliente(n); aoMudar(n); return true } catch (x) { setErro(traduzirErro(x)); return false } finally { setOcupado(false) }
   }
   return (
     <article className="cartao-cli">
@@ -338,24 +277,16 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           <span className="mods">{MODULOS.filter((x) => c.modulos[x.id]).map((x) => <i key={x.id}>{x.nome}</i>)}</span>
         </div>
       </div>
-      <div className="acoes3">
-        {c.status === 'suspenso'
-          ? <button className="reativar" disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>▶️ Reativar</button>
-          : <button className={'primario' + (modo === 'convite' ? ' on' : '')} onClick={() => setModo(modo === 'convite' ? '' : 'convite')}>✉️ Convidar</button>}
-        <button className={modo === 'logo' ? 'on' : ''} onClick={() => setModo(modo === 'logo' ? '' : 'logo')}>🖼️ Logo</button>
-        <button className={modo === 'modulos' ? 'on' : ''} onClick={() => setModo(modo === 'modulos' ? '' : 'modulos')}>⚙️ Ajustes</button>
+      {/* dono 07/12: uma fileira só com tudo que se edita no cliente (antes eram 5 fileiras soltas) */}
+      <div className="cli-abas" role="tablist">
+        {c.status === 'suspenso' && <button className="reativar" disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>Reativar</button>}
+        {ABAS_CLI.filter(([k]) => k !== 'convite' || c.status !== 'suspenso').filter(([k]) => k !== 'telas' || c.modulos.nosso_time).filter(([k]) => k !== 'cnes' || (c.modulos.inspecao && ehClienteSaude(c, areaOp)))
+          .filter(([k]) => k !== 'formularios' || (c.modulos.inspecao && !c.gabinete)).filter(([k]) => k !== 'assistente' || ehDono(auth.currentUser))
+          .map(([k, t]) => <button key={k} role="tab" aria-selected={modo === k} className={(modo === k ? 'on ' : '') + (k === 'apagar' ? 'suspender' : k === 'assistente' ? 'as-abrir' : k === 'convite' ? 'primario' : '')} onClick={() => setModo(modo === k ? '' : k)}>{t}</button>)}
       </div>
-      <div className="acoes3 dois">
-        <button className={modo === 'editar' ? 'on' : ''} onClick={() => setModo(modo === 'editar' ? '' : 'editar')}>✏️ Editar dados</button>
-        <button className={'suspender' + (modo === 'apagar' ? ' on' : '')} onClick={() => setModo(modo === 'apagar' ? '' : 'apagar')}>🗑️ Apagar cliente</button>
-      </div>
-      {c.modulos.nosso_time && <div className="acoes3 dois"><button className={modo === 'telas' ? 'on' : ''} onClick={() => setModo(modo === 'telas' ? '' : 'telas')}>Telas padrão do painel</button></div>}
       {modo === 'telas' && <TelasPadrao c={c} todos={todos} confirmarPin={confirmarPin} />}
-      {c.modulos.inspecao && ehClienteSaude(c, areaOp) && <div className="acoes3 dois"><button className={modo === 'cnes' ? 'on' : ''} onClick={() => setModo(modo === 'cnes' ? '' : 'cnes')}>Unidades do CNES</button></div>}
       {modo === 'cnes' && <UnidadesCnes c={c} />}
-      {c.modulos.inspecao && !c.gabinete && <div className="acoes3 dois"><button className={modo === 'formularios' ? 'on' : ''} onClick={() => setModo(modo === 'formularios' ? '' : 'formularios')}>Formulários das equipes</button></div>}
       {modo === 'formularios' && <FormulariosCliente c={c} />}
-      {ehDono(auth.currentUser) && <div className="acoes3 dois"><button className={'as-abrir' + (modo === 'assistente' ? ' on' : '')} onClick={() => setModo('assistente')}>Assistente Claude · editar este cliente</button></div>}
       {modo === 'assistente' && <Assistente c={c} todos={todos} fechar={() => setModo('')} aoMudar={aoMudar} />}
       {modo === 'editar' && (
         <div className="sub">
@@ -369,13 +300,16 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           <p className="rot">Código IBGE ({ed.modelo === 'governo' ? 'estado' : ed.modelo === 'secretaria' ? 'cidade, ou estado se for secretaria estadual' : 'cidade'}, opcional)</p>
           <input value={ed.ibge} inputMode="numeric" maxLength={7} onChange={(e) => setEd({ ...ed, ibge: e.target.value.replace(/\D/g, '') })} placeholder={ed.modelo === 'governo' ? 'Ex.: Alagoas = 27' : ed.modelo === 'secretaria' ? 'Ex.: Maceió = 2704302 ou Alagoas = 27' : 'Ex.: Maceió = 2704302'} />
           <LugarIbge c={c} />
+          {!c.gabinete && <><p className="rot">Área da secretaria</p>
+          <ListaAreas area={areaAtual} escolher={(a) => { setEdArea(a); setEdAmb(null) }} />
+          <ProntoEPrevia area={areaAtual} ambientes={ambAtual} mudar={setEdAmb} marca={ed.marca} temNT={Boolean(c.modulos.nosso_time)} /></>}
           <LimiteIa c={c} />
           <p className="dica">O endereço interno ({c.id}) não muda, para os convites e links continuarem valendo.</p>
           <button className="primario" disabled={ocupado} onClick={() => {
             if (ed.nome.trim().length < 3) return setErro('Escreva o nome.')
             if (ed.modelo !== 'secretaria' && ed.prefeitura.trim().length < 3) return setErro('Escreva a prefeitura ou o governo.')
             if (ed.ibge && ![2, 7].includes(ed.ibge.length)) return setErro('O código IBGE tem 7 números (cidade) ou 2 (estado).')
-            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined, ibge_codigo: ed.ibge || undefined }).then(() => setModo(''))
+            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined, ibge_codigo: ed.ibge || undefined, ...(c.gabinete ? {} : { area: areaAtual, cor: AREAS.find((x) => x.id === areaAtual)!.cor, ambientes: ambAtual.join('|') === ambPadrao.join('|') ? [] : ambAtual }) }).then((ok) => { if (ok) { setModo(''); setAreaOp(areaAtual) } })
           }}>Salvar</button>
         </div>
       )}
@@ -398,9 +332,6 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
       {modo === 'logo' && (
         <div className="sub">
           <Logo c={c} grande />
-          <p className="rot">Nome junto da marca (o app instalado se chama "Nosso Time …")</p>
-          <div className="linha"><input defaultValue={marcaDe(c)} id={'marca-' + c.id} placeholder="Ex.: Maceió" />
-            <button disabled={ocupado} onClick={() => { const v = (document.getElementById('marca-' + c.id) as HTMLInputElement).value.trim(); if (v.length < 2) return setErro('Escreva o nome (ex.: Maceió).'); void gravar({ ...c, marca_nome: v }) }}>Salvar nome</button></div>
           <p className="dica">A logo é da prefeitura: vale para {todos.filter((x) => mesmaInstituicao(x, c)).length > 1 ? `as ${todos.filter((x) => mesmaInstituicao(x, c)).length} secretarias dela` : 'todas as secretarias dela'}. Ela aparece depois do login e vira o ícone do app no celular. A imagem é ajustada sozinha para 512x512.</p>
           <div className="linha">
             <label className="botao primario">🖼️ Trocar logo<input hidden type="file" accept="image/*" onChange={async (e) => {
@@ -501,27 +432,6 @@ function EquipeSaude({ r }: { r: Resultado }) {
       ))}
       <p className="dica">Os links vencem em 72 horas. Se alguém perder o prazo, toque em "Trazer dados" de novo: os links antigos são cancelados e saem novos só para quem ainda não entrou.</p>
     </div>
-  )
-}
-
-function Modelos({ usar, jaExiste, criado }: { usar: (m: ModeloId) => void; jaExiste: boolean; criado: (c: Cliente) => void }) {
-  return (
-    <>
-      <p className="secao">Modelos prontos</p>
-      <p className="dica">Cada modelo já vem com a estrutura pronta: perfis (ADM, inspetor, operador de chamados), ambientes da escola, categorias de problema e regra de reincidência. Toque para criar um cliente a partir dele.</p>
-      {MODELOS.map((m) => (
-        <article key={m.id} className={'cartao-cli' + (m.ativo ? '' : ' apagado')}>
-          <div className="cli-info">
-            <b>Modelo {m.numero} · {m.nome}</b>
-            <span className="dica">{m.desc}</span>
-            <span className="mods">{m.modulos.map((x) => <i key={x}>{MODULOS.find((y) => y.id === x)?.nome}</i>)}</span>
-          </div>
-          {m.ativo && <button className="primario" onClick={() => usar(m.id)}>Usar este modelo</button>}
-        </article>
-      ))}
-      <p className="secao">Trazer dados de outro sistema</p>
-      <TrazerSaude jaExiste={jaExiste} criado={criado} />
-    </>
   )
 }
 
@@ -661,14 +571,14 @@ export default function App() {
       { rotulo: 'Suspensos', numero: clientes.filter((c) => c.status === 'suspenso').length, cor: '#ff7b7b', texto: 'clientes com acesso pausado' },
     ])
   }
-  const NAV: [Aba, string, string][] = [['clientes', '', 'Clientes'], ['aovivo', '', 'Ao vivo'], ['convites', '', 'Convites'], ['modelos', '', 'Modelos'], ['relatorios', '', 'Relatórios'], ['registro', '', 'Registro'], ...(ehDono(usuario) ? [['ia', '', 'IA dos apps'] as [Aba, string, string]] : [])]
+  const NAV: [Aba, string, string][] = [['clientes', '', 'Clientes'], ['aovivo', '', 'Ao vivo'], ['convites', '', 'Convites'], ['relatorios', '', 'Relatórios'], ['registro', '', 'Registro'], ...(ehDono(usuario) ? [['ia', '', 'IA dos apps'] as [Aba, string, string]] : [])]
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
   const irPara = (cli: string, area: Area | null) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })) }
   const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
   const atualG = clientes?.find((c) => c.id === selG) ?? clientes?.[0]
   const abrirPorComando = (id: string) => { irPara(id, null); setNivel('cliente'); setNovo(null); setAba('clientes') }
-  const acaoComando = (a: AcaoComando) => { setNovo(null); if (a === 'novo') { setAba('clientes'); setNovo('secretaria') } else if (a === 'convidar') setAba('convites'); else setAba(a); window.scrollTo(0, 0) }
-  const torre = (grandeModo: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={grandeModo} soConteudo={grandeModo} aoEscolher={setSelG} aoArea={grandeModo ? setAreaG : undefined} novoCliente={() => setNovo('secretaria')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
+  const acaoComando = (a: AcaoComando) => { setNovo(null); if (a === 'novo' || a === 'modelos') { setAba('clientes'); setNovo('prefeitura') } else if (a === 'convidar') setAba('convites'); else setAba(a); window.scrollTo(0, 0) }
+  const torre = (grandeModo: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={grandeModo} soConteudo={grandeModo} aoEscolher={setSelG} aoArea={grandeModo ? setAreaG : undefined} novoCliente={() => setNovo('prefeitura')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
   const niveis = aba === 'clientes' && !novo && clientes && clientes.length > 0
   const telaGrande = grande && niveis
   const grupoAtual = grupoG || (atualG ? grupoDe(atualG) : '')
@@ -706,7 +616,7 @@ export default function App() {
       </header>
       <nav className="lateral">
         <div className="lateral-acoes">
-          <button className="primario" onClick={() => { setAba('clientes'); setNovo('secretaria') }}>＋ Novo cliente</button>
+          <button className="primario" onClick={() => { setAba('clientes'); setNovo('prefeitura') }}>＋ Novo cliente</button>
           <button className="quieto" onClick={() => { setNovo(null); setAba('convites') }}>✉️ Convidar pessoa</button>
         </div>
         {NAV.map(([a, , t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') setNovo(null); setAba(a) }}><i>{icone(a)}</i>{t}</button>)}
@@ -720,7 +630,7 @@ export default function App() {
             {aba === 'clientes' && !novo && clientes.length > 0 && layout === 'comando' && <BarraComando clientes={clientes} abrirCliente={abrirPorComando} acao={acaoComando} />}
             {aba === 'clientes' && !novo && clientes.length > 0 && (tela !== '3' || nivel === 'inicio') && (layout === 'bento' ? <Bento clientes={clientes} abrir={abrirPorComando} acao={acaoComando} /> : layout === 'orbita' ? <Orbita clientes={clientes} abrir={abrirPorComando} acao={acaoComando} /> : <><Insights clientes={clientes} abrir={abrirPorComando} /><ColunasFase clientes={clientes} abrir={abrirPorComando} /></>)}
             {aba === 'clientes' && (novo
-              ? <NovoCliente modeloInicial={novo} prefeituras={[...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]} fechar={(c) => { setNovo(null); if (c) { setClientes((l) => [...(l ?? []), c].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', c.id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
+              ? <NovoCliente modeloInicial={novo} clientes={clientes} fechar={(l) => { setNovo(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
               : (
                 <div className={'tg tg-' + tela}>
@@ -749,10 +659,10 @@ export default function App() {
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
             {aba === 'ia' && ehDono(usuario) && <IaDosApps clientes={clientes} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}
-            {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)}
-              criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />}
             {aba === 'convites' && <>{ehDono(usuario) && <EquipeAdm confirmarPin={confirmarPin} />}<Convites clientes={clientes} /></>}
             {aba === 'registro' && <><SenhaPin /><Registro abrir={focar} />
+              <p className="secao">Trazer dados de outro sistema</p>
+              <TrazerSaude jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)} criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />
               <Apagados restaurado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} /></>}
           </>
         )}

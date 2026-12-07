@@ -12,7 +12,7 @@ const ACOES: { id: AcaoComando; texto: string; palavras: string }[] = [
   { id: 'convidar', texto: '✉️ Convidar pessoa', palavras: 'convidar convite pessoa chamar' },
   { id: 'aovivo', texto: '● Ver quem está ao vivo', palavras: 'ao vivo online agora quem' },
   { id: 'relatorios', texto: '📊 Abrir relatórios', palavras: 'relatorio relatorios baixar exportar dados' },
-  { id: 'modelos', texto: '▦ Modelos de cliente', palavras: 'modelo modelos saude' },
+  { id: 'modelos', texto: '▦ Criar pelos modelos (prefeitura, governo, secretaria)', palavras: 'modelo modelos prefeitura governo' },
   { id: 'registro', texto: '🕘 Registro de mudanças', palavras: 'registro historico log mudancas' },
 ]
 
