@@ -1,3 +1,4 @@
+import { cancelou, pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { onValue, ref, set } from 'firebase/database'
 import { db, instituicaoDe, type Cliente } from './lib'
@@ -26,7 +27,9 @@ export function LimiteIa({ c }: { c: Cliente }) {
     const v = Number(valor.replace(',', '.'))
     if (!Number.isFinite(v) || v < 0 || v > 100000) return setMsg('Escreva um valor em reais, de 0 a 100.000.')
     setMsg('')
-    void set(ref(db, base + '/limite_reais'), Math.round(v * 100) / 100).then(() => setMsg('Limite salvo.'), () => setMsg('Não deu para salvar. Tente de novo.'))
+    void pedirSenha(`Mudar o limite de gasto com IA de ${c.nome}.`)
+      .then(() => set(ref(db, base + '/limite_reais'), Math.round(v * 100) / 100))
+      .then(() => setMsg('Limite salvo.'), (x) => { if (!cancelou(x)) setMsg('Não deu para salvar. Tente de novo.') })
   }
   return (
     <>

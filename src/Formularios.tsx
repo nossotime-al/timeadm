@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onValue, ref, remove, set } from 'firebase/database'
 import { db, limpo, type Cliente } from './lib'
+import { cancelou, pedirSenha } from './PedirSenha'
 import { formulariosDaArea, type ModeloFormulario, type Pergunta, type TipoPergunta } from './formulariosCatalogo'
 
 /*
@@ -92,6 +93,7 @@ export function FormulariosCliente({ c }: { c: Cliente }) {
     if (!novo.perguntas.length) return setErro('Coloque pelo menos uma pergunta.')
     const ruins = novo.perguntas.filter((p) => (p.tipo === 'escolha' || p.tipo === 'varias') && (p.opcoes?.length ?? 0) < 2)
     if (ruins.length) return setErro(`A pergunta "${ruins[0].texto}" precisa de pelo menos 2 opções.`)
+    try { await pedirSenha(`Salvar o formulário "${novo.nome.trim()}" em ${c.nome}.`) } catch (x) { if (!cancelou(x)) setErro((x as Error).message); return }
     setOcupado(true); setErro('')
     try {
       const id = novo.id || `p_${slug(novo.nome)}_${Date.now().toString(36)}`
@@ -141,7 +143,7 @@ export function FormulariosCliente({ c }: { c: Cliente }) {
       {lista.map((f) => (
         <div key={f.id} className="forms-item" style={{ borderLeftColor: f.cor }}>
           <span><b>{f.nome}</b><small>{f.perguntas.length} perguntas · {f.local === 'unidade' ? 'numa unidade' : 'num endereço'} · {f.foto === 'opcional' ? 'foto se quiser' : 'foto obrigatória'}{f.proprio ? ' · próprio' : ' · pronto'}</small></span>
-          {f.proprio && <span className="linha"><button className="quieto" onClick={() => setNovo(f)}>Editar</button><button className="quieto" onClick={() => { if (confirm(`Apagar o formulário "${f.nome}"? As respostas já enviadas continuam guardadas.`)) void remove(ref(db, `orgaos/${c.id}/formularios_modelos/${f.id}`)) }}>Apagar</button></span>}
+          {f.proprio && <span className="linha"><button className="quieto" onClick={() => setNovo(f)}>Editar</button><button className="quieto" onClick={() => { if (confirm(`Apagar o formulário "${f.nome}"? As respostas já enviadas continuam guardadas.`)) void pedirSenha(`Apagar o formulário "${f.nome}" de ${c.nome}.`).then(() => remove(ref(db, `orgaos/${c.id}/formularios_modelos/${f.id}`))).catch((x) => { if (!cancelou(x)) setErro((x as Error).message) }) }}>Apagar</button></span>}
         </div>
       ))}
       <p className="rot">Criar formulário</p>

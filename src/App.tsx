@@ -32,20 +32,11 @@ import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from '
 import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb } from './pin'
 import { get, ref } from 'firebase/database'
 import { auth, db } from './lib'
+import { CaixasPin, JanelaSenha, cancelou, pedirSenha } from './PedirSenha'
+import { Assistente } from './Assistente'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
 const confirmarPin = (pin: string) => confirmarPinDb(db, auth.currentUser?.uid ?? '', pin)
-
-/* Senha de 6 dígitos: 6 caixinhas (Modelo A, Caixinhas, escolhido pelo dono em 29/11). */
-function CaixasPin({ valor, onChange, disabled }: { valor: string; onChange: (v: string) => void; disabled?: boolean }) {
-  return (
-    <label className="caixas-pin">
-      <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={valor} disabled={disabled} aria-label="Senha de 6 dígitos"
-        onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
-      <span className="caixas-desenho" aria-hidden="true">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i < valor.length ? 'on' : i === valor.length ? 'cur' : ''}>{i < valor.length ? '•' : ''}</i>)}</span>
-    </label>
-  )
-}
 
 /* Cartão do perfil: criar a senha de 6 dígitos (aparece no topo até o dono criar). */
 function SenhaPin() {
@@ -185,6 +176,7 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
         if (nome.trim().length < 3) return setErro('Escreva o nome.')
         if (grupo && prefeitura.trim().length < 3) return setErro(modelo === 'governo' ? 'Escreva o governo.' : 'Escreva a prefeitura.')
         if (idFinal.length < 3) return setErro('Endereço interno muito curto.')
+        try { await pedirSenha(`Criar o cliente ${nome.trim()}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
         setOcupado(true)
         try {
           if (await existeOrgao(idFinal)) throw new Error('Já existe um cliente com esse endereço interno. Mude o nome ou o endereço.')
@@ -313,7 +305,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 }
 
 /* ------------------------------------------------------------------ cartão do cliente */
-type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes' | 'formularios'
+type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes' | 'formularios' | 'assistente'
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
   // B1-08: área do cliente no Time Operação ("saude" mostra o botão das unidades do CNES)
@@ -326,8 +318,11 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const m = MODELOS.find((x) => x.id === c.modelo)
-  async function gravar(n: Cliente) {
-    setErro(''); setOcupado(true)
+  /** Dono 07/12: toda alteração grande no Time ADM pede a senha de 6 dígitos (a suspensão já pediu antes). */
+  async function gravar(n: Cliente, motivo = `Salvar a alteração em ${c.nome}.`, jaConfirmou = false) {
+    setErro('')
+    try { if (!jaConfirmou) await pedirSenha(motivo) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
+    setOcupado(true)
     try { await salvarCliente(n); aoMudar(n) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
   }
   return (
@@ -359,6 +354,8 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
       {modo === 'cnes' && <UnidadesCnes c={c} />}
       {c.modulos.inspecao && !c.gabinete && <div className="acoes3 dois"><button className={modo === 'formularios' ? 'on' : ''} onClick={() => setModo(modo === 'formularios' ? '' : 'formularios')}>Formulários das equipes</button></div>}
       {modo === 'formularios' && <FormulariosCliente c={c} />}
+      {ehDono(auth.currentUser) && <div className="acoes3 dois"><button className={'as-abrir' + (modo === 'assistente' ? ' on' : '')} onClick={() => setModo('assistente')}>Assistente Claude · editar este cliente</button></div>}
+      {modo === 'assistente' && <Assistente c={c} todos={todos} fechar={() => setModo('')} aoMudar={aoMudar} />}
       {modo === 'editar' && (
         <div className="sub">
           <p className="rot">Nome do cliente</p>
@@ -406,11 +403,13 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           <p className="dica">A logo é da prefeitura: vale para {todos.filter((x) => mesmaInstituicao(x, c)).length > 1 ? `as ${todos.filter((x) => mesmaInstituicao(x, c)).length} secretarias dela` : 'todas as secretarias dela'}. Ela aparece depois do login e vira o ícone do app no celular. A imagem é ajustada sozinha para 512x512.</p>
           <div className="linha">
             <label className="botao primario">🖼️ Trocar logo<input hidden type="file" accept="image/*" onChange={async (e) => {
-              const f = e.target.files?.[0]; if (!f) return
-              setOcupado(true); setErro('')
+              const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
+              setErro('')
+              try { await pedirSenha(`Trocar a logo de ${c.prefeitura || c.nome}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
+              setOcupado(true)
               try { const url = await enviarLogo(c.id, f); (await salvarLogoInstituicao(todos, c, url)).forEach(aoMudar) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
             }} /></label>
-            {c.logo_url && <button disabled={ocupado} onClick={() => { if (confirm('Apagar a logo da prefeitura? Em todas as secretarias dela volta a aparecer a marca Nosso Time.')) { setOcupado(true); void salvarLogoInstituicao(todos, c, '').then((l) => l.forEach(aoMudar)).catch((x) => setErro(traduzirErro(x))).finally(() => setOcupado(false)) } }}>Apagar logo</button>}
+            {c.logo_url && <button disabled={ocupado} onClick={() => { if (confirm('Apagar a logo da prefeitura? Em todas as secretarias dela volta a aparecer a marca Nosso Time.')) void pedirSenha('Apagar a logo da prefeitura.').then(() => { setOcupado(true); return salvarLogoInstituicao(todos, c, '').then((l) => l.forEach(aoMudar)) }).catch((x) => { if (!cancelou(x)) setErro(traduzirErro(x)) }).finally(() => setOcupado(false)) }}>Apagar logo</button>}
           </div>
         </div>
       )}
@@ -429,7 +428,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
               e.preventDefault(); setErro('')
               if (!formatoPin(senhaSusp)) return setErro('Digite as 6 números da sua senha.')
               setOcupado(true)
-              try { await confirmarPin(senhaSusp); setSenhaSusp(null); await gravar({ ...c, status: 'suspenso' }) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
+              try { await confirmarPin(senhaSusp); setSenhaSusp(null); await gravar({ ...c, status: 'suspenso' }, '', true) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
             }}>
               <p className="dica">Suspender <b>{c.nome}</b>? Ninguém desse cliente entra até você reativar. Os dados ficam guardados. Para confirmar, digite a <b>sua senha de 6 dígitos</b>.</p>
               <CaixasPin valor={senhaSusp} onChange={setSenhaSusp} disabled={ocupado} />
@@ -701,6 +700,7 @@ export default function App() {
         <BotaoAtualizar className="quieto" />
         <button className="quieto sair" onClick={() => void sair()}>Sair</button>
         <AvisoVersao />
+        <JanelaSenha confirmar={confirmarPin} />
       </header>
       <nav className="lateral">
         <div className="lateral-acoes">

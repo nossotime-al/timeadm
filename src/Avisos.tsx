@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { cancelou, pedirSenha } from './PedirSenha'
 import { get, push, ref, update } from 'firebase/database'
 import { auth, db, instituicaoDe, traduzirErro, type Cliente } from './lib'
 
@@ -81,6 +82,7 @@ function NovoAviso({ cli, irmaos, voltar }: { cli: Cliente; irmaos: Cliente[]; v
     if (!titulo.trim()) { setErro('Escreva o título do aviso.'); return }
     const u = auth.currentUser
     if (!u) { setErro('Entre de novo.'); return }
+    try { await pedirSenha(`Mandar o aviso "${titulo.trim()}" para ${todos ? 'todos os órgãos' : cli.nome}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
     setOcupado(true)
     try {
       const orgs = todos ? irmaos.map((x) => x.id) : [cli.id]
