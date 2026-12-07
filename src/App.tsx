@@ -1,8 +1,5 @@
 import { Relatorios } from './Relatorios'
-import { BarraComando, type AcaoComando } from './BarraComando'
-import { ColunasFase } from './ColunasFase'
-import { Insights } from './Insights'
-import { Bento, Orbita, SeletorLayout, useLayoutAdm } from './Layouts'
+import { Inicio4, type Atalho } from './Inicio4'
 import { useEffect, useRef, useState } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
@@ -75,7 +72,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'clientes' | 'aovivo' | 'convites' | 'relatorios' | 'registro' | 'ia'
+type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'relatorios' | 'registro' | 'ia'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -528,6 +525,7 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
 
 /* ------------------------------------------------------------------ app */
 const ICONES: Record<string, string> = {
+  inicio: '<path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" />',
   clientes: '<rect x="4" y="3" width="16" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3" />',
   aovivo: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21" />',
   convites: '<rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />',
@@ -539,7 +537,7 @@ const icone = (k: string) => <svg width="22" height="22" viewBox="0 0 24 24" fil
 export default function App() {
   const [usuario, setUsuario] = useState<User | null | undefined>(undefined)
   const [clientes, setClientes] = useState<Cliente[] | null>(null)
-  const [aba, setAba] = useState<Aba>('clientes')
+  const [aba, setAba] = useState<Aba>('inicio')
   const [novo, setNovo] = useState<ModeloId | null>(null)
   const [foco, setFoco] = useState<Foco | null>(null)
   const [erro, setErro] = useState('')
@@ -554,7 +552,6 @@ export default function App() {
   const [acesso, setAcesso] = useState<boolean | undefined>(undefined)
   const [conviteAdm, setConviteAdm] = useState(tokenDoLink)
   const vez = useRef(0)
-  const [layout, setLayout] = useLayoutAdm() // antes dos 'return' de entrada: ganchos sempre na mesma ordem
   const conferir = (u: User | null) => { const n = ++vez.current; void temAcesso(u).then((ok) => { if (n === vez.current) setAcesso(ok) }) }
   useEffect(() => aoMudarSessao((u) => { setAcesso(undefined); setUsuario(u); conferir(u) }), [])
   useEffect(() => {
@@ -575,13 +572,14 @@ export default function App() {
       { rotulo: 'Suspensos', numero: clientes.filter((c) => c.status === 'suspenso').length, cor: '#ff7b7b', texto: 'clientes com acesso pausado' },
     ])
   }
-  const NAV: [Aba, string, string][] = [['clientes', '', 'Clientes'], ['aovivo', '', 'Ao vivo'], ['convites', '', 'Convites'], ['relatorios', '', 'Relatórios'], ['registro', '', 'Registro'], ...(ehDono(usuario) ? [['ia', '', 'IA dos apps'] as [Aba, string, string]] : [])]
+  // B3-19 (dono 07/12, Modelo A): um visual só. Início com 4 cartões limpos; o resto, uma aba por assunto
+  const NAV: [Aba, string, string][] = [['inicio', '', 'Início'], ['clientes', '', 'Clientes'], ['convites', '', 'Pessoas e convites'], ['aovivo', '', 'Ao vivo'], ['relatorios', '', 'Relatórios'], ...(ehDono(usuario) ? [['ia', '', 'IA e gastos'] as [Aba, string, string]] : []), ['registro', '', 'Registro']]
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
-  const irPara = (cli: string, area: Area | null) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })) }
+  const irPara = (cli: string, area: Area | null, modo?: string) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, modo, n: (f?.n ?? 0) + 1 })) }
+  const abrirDoInicio = (cli: string, modo?: string) => { irPara(cli, modo ? 'ajustes' : null, modo); setNivel('cliente'); setNovo(null); setAba('clientes'); window.scrollTo(0, 0) }
+  const irAtalho = (a: Atalho) => { window.scrollTo(0, 0); if (a === 'novo') { setAba('clientes'); setNovo('prefeitura') } else { setNovo(null); setAba(a === 'pessoas' ? 'convites' : a); if (a === 'clientes') setNivel('inicio') } }
   const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
   const atualG = clientes?.find((c) => c.id === selG) ?? clientes?.[0]
-  const abrirPorComando = (id: string) => { irPara(id, null); setNivel('cliente'); setNovo(null); setAba('clientes') }
-  const acaoComando = (a: AcaoComando) => { setNovo(null); if (a === 'novo' || a === 'modelos') { setAba('clientes'); setNovo('prefeitura') } else if (a === 'convidar') setAba('convites'); else setAba(a); window.scrollTo(0, 0) }
   const torre = (grandeModo: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={grandeModo} soConteudo={grandeModo} aoEscolher={setSelG} aoArea={grandeModo ? setAreaG : undefined} novoCliente={() => setNovo('prefeitura')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
   const niveis = aba === 'clientes' && !novo && clientes && clientes.length > 0
   const telaGrande = grande && niveis
@@ -602,12 +600,12 @@ export default function App() {
     <div className="app">
       <header>
         {/* tocar na marca volta sempre para a tela principal (Clientes) */}
-        <button type="button" className="ir-inicio" title="Início" aria-label="Voltar ao início" onClick={() => { setNovo(null); setNivel('inicio'); setAba('clientes'); window.scrollTo(0, 0) }}>
+        <button type="button" className="ir-inicio" title="Início" aria-label="Voltar ao início" onClick={() => { setNovo(null); setNivel('inicio'); setAba('inicio'); window.scrollTo(0, 0) }}>
           <img className="marca" src={iconeNT} alt="Nosso Time" />
           <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
         </button>
         {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}
-        <button type="button" className="quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setNovo(null); setNivel('inicio'); setAba('clientes'); window.scrollTo(0, 0) }}>
+        <button type="button" className="quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setNovo(null); setNivel('inicio'); setAba('inicio'); window.scrollTo(0, 0) }}>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           <span>Início</span>
         </button>
@@ -630,9 +628,7 @@ export default function App() {
         {erro && <p className="erro">{erro}</p>}
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
-            {aba === 'clientes' && !novo && clientes.length > 0 && (tela !== '3' || nivel === 'inicio') && <SeletorLayout atual={layout} trocar={setLayout} />}
-            {aba === 'clientes' && !novo && clientes.length > 0 && layout === 'comando' && <BarraComando clientes={clientes} abrirCliente={abrirPorComando} acao={acaoComando} />}
-            {aba === 'clientes' && !novo && clientes.length > 0 && (tela !== '3' || nivel === 'inicio') && (layout === 'bento' ? <Bento clientes={clientes} abrir={abrirPorComando} acao={acaoComando} /> : layout === 'orbita' ? <Orbita clientes={clientes} abrir={abrirPorComando} acao={acaoComando} /> : <><Insights clientes={clientes} abrir={abrirPorComando} /><ColunasFase clientes={clientes} abrir={abrirPorComando} /></>)}
+            {aba === 'inicio' && <Inicio4 clientes={clientes} abrir={abrirDoInicio} ir={irAtalho} dono={ehDono(usuario)} />}
             {aba === 'clientes' && (novo
               ? <NovoCliente modeloInicial={novo} clientes={clientes} fechar={(l) => { setNovo(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)

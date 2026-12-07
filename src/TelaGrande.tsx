@@ -16,7 +16,8 @@ export const TELAS: { id: TelaGrande; nome: string; dica: string }[] = [
   { id: '2', nome: 'Colunas', dica: 'prefeituras › secretarias › funções, lado a lado' },
   { id: '3', nome: 'Cartões por nível', dica: 'um passo de cada vez' },
 ]
-export const lerTela = (): TelaGrande => { try { const t = localStorage.getItem('adm-tela2') as TelaGrande | null; if (t && TELAS.some((x) => x.id === t)) return t } catch { /* */ } return '1' }
+/** B3-19 (dono 07/12): um visual só. No computador a navegação é sempre a Árvore. */
+export const lerTela = (): TelaGrande => '1'
 export function definirTela(t: TelaGrande) { try { localStorage.setItem('adm-tela2', t) } catch { /* */ } window.dispatchEvent(new Event('adm-tela')) }
 export function useTela() {
   const [t, setT] = useState<TelaGrande>(lerTela)

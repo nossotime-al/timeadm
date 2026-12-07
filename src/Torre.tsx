@@ -65,7 +65,8 @@ export const PAINEIS: { id: Painel; nome: string; dica: string }[] = [
   { id: 'espelho', nome: 'Espelho do cliente', dica: 'Resumo, Pessoas, Atividade, Ajustes' },
   { id: 'ficha', nome: 'Ficha única', dica: 'tudo numa página, em linhas' },
 ]
-export const lerPainel = (): Painel => { try { const p = localStorage.getItem('adm-painel') as Painel | null; if (p && PAINEIS.some((x) => x.id === p)) return p } catch { /* */ } return 'torre' }
+/** B3-19 (dono 07/12): um visual só. O painel do cliente é sempre a Torre. */
+export const lerPainel = (): Painel => 'torre'
 export function definirPainel(p: Painel) { try { localStorage.setItem('adm-painel', p) } catch { /* */ } window.dispatchEvent(new Event('adm-painel')) }
 function usePainel() {
   const [p, setP] = useState<Painel>(lerPainel)
@@ -76,7 +77,7 @@ const MODULOS_NOMES: [keyof Cliente['modulos'], string][] = [['inspecao', 'Inspe
 
 export type Area = 'avisos' | 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'escolas' | 'reunioes' | 'agenda' | 'estrutura' | 'conversas' | 'mais' | 'ajustes'
 
-export type Foco = { cli: string; area: Area | null; n: number }
+export type Foco = { cli: string; area: Area | null; n: number; modo?: string }
 export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEscolher, soConteudo, aoArea }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; foco?: Foco | null; semSeletor?: boolean; aoEscolher?: (id: string) => void; soConteudo?: boolean; aoArea?: (a: Area | null) => void }) {
   const [modoAjustes, setModoAjustes] = useState('')
   const [sel, setSel] = useState(() => { try { return localStorage.getItem('adm-cliente') || clientes[0]?.id || '' } catch { return clientes[0]?.id || '' } })
@@ -93,15 +94,16 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
   }
   useEffect(() => {
     const p = pendente.current; pendente.current = null
-    setArea(p); if (!cli) return
+    setArea(p); setModoAjustes(pendenteModo.current); pendenteModo.current = ''; if (!cli) return
     try { localStorage.setItem('adm-cliente', cli.id) } catch { /* */ }
     lembrarRecente(cli.id); aoEscolher?.(cli.id)
     void registrarAcesso(cli, p ?? 'resumo'); void carregar()
   }, [cli?.id])
   const pendente = useRef<Area | null>(null)
+  const pendenteModo = useRef('')
   useEffect(() => {
     if (!foco) return
-    if (foco.cli === cli?.id) { if (foco.area) abrir(foco.area); else setArea(null) } else { pendente.current = foco.area; setSel(foco.cli) }
+    if (foco.cli === cli?.id) { if (foco.area) { abrir(foco.area); if (foco.modo) setModoAjustes(foco.modo) } else setArea(null) } else { pendente.current = foco.area; pendenteModo.current = foco.modo ?? ''; setSel(foco.cli) }
   }, [foco?.n])
   useEffect(() => { aoArea?.(area) }, [area])
   function abrir(a: Area) { setModoAjustes(''); setArea(a); if (cli) void registrarAcesso(cli, a); window.scrollTo({ top: 0 }) }

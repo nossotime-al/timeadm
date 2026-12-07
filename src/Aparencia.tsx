@@ -5,8 +5,6 @@
  */
 import { useEffect, useState } from 'react'
 import './aparencia.css'
-import { PAINEIS, definirPainel, lerPainel, type Painel } from './Torre'
-import { TELAS, definirTela, lerTela, type TelaGrande } from './TelaGrande'
 
 export type Tema = 'noite' | 'cartao' | 'claro'
 export const TEMAS: { id: Tema; nome: string; dica: string; cor: string }[] = [
@@ -37,9 +35,7 @@ export function aplicarTema(t: Tema = lerTema()) {
 export function BotaoAparencia() {
   const [aberto, setAberto] = useState(false)
   const [tema, setTema] = useState<Tema>(lerTema)
-  const [painel, setPainel] = useState<Painel>(lerPainel)
-  const [tela, setTela] = useState<TelaGrande>(lerTela)
-  const [secao, setSecao] = useState<'' | 'cores' | 'painel' | 'tela'>('')
+  const [secao, setSecao] = useState<'' | 'cores'>('')
   const fechar = () => { setAberto(false); setSecao('') }
   useEffect(() => { aplicarTema(tema); try { localStorage.setItem('adm-tema', tema) } catch { /* */ } }, [tema])
   return (
@@ -53,26 +49,12 @@ export function BotaoAparencia() {
               <small>Fica guardada neste aparelho.</small>
               {/* Uma configuração por botão (regra geral do dono 30/11: sem poluição) */}
               <button onClick={() => setSecao('cores')}><span><b>🎨 Cores do app</b><small>{TEMAS.find((t) => t.id === tema)?.nome}</small></span><em className="cfg-seta">›</em></button>
-              <button onClick={() => setSecao('painel')}><span><b>🧱 Painel do cliente</b><small>{PAINEIS.find((p) => p.id === painel)?.nome}</small></span><em className="cfg-seta">›</em></button>
-              <button onClick={() => setSecao('tela')}><span><b>🖥️ Navegação no computador</b><small>{TELAS.find((t) => t.id === tela)?.nome}</small></span><em className="cfg-seta">›</em></button>
             </>}
             {secao && <button className="cfg-volta" onClick={() => setSecao('')}>‹ Aparência</button>}
             {secao === 'cores' && TEMAS.map((t) => (
               <button key={t.id} className={tema === t.id ? 'ativo' : ''} onClick={() => { setTema(t.id); fechar() }}>
                 <i className={'amostra amostra-' + t.id} aria-hidden="true" />
                 <span><b>{t.nome}</b><small>{t.dica}</small></span>
-              </button>
-            ))}
-            {secao === 'painel' && PAINEIS.map((p) => (
-              <button key={p.id} className={painel === p.id ? 'ativo' : ''} onClick={() => { setPainel(p.id); definirPainel(p.id); fechar() }}>
-                <i className={'amostra amostra-p-' + p.id} aria-hidden="true" />
-                <span><b>{p.nome}</b><small>{p.dica}</small></span>
-              </button>
-            ))}
-            {secao === 'tela' && TELAS.map((t) => (
-              <button key={t.id} className={tela === t.id ? 'ativo' : ''} onClick={() => { setTela(t.id); definirTela(t.id); fechar() }}>
-                <i className={'amostra amostra-t-' + t.id} aria-hidden="true" />
-                <span><b>{t.id} · {t.nome}{t.id === '1' ? ' (principal)' : ''}</b><small>{t.dica}</small></span>
               </button>
             ))}
           </div>
