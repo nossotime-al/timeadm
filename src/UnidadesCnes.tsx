@@ -1,3 +1,4 @@
+import { cancelou, pedirSenha } from './PedirSenha'
 import { useEffect, useState } from 'react'
 import { get, onValue, ref, update } from 'firebase/database'
 import { db, instituicaoDe, limpo, type Cliente } from './lib'
@@ -50,6 +51,7 @@ export function UnidadesCnes({ c }: { c: Cliente }) {
   const escolhidas = faltam.filter(marcada)
 
   async function adicionar() {
+    try { await pedirSenha(`Somar unidades do CNES em ${c.nome}.`) } catch (x) { if (!cancelou(x)) setAviso((x as Error).message); return }
     setOcupado(true); setAviso('')
     try {
       // lê de novo na hora de gravar: outro ADM pode ter somado unidades enquanto esta tela estava aberta

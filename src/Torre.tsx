@@ -1,3 +1,4 @@
+import { cancelou, pedirSenha } from './PedirSenha'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EscolherFormularios } from './Formularios'
 import {
@@ -332,8 +333,11 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
     if (modo !== 'editar' || p.nt || !temNt || setores) return
     void setoresNT(cli).then((l) => { setSetores(l); setSetor((l.find((x) => x.id === 'gabinete') ?? l[0])?.id ?? '') })
   }, [modo, p.nt, temNt, setores, cli])
-  async function fazer(f: () => Promise<void>, aviso: string) {
-    setErro(''); setOcupado(true)
+  /** Dono 07/12: alteração grande no Time ADM só com a senha de 6 dígitos (apagar já pede a senha de login). */
+  async function fazer(f: () => Promise<void>, aviso: string, semPin = false) {
+    setErro('')
+    try { if (!semPin) await pedirSenha(`Salvar a mudança de ${p.nome} em ${cli.nome}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
+    setOcupado(true)
     try { await f(); setModo(''); await pronto(aviso) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
   }
   const nomeMods: [keyof ModulosEquipe, string][] = [['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']]
@@ -403,7 +407,7 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
             await confirmarSenha(senha)
             if (p.op) await apagarPessoaOp(cli.id, p.uid)
             if (p.nt) await apagarMembroNT(cli, p.uid)
-          }, `${p.nome} foi tirado(a) de ${cli.nome}.`)
+          }, `${p.nome} foi tirado(a) de ${cli.nome}.`, true)
         }}>
           <p className="dica">Tirar <b>{p.nome}</b> de <b>{cli.nome}</b>{p.op && p.nt ? ' (Time Operação e Nosso Time)' : p.op ? ' (Time Operação)' : ' (Nosso Time)'}? A pessoa perde o acesso na hora. O que ela fez (inspeções, chamados, comandos) continua guardado. Para confirmar, digite a <b>sua senha</b>.</p>
           <input type="password" autoComplete="current-password" placeholder="Sua senha" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus />
@@ -437,7 +441,7 @@ function Pessoas({ cli, pessoas, recarregar }: { cli: Cliente; pessoas: Pessoa[]
             <div className="linha">
               {p.email && <small className="dica">{p.email}</small>}
               {p.email && <button onClick={async () => { try { await redefinirSenha(p.email!); setAviso(`Link de nova senha enviado para ${p.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button>}
-              {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { setErro(traduzirErro(x)) } }}>{p.op.ativo ? '⏸️ Desativar na Operação' : '▶️ Reativar na Operação'}</button>}
+              {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await pedirSenha(`${p.op!.ativo ? 'Desativar' : 'Reativar'} ${p.nome} no Time Operação.`); await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)) } }}>{p.op.ativo ? '⏸️ Desativar na Operação' : '▶️ Reativar na Operação'}</button>}
             </div>
             {p.email !== DONO && <EditarPessoa cli={cli} p={p} pronto={async (t) => { setAviso(t); await recarregar() }} />}
           </details>

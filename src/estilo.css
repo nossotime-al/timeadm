@@ -252,3 +252,57 @@ header .titulo b{white-space:nowrap}
 .forms-cores{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .forms-cores button{width:28px;height:28px;min-height:0;padding:0;border-radius:50%;border:2px solid transparent}
 .forms-cores button.on{border-color:#fff;box-shadow:0 0 0 2px #0b1f33}
+
+/* ------------------------------------------------------------------ senha de 6 dígitos em toda alteração grande (dono 07/12) */
+.ps-fundo{position:fixed;inset:0;z-index:2000;background:rgba(10,20,35,.55);display:grid;place-items:center;padding:1rem}
+.ps-janela{background:var(--cartao);border-radius:16px;padding:1.2rem;max-width:380px;width:100%;display:grid;gap:.6rem;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+
+/* ------------------------------------------------------------------ assistente Claude (Modelo A, conversa ao lado) */
+.as-abrir{border-color:#c2620a;color:#c2620a;background:#fff7ed}
+.as-fundo{position:fixed;inset:0;z-index:900;background:var(--fundo);display:flex;flex-direction:column}
+.as-topo{display:flex;align-items:center;gap:.8rem;background:#0b1f33;color:#fff;padding:.55rem 1rem;min-height:48px}
+.as-topo>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.as-topo i{font-style:normal;color:#d9a637}.as-topo small{opacity:.75;font-weight:400}
+.as-fechar{color:#fff}
+.as-trocar{display:none;gap:.3rem}.as-trocar button{padding:.35rem .7rem;border-radius:999px;background:transparent;color:#fff;border-color:#ffffff55;font-size:.85rem}.as-trocar button.on{background:#fff;color:#0b1f33}
+.as-corpo{flex:1;display:flex;min-height:0}
+.as-cliente{flex:1.4;display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--linha)}
+.as-conversa{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--cartao)}
+.as-abas{display:flex;gap:.4rem;flex-wrap:wrap;padding:.8rem 1rem 0}
+.as-abas button{border-radius:999px;padding:.4rem .85rem;font-size:.85rem;background:#fff}.as-abas button.on{background:var(--escuro);color:#fff;border-color:var(--escuro)}
+.as-conteudo{flex:1;overflow:auto;padding:.8rem 1rem;display:flex;flex-direction:column;gap:.6rem}
+.as-cart{background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:.75rem .9rem;display:flex;flex-direction:column;gap:.45rem}
+.as-campo{display:flex;flex-direction:column;gap:.2rem;border-radius:10px;padding:.3rem}
+.as-campo em,.as-cart em{font-style:normal;color:var(--suave);font-weight:400}
+.as-muda{background:#fffbeb!important;box-shadow:inset 3px 0 0 #d97706}
+.as-nova{background:#ecfdf5!important;box-shadow:inset 3px 0 0 #16a34a}
+.as-sai{background:#fef2f2!important;box-shadow:inset 3px 0 0 #dc2626}.as-sai>span,.as-sai b{text-decoration:line-through}
+.as-amb{display:flex;gap:.4rem;align-items:center;border-radius:10px;padding:.2rem .3rem}.as-amb>span{flex:1;padding:.5rem}
+.as-form{border-left-width:4px}
+.as-form-topo{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .6rem}.as-form-topo small{color:var(--suave);flex:1 1 220px}
+.as-perg{display:flex;justify-content:space-between;gap:.8rem;border-bottom:1px dashed var(--linha);padding:.35rem 0;font-size:.9rem}.as-perg em{text-align:right}
+.as-pessoa summary{cursor:pointer;padding:.35rem 0}.as-pessoa summary small{color:var(--suave)}
+.as-pessoa .interruptor{border-radius:8px;padding-left:.4rem}
+.as-salvar{border-top:1px solid var(--linha);padding:.7rem 1rem;display:flex;flex-direction:column;gap:.4rem;background:var(--cartao)}
+.as-salvar.tem{background:#fffbeb}
+.as-verde{background:#16a34a;border-color:#16a34a}
+.as-msgs{flex:1;overflow:auto;padding:1rem;display:flex;flex-direction:column;gap:.5rem}
+.as-msg{max-width:90%;padding:.6rem .8rem;border-radius:14px;font-size:.93rem;line-height:1.45;white-space:pre-wrap}
+.as-msg.eu{background:#0b1f33;color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+.as-msg.ia{background:var(--fundo);border:1px solid var(--linha);border-bottom-left-radius:4px}
+.as-msg.erro{border-color:#fca5a5;background:#fef2f2;color:var(--vermelho)}
+.as-msg .nome{display:block;font-size:.72rem;font-weight:800;color:#c2620a;margin-bottom:.15rem}
+.as-anexos{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.3rem}.as-anexos i{font-style:normal;font-size:.78rem;background:#ffffff22;border:1px solid #ffffff55;border-radius:8px;padding:.1rem .4rem}
+.as-anexos.fila{padding:0 1rem}.as-anexos.fila i{background:#eef2f7;border-color:var(--linha);display:inline-flex;align-items:center}
+.as-anexos.fila button{padding:0 .3rem}
+.as-gravando{margin:0 1rem;color:var(--vermelho);font-weight:700}
+.as-gravando-bt{background:#fdecea;border-color:#fdecea;color:var(--vermelho)}
+.as-entrada{border-top:1px solid var(--linha);padding:.6rem;display:flex;flex-direction:column;gap:.4rem}
+.as-entrada textarea{font:inherit;width:100%;border:1px solid var(--linha);border-radius:12px;padding:.6rem .7rem;resize:vertical;min-height:2.8rem;background:#fff;color:var(--tinta)}
+.as-botoes{display:flex;gap:.4rem;flex-wrap:wrap}.as-botoes .primario{margin-left:auto}
+@media (max-width:900px){
+  .as-trocar{display:flex}
+  .as-topo small{display:none}
+  .as-corpo.ver-conversa .as-cliente,.as-corpo.ver-cliente .as-conversa{display:none}
+  .as-cliente{border-right:0}
+}

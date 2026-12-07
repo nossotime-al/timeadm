@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { cancelou, pedirSenha } from './PedirSenha'
 import { get, ref, remove, set } from 'firebase/database'
 import { db, instituicaoDe, limpo, traduzirErro, chefeDe, type Cliente } from './lib'
 
@@ -73,6 +74,7 @@ export function TelasPadrao({ c, todos, confirmarPin }: { c: Cliente; todos: Cli
   } })
   const salvar = async () => {
     setErro('')
+    try { await pedirSenha(`Salvar a tela padrão em ${c.nome}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
     try { await set(ref(db, caminho), limpo(cfg)); setMudou(false); setOk('Tela padrão salva. Quem ainda não mexeu no painel já vê assim; os outros veem ao tocar em "Configurar ação padrão".') } catch (x) { setErro(traduzirErro(x)) }
   }
   return (
