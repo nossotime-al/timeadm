@@ -34,6 +34,7 @@ import { get, ref } from 'firebase/database'
 import { auth, db } from './lib'
 import { CaixasPin, JanelaSenha, cancelou, pedirSenha } from './PedirSenha'
 import { Assistente } from './Assistente'
+import { IaDosApps } from './IaDosApps'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
 const confirmarPin = (pin: string) => confirmarPinDb(db, auth.currentUser?.uid ?? '', pin)
@@ -71,7 +72,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'clientes' | 'aovivo' | 'convites' | 'modelos' | 'relatorios' | 'registro'
+type Aba = 'clientes' | 'aovivo' | 'convites' | 'modelos' | 'relatorios' | 'registro' | 'ia'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -618,6 +619,7 @@ const ICONES: Record<string, string> = {
   convites: '<rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />',
   modelos: '<path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 13 9 5 9-5" />',
   registro: '<path d="M7 3h8l4 4v14H7z" /><path d="M14 3v5h5M10 12h6M10 16h6" />',
+  ia: '<rect x="6" y="6" width="12" height="12" rx="2" /><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />',
 }
 const icone = (k: string) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
 export default function App() {
@@ -659,7 +661,7 @@ export default function App() {
       { rotulo: 'Suspensos', numero: clientes.filter((c) => c.status === 'suspenso').length, cor: '#ff7b7b', texto: 'clientes com acesso pausado' },
     ])
   }
-  const NAV: [Aba, string, string][] = [['clientes', '', 'Clientes'], ['aovivo', '', 'Ao vivo'], ['convites', '', 'Convites'], ['modelos', '', 'Modelos'], ['relatorios', '', 'Relatórios'], ['registro', '', 'Registro']]
+  const NAV: [Aba, string, string][] = [['clientes', '', 'Clientes'], ['aovivo', '', 'Ao vivo'], ['convites', '', 'Convites'], ['modelos', '', 'Modelos'], ['relatorios', '', 'Relatórios'], ['registro', '', 'Registro'], ...(ehDono(usuario) ? [['ia', '', 'IA dos apps'] as [Aba, string, string]] : [])]
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
   const irPara = (cli: string, area: Area | null) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, n: (f?.n ?? 0) + 1 })) }
   const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
@@ -745,6 +747,7 @@ export default function App() {
                 </div>
               ))}
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
+            {aba === 'ia' && ehDono(usuario) && <IaDosApps clientes={clientes} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}
             {aba === 'modelos' && <Modelos usar={(m) => { setNovo(m); setAba('clientes') }} jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)}
               criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />}
