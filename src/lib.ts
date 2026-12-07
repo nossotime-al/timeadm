@@ -48,8 +48,8 @@ export const MODULOS: { id: Modulo; nome: string; site: string }[] = [
 export type ModeloId = 'secretaria' | 'prefeitura' | 'governo'
 export const MODELOS: { id: ModeloId; numero: number; nome: string; desc: string; ativo: boolean; modulos: Modulo[] }[] = [
   { id: 'secretaria', numero: 3, nome: 'Secretaria Única', desc: 'Uma pasta isolada (ex.: SEMED). Abre direto em Inspeção e Chamados, com as unidades ligadas à pasta.', ativo: true, modulos: ['inspecao', 'chamados'] },
-  { id: 'prefeitura', numero: 1, nome: 'Prefeitura (várias secretarias)', desc: 'Gabinete vê todas as pastas; cada secretaria opera isolada. Crie uma secretaria por vez dentro da prefeitura.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
-  { id: 'governo', numero: 2, nome: 'Governo do Estado', desc: 'Gabinete do Governador vê todos os órgãos do Estado; cada secretaria estadual opera isolada. Uma logo só: a do Governo. Crie um órgão por vez dentro do Governo.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
+  { id: 'prefeitura', numero: 1, nome: 'Prefeitura (várias secretarias)', desc: 'Gabinete vê todas as pastas; cada secretaria opera isolada. Crie várias secretarias de uma vez, junto com o Gabinete.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
+  { id: 'governo', numero: 2, nome: 'Governo do Estado', desc: 'Gabinete do Governador vê todos os órgãos do Estado; cada secretaria estadual opera isolada. Uma logo só: a do Governo. Crie vários órgãos de uma vez, junto com o Gabinete.', ativo: true, modulos: ['inspecao', 'chamados', 'nosso_time'] },
 ]
 
 /* --------------------------------------------------------------- clientes */
@@ -148,7 +148,7 @@ export async function salvarCliente(c: Cliente) {
     [`orgaos/${c.id}/config/marca_nome`]: marcaDe(c),
     [`orgaos/${c.id}/config/instituicao`]: instituicaoDe(c),
     ...(c.area ? { [`orgaos/${c.id}/config/area`]: c.area } : {}),
-    ...(c.ambientes?.length ? { [`orgaos/${c.id}/config/ambientes`]: c.ambientes } : {}),
+    ...(c.ambientes?.length ? { [`orgaos/${c.id}/config/ambientes`]: c.ambientes } : c.ambientes ? { [`orgaos/${c.id}/config/ambientes`]: null } : {}),
     ...(c.modulos.nosso_time ? {
       [`instituicoes/${instituicaoDe(c)}/config/marca_nome`]: marcaDe(c),
       [`instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/config/nome`]: c.nome,

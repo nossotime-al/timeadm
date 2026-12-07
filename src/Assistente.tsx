@@ -17,7 +17,7 @@ const URL = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/assistent
 type CamposCli = { nome?: string; prefeitura?: string; marca_nome?: string; ibge_codigo?: string; area?: AreaId; ambientes?: string[] }
 type MudForm = { acao: 'criar' | 'editar' | 'apagar'; f: ModeloFormulario }
 type Rascunho = { cliente: CamposCli; formularios: Record<string, MudForm>; acessos: Record<string, boolean> }
-type Anexo = { mime: string; b64: string; nome: string }
+export type Anexo = { mime: string; b64: string; nome: string }
 type Msg = { papel: 'user' | 'assistant'; texto: string; anexos?: Anexo[]; erro?: boolean }
 type PropostaIA = {
   cliente_id: string
@@ -31,7 +31,7 @@ const nMud = (r: Rascunho) => Object.keys(r.cliente).length + Object.keys(r.form
 const slugId = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40)
 const corOk = (c: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#475569')
 
-async function chamar(corpo: unknown): Promise<Record<string, unknown>> {
+export async function chamar(corpo: unknown): Promise<Record<string, unknown>> {
   const tk = await auth.currentUser?.getIdToken()
   const r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify(corpo) })
   const j = await r.json().catch(() => ({})) as Record<string, unknown>
@@ -39,9 +39,9 @@ async function chamar(corpo: unknown): Promise<Record<string, unknown>> {
   return j
 }
 
-const paraB64 = (b: Blob) => new Promise<string>((ok, nao) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] ?? ''); f.onerror = () => nao(f.error); f.readAsDataURL(b) })
+export const paraB64 = (b: Blob) => new Promise<string>((ok, nao) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] ?? ''); f.onerror = () => nao(f.error); f.readAsDataURL(b) })
 /** Foto grande é reduzida (lado maior 1600 px, JPEG) antes de ir para o Claude. */
-async function fotoLeve(a: File): Promise<Anexo> {
+export async function fotoLeve(a: File): Promise<Anexo> {
   try {
     const bmp = await createImageBitmap(a)
     const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height))
@@ -54,8 +54,8 @@ async function fotoLeve(a: File): Promise<Anexo> {
 }
 
 /** Gravador WAV (16 kHz, mono): formato que o Gemini entende em qualquer navegador. Até 3 minutos. */
-type Gravacao = { parar: () => Promise<Blob | null> }
-async function gravar(): Promise<Gravacao> {
+export type Gravacao = { parar: () => Promise<Blob | null> }
+export async function gravar(): Promise<Gravacao> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   const W = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }
   const ctx = new (W.AudioContext ?? W.webkitAudioContext!)()
@@ -180,7 +180,7 @@ export function Assistente({ c, fechar, aoMudar }: { c: Cliente; todos: Cliente[
       }
       for (const f of p.formularios ?? []) {
         if (f.acao === 'apagar' || f.acao === 'editar') {
-          if (!proprios.has(f.id)) continue // pronto do catálogo não muda
+          if (!forms.some((x) => x.id === f.id)) continue
           const base = forms.find((x) => x.id === f.id)!
           n.formularios[f.id] = f.acao === 'apagar' ? { acao: 'apagar', f: base }
             : { acao: 'editar', f: { ...base, nome: f.nome || base.nome, descricao: f.descricao, local: f.local, foto: f.foto, cor: corOk(f.cor), perguntas: limparPerguntas(f.perguntas) } }
@@ -211,7 +211,7 @@ export function Assistente({ c, fechar, aoMudar }: { c: Cliente; todos: Cliente[
     setMsgs([...msgs, nova]); setTexto(''); setAnexos([]); setErro(''); setPensando(true)
     const tela = {
       cliente: { ...atualCli, modelo: c.modelo, area: cfgArea.area ?? c.area ?? null, ambientes: ambAtuais },
-      formularios: forms.map((f) => ({ id: f.id, nome: f.nome, proprio: !!f.proprio, local: f.local, foto: f.foto ?? 'obrigatoria', descricao: f.descricao ?? '', perguntas: f.perguntas })),
+      formularios: forms.map((f) => ({ id: f.id, nome: f.nome, proprio: !!f.proprio, pronto_editado: !!f.editado, local: f.local, foto: f.foto ?? 'obrigatoria', descricao: f.descricao ?? '', perguntas: f.perguntas })),
       pessoas: pessoas.map((p) => ({ uid: p.uid, nome: p.nome || p.email, funcao: p.role, formularios: Object.keys(p.formularios ?? {}) })),
       mudancas_ainda_nao_salvas: r,
     }
@@ -279,10 +279,11 @@ export function Assistente({ c, fechar, aoMudar }: { c: Cliente; todos: Cliente[
       }
       for (const [id, m] of Object.entries(r.formularios)) {
         const caminho = `orgaos/${c.id}/formularios_modelos/${id}`
-        if (m.acao === 'apagar') { await remove(ref(db, caminho)); continue }
+        // pronto do catálogo: tirar = oculto neste cliente; próprio: apaga
+        if (m.acao === 'apagar') { if (CATALOGO.some((x) => x.id === id)) await set(ref(db, caminho), { oculto: true, nome: m.f.nome, em: Date.now() }); else await remove(ref(db, caminho)); continue }
         if (!m.f.nome.trim() || !m.f.perguntas.length) throw new Error(`O formulário "${m.f.nome || id}" precisa de nome e perguntas.`)
-        const { proprio: _p, ...f } = m.f
-        await set(ref(db, caminho), limpo({ ...f, id, area: 'todas', criado_em: f.criado_em ?? Date.now() }))
+        const { proprio: _p, editado: _e, oculto: _o, ...f } = m.f
+        await set(ref(db, caminho), limpo({ ...f, id, area: CATALOGO.some((x) => x.id === id) ? f.area : 'todas', criado_em: f.criado_em ?? Date.now() }))
       }
       const acessos: Record<string, true | null> = {}
       for (const [k, v] of Object.entries(r.acessos)) {

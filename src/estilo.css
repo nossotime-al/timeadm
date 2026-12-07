@@ -321,3 +321,22 @@ header .titulo b{white-space:nowrap}
 .ia-troca.mudou{box-shadow:0 0 0 2px #d97706}
 .ia-troca button{border:0;border-radius:0;padding:.3rem .7rem;font-size:.8rem;background:#fff;color:var(--suave)}
 .ia-troca button.on.gemini{background:#1a73e8;color:#fff}.ia-troca button.on.claude{background:#c2620a;color:#fff}
+.forms-oculto{opacity:.6}
+
+/* Novo cliente (dono 07/12): várias secretarias de uma vez + assistente */
+.nc-linhas { display: grid; gap: 8px; }
+.nc-linha { border: 1px solid var(--linha, #d6dde6); border-radius: 10px; padding: 8px 10px; display: grid; gap: 4px; opacity: .75; }
+.nc-linha.on { opacity: 1; border-color: var(--azul, #2A7DE1); }
+.nc-topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nc-topo .nc-nome { flex: 1 1 220px; min-width: 0; }
+.nc-topo select { flex: 0 0 auto; }
+.nc-topo input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 auto; }
+.nc-detalhe { display: grid; gap: 10px; padding-top: 6px; }
+.nc-setores .interruptor input:not([type="checkbox"]) { flex: 1; min-width: 0; }
+.nc-assistente { border: 1px dashed var(--azul, #2A7DE1); border-radius: 10px; padding: 10px; display: grid; gap: 8px; margin-bottom: 8px; }
+.nc-assistente textarea { width: 100%; box-sizing: border-box; }
+.nc-eu, .nc-ele { margin: 0; padding: 6px 10px; border-radius: 8px; white-space: pre-wrap; }
+.nc-eu { background: rgba(42, 125, 225, .12); justify-self: end; }
+.nc-ele { background: rgba(127, 127, 127, .12); }
+.cli-abas { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.cli-abas button { flex: 0 1 auto; padding: .45rem .75rem; }
