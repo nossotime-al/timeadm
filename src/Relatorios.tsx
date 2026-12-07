@@ -5,7 +5,7 @@ import type { Cliente } from './lib'
 /*
  * Aba Relatórios do Time ADM (item 05; refeita no B2-01).
  * Antes ela só listava o PDF que o inspetor enviou pelo celular. Agora:
- *  1. "Gerar PDF" monta o relatório na hora, no mesmo modelo do Time Operação, com as fotos da nuvem;
+ *  1. "Gerar PDF" monta o relatório na hora, no mesmo modelo do Time em Campo, com as fotos da nuvem;
  *  2. quando a leitura falha, mostra o motivo e "Tentar de novo" (renova o login);
  *  3. "Baixar tudo" baixa um PDF por inspeção, um depois do outro, sem abrir abas (nada junta num arquivo só);
  *  4. filtro de período e inspeções agrupadas por unidade.
@@ -126,7 +126,7 @@ export function Relatorios({ clientes }: { clientes: Cliente[] }) {
   return (
     <section className="relatorios">
       <h2>Relatórios</h2>
-      <p className="dica">Escolha o cliente. Cada inspeção vira um PDF separado, no mesmo modelo do Time Operação, com as fotos.</p>
+      <p className="dica">Escolha o cliente. Cada inspeção vira um PDF separado, no mesmo modelo do Time em Campo, com as fotos.</p>
       <select value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Cliente">
         <option value="">Escolha um cliente…</option>
         {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}

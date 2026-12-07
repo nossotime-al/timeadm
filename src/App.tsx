@@ -200,7 +200,7 @@ function NovoCliente({ modeloInicial, prefeituras, fechar }: { modeloInicial: Mo
 /* ------------------------------------------------------------------ convite de ADM (master ou não; o link aparece uma vez) */
 function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   // Com Nosso Time: um convite só, pelos perfis fixos (regra do dono 30/11). Secretaria: Secretário, Gabinete do Secretário e Servidor;
-  // Gabinete do Prefeito: Prefeito, Vice e Gabinete. O acesso ao Time Operação vai junto, no mesmo link, se marcado.
+  // Gabinete do Prefeito: Prefeito, Vice e Gabinete. O acesso ao Time em Campo vai junto, no mesmo link, se marcado.
   const app: 'op' | 'nt' = c.modulos.nosso_time ? 'nt' : 'op'
   const niveis = app === 'nt' ? (c.gabinete ? niveisGabinete(c) : NIVEIS_CONVITE.nt) : NIVEIS_CONVITE.op
   const [nivelId, setNivelId] = useState(niveis[0].id)
@@ -227,11 +227,11 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [forms, setForms] = useState<Record<string, boolean>>({})
   const equipe = nivel.id === 'op-equipe'
   const nomeMods = [mods.inspecao && 'Inspeção', mods.abrir && 'Abrir chamado', mods.resolver && 'Resolver chamados'].filter(Boolean).join(' + ')
-  const nomeApp = app === 'op' ? 'Time Operação' : `Nosso Time ${marcaDe(c)}`
+  const nomeApp = app === 'op' ? 'Time em Campo' : `Nosso Time ${marcaDe(c)}`
   const rotulo = (equipe ? nomeMods : nivel.t + (adm ? ' · ADM' : '')) + (app === 'nt' && antessala ? ' · Antessala' : '')
   if (link) return (
     <div className="convite-pronto">
-      <p><b>Link de {rotulo} de {c.nome} no {nomeApp}</b>{temOp && (opAdm || nomeMods) ? ` (com Time Operação: ${opAdm ? 'ADM' : nomeMods})` : ''} (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
+      <p><b>Link de {rotulo} de {c.nome} no {nomeApp}</b>{temOp && (opAdm || nomeMods) ? ` (com Time em Campo: ${opAdm ? 'ADM' : nomeMods})` : ''} (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
       <code>{link}</code>
       <div className="linha">
         <button className="primario" onClick={async () => { await navigator.clipboard.writeText(link).catch(() => undefined); setCopiado(true) }}>{copiado ? '✓ Copiado' : 'Copiar link'}</button>
@@ -265,9 +265,9 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
         <p className="dica">A pessoa não escolhe nem cria setor no cadastro: já entra no setor marcado aqui.</p>
       </div>}
       {temOp && <>
-        <p className="dica">Acesso ao Time Operação (opcional, no mesmo link)</p>
+        <p className="dica">Acesso ao Time em Campo (opcional, no mesmo link)</p>
         <div className="niveis-convite">
-          <label className="interruptor"><input type="checkbox" checked={opAdm} onChange={(e) => setOpAdm(e.target.checked)} /><span><b>ADM do Time Operação</b></span></label>
+          <label className="interruptor"><input type="checkbox" checked={opAdm} onChange={(e) => setOpAdm(e.target.checked)} /><span><b>ADM do Time em Campo</b></span></label>
           {!opAdm && ([['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
             <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
           ))}
@@ -309,7 +309,7 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes' | 'formularios' | 'assistente'
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
-  // B1-08: área do cliente no Time Operação ("saude" mostra o botão das unidades do CNES)
+  // B1-08: área do cliente no Time em Campo ("saude" mostra o botão das unidades do CNES)
   const [areaOp, setAreaOp] = useState<string | null>(null)
   useEffect(() => { void get(ref(db, `orgaos/${c.id}/config/area`)).then((s) => setAreaOp(s.val() as string | null)).catch(() => undefined) }, [c.id])
   const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo, ibge: c.ibge_codigo ?? '' })
@@ -457,7 +457,7 @@ function TrazerSaude({ jaExiste, criado }: { jaExiste: boolean; criado: (c: Clie
     <article className="cartao-cli">
       <div className="cli-info">
         <b>Trazer dados · Vistoria Saúde Maceió</b>
-        <span className="dica">Copia as unidades, vistorias, fotos e visitas antigas do sistema de saúde para o cliente "Secretaria Municipal de Saúde de Maceió" (Time Operação e Nosso Time). É só cópia: nada é apagado lá. Pode repetir: continua de onde parou, sem duplicar.{jaExiste ? ' O cliente já existe: os dados serão atualizados.' : ''}</span>
+        <span className="dica">Copia as unidades, vistorias, fotos e visitas antigas do sistema de saúde para o cliente "Secretaria Municipal de Saúde de Maceió" (Time em Campo e Nosso Time). É só cópia: nada é apagado lá. Pode repetir: continua de onde parou, sem duplicar.{jaExiste ? ' O cliente já existe: os dados serão atualizados.' : ''}</span>
         {aberto && !fim && (
           <form className="form-mini" onSubmit={async (e) => {
             e.preventDefault(); setErro(''); setOcupado(true)
@@ -543,7 +543,7 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
     <>
       <section className="painel gerar-topo">
         <p className="secao">✉️ Gerar convite</p>
-        <p className="dica">Escolha o cliente e o tipo de pessoa. Serve para o Time Operação e para o Nosso Time.</p>
+        <p className="dica">Escolha o cliente e o tipo de pessoa. Serve para o Time em Campo e para o Nosso Time.</p>
         <Seletor clientes={clientes} atual={sel} escolher={setSel} />
         {cliente ? <GerarConvite key={cliente.id} c={cliente} aoGerar={() => void carregar()} /> : <p className="dica">Toque acima para escolher o cliente.</p>}
       </section>
@@ -561,7 +561,7 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
           <article key={c.cli.id + c.hash} className="cartao-cli">
             <div className="cli-info">
               <b>{c.cli.nome}</b>
-              <span className="dica">{c.app === 'nt' ? 'Nosso Time · ' : 'Time Operação · '}{c.master ? 'ADM master' : c.adm ? 'ADM' : ''}{(c.master || c.adm) && c.app === 'nt' ? ' · ' : ''}{c.role === 'adm_operacao' ? (c.master ? '' : 'ADM') : c.role === 'secretario' ? 'Secretário(a)' : c.role === 'gabinete' || c.role === 'assessoria' ? 'Gabinete do Secretário' : c.role === 'setor' ? 'Servidor(a)' : c.role === 'prefeito' ? 'Prefeito(a)' : c.role === 'vice_prefeito' ? 'Vice-prefeito(a)' : c.role === 'gabinete_prefeito' ? 'Gabinete do Prefeito' : c.modulos ? rotuloModulos(c.modulos) : c.role === 'inspetor' ? 'Inspetor(a)' : c.app === 'nt' ? 'Membro' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
+              <span className="dica">{c.app === 'nt' ? 'Nosso Time · ' : 'Time em Campo · '}{c.master ? 'ADM master' : c.adm ? 'ADM' : ''}{(c.master || c.adm) && c.app === 'nt' ? ' · ' : ''}{c.role === 'adm_operacao' ? (c.master ? '' : 'ADM') : c.role === 'secretario' ? 'Secretário(a)' : c.role === 'gabinete' || c.role === 'assessoria' ? 'Gabinete do Secretário' : c.role === 'setor' ? 'Servidor(a)' : c.role === 'prefeito' ? 'Prefeito(a)' : c.role === 'vice_prefeito' ? 'Vice-prefeito(a)' : c.role === 'gabinete_prefeito' ? 'Gabinete do Prefeito' : c.modulos ? rotuloModulos(c.modulos) : c.role === 'inspetor' ? 'Inspetor(a)' : c.app === 'nt' ? 'Membro' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
               <span className={'status ' + (s === 'valendo' ? 'st-imp' : s === 'usado' ? 'st-ok' : 'st-sus')}>● {s === 'valendo' ? `Valendo até ${quando(c.expira_em)}` : s === 'usado' ? `Usado ${quando(c.usado_em)}` : s === 'vencido' ? 'Vencido' : 'Revogado'}</span>
             </div>
             <div className="linha">

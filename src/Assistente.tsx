@@ -362,7 +362,7 @@ export function Assistente({ c, fechar, aoMudar }: { c: Cliente; todos: Cliente[
               </>)}
             {aba === 'pessoas' && (
               <div className="as-cart">
-                {!pessoas.length && <p className="dica">Ninguém no Time Operação deste cliente ainda.</p>}
+                {!pessoas.length && <p className="dica">Ninguém no Time em Campo deste cliente ainda.</p>}
                 {pessoas.map((u) => (
                   <details key={u.uid} className="as-pessoa" open={Object.keys(r.acessos).some((k) => k.startsWith(u.uid + '|'))}>
                     <summary><b>{u.nome || u.email}</b> <small>{u.role === 'adm_operacao' ? 'ADM (vê todos)' : `${Object.keys(u.formularios ?? {}).length} formulário(s)`}</small></summary>

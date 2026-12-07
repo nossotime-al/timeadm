@@ -1,6 +1,6 @@
 /**
  * Suporte no Time ADM (pedido do dono 30/11): chegam aqui as conversas de todos os perfis
- * (Nosso Time, Time Operação). Fica tudo atrás de UM botão com contador; a lista só abre ao tocar.
+ * (Nosso Time, Time em Campo). Fica tudo atrás de UM botão com contador; a lista só abre ao tocar.
  * Ordem: precisam de resposta primeiro, depois abertas; encerradas recolhidas.
  */
 import { useEffect, useMemo, useState } from 'react'

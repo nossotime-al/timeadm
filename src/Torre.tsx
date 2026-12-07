@@ -48,7 +48,7 @@ export async function carregarTudo(c: Cliente): Promise<Dados> {
 type Pessoa = { uid: string; nome: string; email?: string; papeis: string[]; ativo: boolean; op?: Usuario; nt?: MembroNT; p?: Presenca }
 export function juntarPessoas(d: Dados): Pessoa[] {
   const m = new Map<string, Pessoa>()
-  for (const u of d.usuarios) m.set(u.uid, { uid: u.uid, nome: u.nome || u.email, email: u.email, papeis: [`${u.role !== 'adm_operacao' && u.modulos ? rotuloModulos(u.modulos) : NOME_OP[u.role] ?? u.role} · Operação`], ativo: u.ativo, op: u })
+  for (const u of d.usuarios) m.set(u.uid, { uid: u.uid, nome: u.nome || u.email, email: u.email, papeis: [`${u.role !== 'adm_operacao' && u.modulos ? rotuloModulos(u.modulos) : NOME_OP[u.role] ?? u.role} · Time em Campo`], ativo: u.ativo, op: u })
   for (const x of d.membros) {
     const papel = `${NOME_NT[x.tipo] ?? x.tipo}${x.adm ? ' · ADM' : ''}${x.antessala ? ' · Antessala' : ''} · Nosso Time`
     const a = m.get(x.uid)
@@ -143,7 +143,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
   const LINHAS: [Area, string, string, string, string, string?][] = [
     ['pessoas', '👥', 'Pessoas', 'ADM, secretário(a), equipe…', dados ? String(pessoas.filter((p) => p.ativo).length) : '…', `🟢 ${online} online`],
     ...(nt ? [['comandos', '📌', 'Comandos e chamados', 'Nosso Time', dados ? String(cmdAbertos.length) : '…', `${cmdAtrasados.length} atrasados`] as [Area, string, string, string, string, string]] : []),
-    ...(cli.modulos.chamados ? [['chamados', '🛠️', 'Chamados das escolas', 'Time Operação', dados ? String(chAbertos.length) : '…', 'abertos'] as [Area, string, string, string, string, string]] : []),
+    ...(cli.modulos.chamados ? [['chamados', '🛠️', 'Chamados das escolas', 'Time em Campo', dados ? String(chAbertos.length) : '…', 'abertos'] as [Area, string, string, string, string, string]] : []),
     ...(cli.modulos.inspecao ? [['inspecoes', '📋', 'Inspeções', '', dados ? String(inspMes) : '…', 'no mês'] as [Area, string, string, string, string, string]] : []),
     ...(cli.modulos.inspecao || cli.modulos.chamados ? [['escolas', '🏫', 'Escolas / unidades', 'inspeções, chamados e reincidências por unidade', dados ? String(dados.unidades.filter((u) => !u.arquivada).length) : '…', 'unidades'] as [Area, string, string, string, string, string]] : []),
     ...(nt ? [['reunioes', '📅', 'Reuniões e atas', '', dados ? String(reuSemana) : '…', 'na semana'] as [Area, string, string, string, string, string],
@@ -166,7 +166,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
       </div>
       <div className="entrar-telas">
         <small>Entrar nas telas do cliente, como ADM</small>
-        {(cli.modulos.inspecao || cli.modulos.chamados) && <a className="btn" href={`${SITE_OPERACAO}?orgao=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Time Operação')}>Time Operação</a>}
+        {(cli.modulos.inspecao || cli.modulos.chamados) && <a className="btn" href={`${SITE_OPERACAO}?orgao=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Time em Campo')}>Time em Campo</a>}
         {nt && <a className="btn" href={`${SITE_NOSSOTIME}?inst=${encodeURIComponent(instituicaoDe(cli))}&org=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Nosso Time')}>Nosso Time</a>}
       </div>
     </div>
@@ -347,11 +347,11 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
       void fazer(async () => {
         await editarPessoaOp(cli.id, p.uid, adm, mods, forms)
         if (opAtivo !== p.op!.ativo) await mudarAtivo(cli.id, p.uid, opAtivo)
-      }, `Acesso de ${p.nome} no Time Operação atualizado.`)
+      }, `Acesso de ${p.nome} no Time em Campo atualizado.`)
     } else {
       let outro: string | null = null
-      void fazer(async () => { outro = await darAcessoOp(cli, p, adm, mods, forms) }, `${p.nome} agora tem acesso ao Time Operação.`).then(() => {
-        if (outro) setErro(`Atenção: ${p.nome} também está no Time Operação de outro cliente (${outro}). O app abre primeiro o de lá.`)
+      void fazer(async () => { outro = await darAcessoOp(cli, p, adm, mods, forms) }, `${p.nome} agora tem acesso ao Time em Campo.`).then(() => {
+        if (outro) setErro(`Atenção: ${p.nome} também está no Time em Campo de outro cliente (${outro}). O app abre primeiro o de lá.`)
       })
     }
   }
@@ -371,14 +371,14 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
           <p className="dica">Mude as funções de <b>{p.nome}</b> quando quiser. Vale na hora, sem novo convite. Se ela estiver com o app aberto, basta atualizar a tela.</p>
           {temOp && (
             <>
-              <p className="rot">Time Operação{p.op ? '' : ' · ainda sem acesso'}</p>
-              <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>ADM do Time Operação</b> <small>faz tudo: inspeção, chamados, pessoas e ajustes</small></span></label>
+              <p className="rot">Time em Campo{p.op ? '' : ' · ainda sem acesso'}</p>
+              <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>ADM do Time em Campo</b> <small>faz tudo: inspeção, chamados, pessoas e ajustes</small></span></label>
               {!adm && nomeMods.map(([k, t]) => (
                 <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
               ))}
               {!adm && <EscolherFormularios c={cli} valor={forms} mudar={setForms} />}
-              {p.op && p.email !== DONO && <label className="interruptor"><input type="checkbox" checked={opAtivo} onChange={(e) => setOpAtivo(e.target.checked)} /><span><b>Ativo</b> <small>desmarcado = não entra no Time Operação</small></span></label>}
-              <button className="primario" disabled={ocupado} onClick={salvarOp}>{p.op ? 'Salvar no Time Operação' : 'Dar acesso ao Time Operação'}</button>
+              {p.op && p.email !== DONO && <label className="interruptor"><input type="checkbox" checked={opAtivo} onChange={(e) => setOpAtivo(e.target.checked)} /><span><b>Ativo</b> <small>desmarcado = não entra no Time em Campo</small></span></label>}
+              <button className="primario" disabled={ocupado} onClick={salvarOp}>{p.op ? 'Salvar no Time em Campo' : 'Dar acesso ao Time em Campo'}</button>
             </>
           )}
           {temNt && (
@@ -409,7 +409,7 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
             if (p.nt) await apagarMembroNT(cli, p.uid)
           }, `${p.nome} foi tirado(a) de ${cli.nome}.`, true)
         }}>
-          <p className="dica">Tirar <b>{p.nome}</b> de <b>{cli.nome}</b>{p.op && p.nt ? ' (Time Operação e Nosso Time)' : p.op ? ' (Time Operação)' : ' (Nosso Time)'}? A pessoa perde o acesso na hora. O que ela fez (inspeções, chamados, comandos) continua guardado. Para confirmar, digite a <b>sua senha</b>.</p>
+          <p className="dica">Tirar <b>{p.nome}</b> de <b>{cli.nome}</b>{p.op && p.nt ? ' (Time em Campo e Nosso Time)' : p.op ? ' (Time em Campo)' : ' (Nosso Time)'}? A pessoa perde o acesso na hora. O que ela fez (inspeções, chamados, comandos) continua guardado. Para confirmar, digite a <b>sua senha</b>.</p>
           <input type="password" autoComplete="current-password" placeholder="Sua senha" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus />
           <div className="linha"><button className="suspender" disabled={ocupado}>🗑️ Confirmar e apagar</button><button type="button" className="quieto" onClick={() => setModo('')}>Cancelar</button></div>
         </form>
@@ -441,7 +441,7 @@ function Pessoas({ cli, pessoas, recarregar }: { cli: Cliente; pessoas: Pessoa[]
             <div className="linha">
               {p.email && <small className="dica">{p.email}</small>}
               {p.email && <button onClick={async () => { try { await redefinirSenha(p.email!); setAviso(`Link de nova senha enviado para ${p.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button>}
-              {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await pedirSenha(`${p.op!.ativo ? 'Desativar' : 'Reativar'} ${p.nome} no Time Operação.`); await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)) } }}>{p.op.ativo ? '⏸️ Desativar na Operação' : '▶️ Reativar na Operação'}</button>}
+              {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await pedirSenha(`${p.op!.ativo ? 'Desativar' : 'Reativar'} ${p.nome} no Time em Campo.`); await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)) } }}>{p.op.ativo ? '⏸️ Desativar no Time em Campo' : '▶️ Reativar no Time em Campo'}</button>}
             </div>
             {p.email !== DONO && <EditarPessoa cli={cli} p={p} pronto={async (t) => { setAviso(t); await recarregar() }} />}
           </details>
@@ -525,7 +525,7 @@ function ListaChamados({ chamados }: { chamados: ChamadoOp[] }) {
   )
   return (
     <>
-      <h2>🛠️ Chamados das escolas · Time Operação</h2>
+      <h2>🛠️ Chamados das escolas · Time em Campo</h2>
       <div className="tiles tres">
         <button className={'t' + (f === 'atras' ? ' on' : '')} onClick={() => setF('atras')}><b className="vermelho">{abertos.filter((c) => c.prazo < Date.now()).length}</b><span>Atrasados</span></button>
         <button className={'t' + (f === 'reinc' ? ' on' : '')} onClick={() => setF('reinc')}><b>{chamados.filter((c) => c.reincidente).length}</b><span>Reincidentes</span></button>
@@ -551,7 +551,7 @@ function ListaInspecoes({ l }: { l: InspecaoOp[] }) {
   const SIT: Record<string, string> = { Bom: '🟢', Regular: '🟡', 'Péssimo': '🔴' }
   return (
     <>
-      <h2>📋 Inspeções · Time Operação</h2>
+      <h2>📋 Inspeções · Time em Campo</h2>
       <Filtros v={f} set={setF} op={[['completed', `Concluídas ${l.filter((i) => i.status === 'completed').length}`], ['draft', `Rascunhos ${l.filter((i) => i.status === 'draft').length}`]]} />
       {!v.length && <p className="dica">Nada aqui.</p>}
       <div className="lista">{v.slice(0, 150).map((i) => (
@@ -685,7 +685,7 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
   const [erro, setErro] = useState('')
   const carregarCv = () => carregarConvites(cli).then(setConvites).catch((x) => setErro(traduzirErro(x)))
   useEffect(() => { void carregarCv() }, [cli.id])
-  const lixo = [...dados.lixeiraOp.map((x) => ({ ...x, app: 'Operação' })), ...(dados.nt?.lixeira ?? []).map((x) => ({ ...x, tipo: '', app: 'Nosso Time' }))].sort((a, b) => b.excluido_em - a.excluido_em)
+  const lixo = [...dados.lixeiraOp.map((x) => ({ ...x, app: 'Time em Campo' })), ...(dados.nt?.lixeira ?? []).map((x) => ({ ...x, tipo: '', app: 'Nosso Time' }))].sort((a, b) => b.excluido_em - a.excluido_em)
   const valendo = (convites ?? []).filter((c) => situacaoConvite(c) === 'valendo')
   return (
     <>
@@ -709,7 +709,7 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
       <h2>✉️ Convites valendo</h2>
       {convites === null ? <p className="dica">Carregando…</p> : !valendo.length ? <p className="dica">Nenhum convite valendo agora.</p> : (
         <div className="lista">{valendo.map((c) => (
-          <div key={c.app + c.hash} className="li row"><span><b>{c.app === 'nt' ? 'Nosso Time' : 'Time Operação'} · {c.master ? 'ADM master' : c.adm || c.role === 'adm_operacao' ? 'ADM' : c.modulos ? rotuloModulos(c.modulos) : NOME_NT[c.role] ?? NOME_OP[c.role] ?? c.role}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''}</b><small>vale até {quando(c.expira_em)}</small></span>
+          <div key={c.app + c.hash} className="li row"><span><b>{c.app === 'nt' ? 'Nosso Time' : 'Time em Campo'} · {c.master ? 'ADM master' : c.adm || c.role === 'adm_operacao' ? 'ADM' : c.modulos ? rotuloModulos(c.modulos) : NOME_NT[c.role] ?? NOME_OP[c.role] ?? c.role}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''}</b><small>vale até {quando(c.expira_em)}</small></span>
             <button className="suspender" onClick={async () => { await revogarConvite(cli, c); await carregarCv() }}>Revogar</button></div>
         ))}</div>
       )}

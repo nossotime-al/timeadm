@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs'
 const SITES = [
   { app: 'Nosso Time', sigla: 'NT', url: process.env.ROBO_URL_NT || 'https://nossotime.site/' },
   { app: 'Time ADM', sigla: 'ADM', url: process.env.ROBO_URL_ADM || 'https://timeadm.site/' },
-  { app: 'Time Operação', sigla: 'OP', url: process.env.ROBO_URL_OP || 'https://timeoperacao.site/' },
+  { app: 'Time em Campo', sigla: 'OP', url: process.env.ROBO_URL_OP || 'https://timeemcampo.site/' },
 ]
 const CONTAS = [
   { perfil: 'ADM', email: process.env.ROBO_ADM_EMAIL, senha: process.env.ROBO_ADM_SENHA },
