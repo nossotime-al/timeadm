@@ -306,3 +306,18 @@ header .titulo b{white-space:nowrap}
   .as-corpo.ver-conversa .as-cliente,.as-corpo.ver-cliente .as-conversa{display:none}
   .as-cliente{border-right:0}
 }
+
+/* ------------------------------------------------------------------ IA dos apps (dono 07/12, Modelo A: tabela de todos) */
+.ia-apps{display:flex;flex-direction:column;gap:.6rem}
+.ia-resumo{display:flex;gap:.6rem;flex-wrap:wrap}
+.ia-resumo>span{flex:1 1 180px;background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:.7rem .9rem;display:flex;flex-direction:column}
+.ia-resumo b{font-size:1.4rem}.ia-resumo small{color:var(--suave)}
+.ia-tabela-rolar{overflow-x:auto;background:var(--cartao);border:1px solid var(--linha);border-radius:12px}
+.ia-tabela{border-collapse:collapse;width:100%;font-size:.9rem;min-width:760px}
+.ia-tabela th{text-align:left;color:var(--suave);font-weight:600;padding:.6rem;border-bottom:1px solid var(--linha);white-space:nowrap}
+.ia-tabela td{padding:.6rem;border-bottom:1px solid var(--linha);vertical-align:middle}
+.ia-tabela td small{display:block;color:var(--suave);font-size:.78rem}
+.ia-troca{display:inline-flex;border:1px solid var(--linha);border-radius:999px;overflow:hidden}
+.ia-troca.mudou{box-shadow:0 0 0 2px #d97706}
+.ia-troca button{border:0;border-radius:0;padding:.3rem .7rem;font-size:.8rem;background:#fff;color:var(--suave)}
+.ia-troca button.on.gemini{background:#1a73e8;color:#fff}.ia-troca button.on.claude{background:#c2620a;color:#fff}
