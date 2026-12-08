@@ -1,5 +1,6 @@
 import { Relatorios } from './Relatorios'
 import { Inicio4, type Atalho } from './Inicio4'
+import { Acessos } from './Acessos'
 import { useEffect, useRef, useState } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
@@ -73,7 +74,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'relatorios' | 'registro' | 'ia'
+type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -563,6 +564,7 @@ const ICONES: Record<string, string> = {
   aovivo: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21" />',
   convites: '<rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />',
   modelos: '<path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 13 9 5 9-5" />',
+  acessos: '<circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M16 8h5M16 12h5M18.5 15.5v5M16 18h5" />',
   registro: '<path d="M7 3h8l4 4v14H7z" /><path d="M14 3v5h5M10 12h6M10 16h6" />',
   ia: '<rect x="6" y="6" width="12" height="12" rx="2" /><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />',
 }
@@ -606,7 +608,7 @@ export default function App() {
     ])
   }
   // B3-19 (dono 07/12, Modelo A): um visual só. Início com 4 cartões limpos; o resto, uma aba por assunto
-  const NAV: [Aba, string, string][] = [['inicio', '', 'Início'], ['clientes', '', 'Clientes'], ['convites', '', 'Pessoas e convites'], ['aovivo', '', 'Ao vivo'], ['relatorios', '', 'Relatórios'], ...(ehDono(usuario) ? [['ia', '', 'IA e gastos'] as [Aba, string, string]] : []), ['registro', '', 'Registro']]
+  const NAV: [Aba, string, string][] = [['inicio', '', 'Início'], ['clientes', '', 'Clientes'], ['convites', '', 'Pessoas e convites'], ['acessos', '', 'Acessos'], ['aovivo', '', 'Ao vivo'], ['relatorios', '', 'Relatórios'], ...(ehDono(usuario) ? [['ia', '', 'IA e gastos'] as [Aba, string, string]] : []), ['registro', '', 'Registro']]
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
   const irPara = (cli: string, area: Area | null, modo?: string) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, modo, n: (f?.n ?? 0) + 1 })) }
   const abrirDoInicio = (cli: string, modo?: string) => { irPara(cli, modo ? 'ajustes' : null, modo); setNivel('cliente'); setNovo(null); setAba('clientes'); window.scrollTo(0, 0) }
@@ -691,6 +693,7 @@ export default function App() {
               ))}
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
             {aba === 'ia' && ehDono(usuario) && <IaDosApps clientes={clientes} />}
+            {aba === 'acessos' && <Acessos clientes={clientes} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}
             {aba === 'convites' && <>{ehDono(usuario) && <EquipeAdm confirmarPin={confirmarPin} />}<Convites clientes={clientes} /></>}
             {aba === 'registro' && <><SenhaPin /><Registro abrir={focar} />
