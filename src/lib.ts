@@ -355,7 +355,7 @@ export async function numerosDoCliente(orgao: string) {
 }
 
 /** Auditoria do Nosso Time do cliente: pessoas, itens e reuniões (só leitura). */
-export type MembroNT = { uid: string; nome: string; tipo: string; ativo: boolean; adm?: boolean; email?: string; criado_em?: number; antessala?: boolean }
+export type MembroNT = { uid: string; nome: string; tipo: string; ativo: boolean; adm?: boolean; email?: string; criado_em?: number; antessala?: boolean; setor_id?: string; setor_nome?: string }
 export async function auditoriaNT(c: Cliente) {
   const base = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
   const [m, it, re, ct] = await Promise.all([`${base}/membros`, `${base}/itens`, `${base}/reunioes`, `${base}/contatos`].map((p) => get(ref(db, p)).catch(() => null)))
@@ -752,12 +752,73 @@ export async function darAcessoOp(c: Cliente, p: { uid: string; nome: string; em
   return outro
 }
 export async function apagarMembroNT(c: Cliente, uid: string) {
-  const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
+  const inst = instituicaoDe(c)
+  const b = `instituicoes/${inst}/orgaos/${c.id}`
   const s = await get(ref(db, `${b}/membros/${uid}`))
-  await update(ref(db), limpo({
-    [`timeadm/pessoas_apagadas/${c.id}_${uid}_nt`]: { app: 'nt', orgao: c.id, uid, dados: s.val(), apagado_em: Date.now() },
+  const v = (s.val() ?? {}) as { tipo?: string; antessala?: boolean }
+  await update(ref(db), {
+    [`timeadm/pessoas_apagadas/${c.id}_${uid}_nt`]: limpo({ app: 'nt', orgao: c.id, uid, dados: s.val(), apagado_em: Date.now() }),
     [`${b}/membros/${uid}`]: null,
-  }))
+    // tira também a marca de "vê todas as secretarias", a antessala e o atalho do app para este órgão
+    ...marcaGabinete(c, uid, v.tipo, false),
+    ...(v.antessala ? { [`instituicoes/${inst}/antessala/${uid}`]: null } : {}),
+    [`nossotime_orgaos/${uid}/${inst}/${c.id}`]: null,
+  })
+}
+
+/** Dono 08/12: editar os dados da pessoa (nome, e-mail de contato, setor do Nosso Time) nos dois apps de uma vez. */
+export async function editarDadosPessoa(c: Cliente, p: { uid: string; op?: unknown; nt?: unknown }, campos: { nome?: string; email?: string; setor?: { id: string; nome: string } }) {
+  const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}`
+  const m: Record<string, unknown> = {}
+  if (campos.nome) {
+    if (p.op) m[`orgaos/${c.id}/usuarios/${p.uid}/nome`] = campos.nome
+    if (p.nt) m[`${b}/membros/${p.uid}/nome`] = campos.nome
+  }
+  if (campos.email) {
+    if (p.op) m[`orgaos/${c.id}/usuarios/${p.uid}/email`] = campos.email
+    if (p.nt) m[`${b}/contatos/${p.uid}/email`] = campos.email
+  }
+  if (campos.setor && p.nt) { m[`${b}/membros/${p.uid}/setor_id`] = campos.setor.id; m[`${b}/membros/${p.uid}/setor_nome`] = campos.setor.nome }
+  if (Object.keys(m).length) await update(ref(db), m)
+}
+
+/** Troca o e-mail de LOGIN da pessoa (conta do Firebase). Só o dono; feito no servidor (função assistenteAdm, tipo trocar_email). */
+export async function trocarEmailLogin(uid: string, email: string) {
+  const tk = await auth.currentUser?.getIdToken()
+  const r = await fetch('https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/assistenteAdm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify({ tipo: 'trocar_email', uid, email }) })
+  const j = await r.json().catch(() => ({})) as { erro?: string }
+  if (r.status === 400 && j.erro === 'Pedido inválido.') throw new Error('A troca do e-mail ainda não foi publicada no servidor. Volte o e-mail ao que era para salvar o resto agora.')
+  if (!r.ok) throw new Error(j.erro || `O servidor não respondeu (${r.status}).`)
+}
+
+/** Dono 08/12: passar a pessoa para outra secretaria da MESMA instituição, levando o acesso dos dois apps. Nada do que ela fez se perde. */
+export async function moverPessoa(de: Cliente, para: Cliente, uid: string, setor?: { id: string; nome: string }) {
+  if (!mesmaInstituicao(de, para)) throw new Error('Só dá para mudar para uma secretaria da mesma prefeitura ou governo.')
+  const inst = instituicaoDe(de)
+  const bDe = `instituicoes/${inst}/orgaos/${de.id}`, bPara = `instituicoes/${inst}/orgaos/${para.id}`
+  const [mNt, ctNt, mOp] = await Promise.all([get(ref(db, `${bDe}/membros/${uid}`)), get(ref(db, `${bDe}/contatos/${uid}`)), get(ref(db, `orgaos/${de.id}/usuarios/${uid}`))])
+  const m: Record<string, unknown> = {}
+  const agora = Date.now()
+  if (mNt.exists()) {
+    const v = mNt.val() as { tipo?: string; ativo?: boolean; antessala?: boolean }
+    const tipos = para.gabinete ? TIPOS_GABINETE : ['secretario', 'gabinete', 'setor']
+    const tipo = v.tipo && tipos.includes(v.tipo) ? v.tipo : para.gabinete ? 'gabinete_prefeito' : 'setor'
+    const s = setor ?? { id: 'gabinete', nome: 'Gabinete' }
+    Object.assign(m, marcaGabinete(de, uid, v.tipo, false), marcaGabinete(para, uid, tipo, v.ativo))
+    m[`${bPara}/membros/${uid}`] = limpo({ ...v, tipo, setor_id: s.id, setor_nome: s.nome, movido_de: de.id, movido_em: agora })
+    m[`${bDe}/membros/${uid}`] = null
+    if (ctNt.exists()) { m[`${bPara}/contatos/${uid}`] = ctNt.val(); m[`${bDe}/contatos/${uid}`] = null }
+    m[`nossotime_orgaos/${uid}/${inst}/${para.id}`] = true
+    m[`nossotime_orgaos/${uid}/${inst}/${de.id}`] = null
+    if (v.antessala) m[`instituicoes/${inst}/antessala/${uid}/org`] = para.id
+  }
+  if (mOp.exists()) {
+    m[`orgaos/${para.id}/usuarios/${uid}`] = limpo({ ...mOp.val(), movido_de: de.id, movido_em: agora })
+    m[`orgaos/${de.id}/usuarios/${uid}`] = null
+    m[`usuarios_orgao/${uid}`] = para.id
+  }
+  if (!Object.keys(m).length) throw new Error('Esta pessoa não tem acesso nesta secretaria.')
+  await update(ref(db), m)
 }
 
 /* B2-18 (dono, 06/12): quem cuida da antessala do Prefeito/Governador. Marca no perfil (membros/{uid}/antessala) e
