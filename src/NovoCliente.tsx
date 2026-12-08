@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AREAS, ProntoEPrevia, areaPeloNome, type AreaId } from './AreaSecretaria'
+import { AREAS, ProntoEPrevia, type AreaId } from './AreaSecretaria'
 import { chamar, fotoLeve, gravar, paraB64, type Anexo, type Gravacao } from './Assistente'
 import { cancelou, pedirSenha } from './PedirSenha'
 import {
