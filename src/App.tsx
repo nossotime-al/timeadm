@@ -23,6 +23,7 @@ import {
   MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
+  aplicarGovernanca, orgGovernanca,
 } from './lib'
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
 import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb } from './pin'
@@ -247,6 +248,11 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
   // dono 07/12: área e ambientes da vistoria também se editam depois de criado (lidos do órgão, que é o que o Time em Campo usa)
   const [edArea, setEdArea] = useState<AreaId | null>(null)
   const [edAmb, setEdAmb] = useState<string[] | null>(null)
+  // super secretaria (dono, 08/12): mesmos poderes do Governador/Prefeito; lido do que os apps usam
+  const podeGov = !c.gabinete && c.modelo !== 'secretaria' && Boolean(c.modulos.nosso_time)
+  const [govAtual, setGovAtual] = useState<boolean | null>(null)
+  const [edGov, setEdGov] = useState<boolean | null>(null)
+  useEffect(() => { if (modo === 'editar' && podeGov) void orgGovernanca(c).then((o) => setGovAtual(o === c.id)) }, [modo, c.id, podeGov])
   useEffect(() => { if (modo === 'editar') void get(ref(db, `orgaos/${c.id}/config/ambientes`)).then((s) => setEdAmb((s.val() as string[] | null) ?? null)).catch(() => undefined) }, [modo, c.id])
   const areaAtual: AreaId = edArea ?? ((areaOp as AreaId | null) || c.area || areaPeloNome(c.nome))
   const ambPadrao = AREAS.find((x) => x.id === areaAtual)!.ambientes
@@ -304,13 +310,23 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           {!c.gabinete && <><p className="rot">Área da secretaria</p>
           <ListaAreas area={areaAtual} escolher={(a) => { setEdArea(a); setEdAmb(null) }} />
           <ProntoEPrevia area={areaAtual} ambientes={ambAtual} mudar={setEdAmb} marca={ed.marca} temNT={Boolean(c.modulos.nosso_time)} /></>}
+          {podeGov && govAtual !== null && <>
+            <p className="rot">Poderes</p>
+            <label className="interruptor"><input type="checkbox" checked={edGov ?? govAtual} onChange={(e) => setEdGov(e.target.checked)} /><span>Super secretaria: mesmos poderes do(a) {c.modelo === 'governo' ? 'Governador(a)' : 'Prefeito(a)'}</span></label>
+            <p className="dica">Para secretaria de governança ou coordenação. O(A) Secretário(a) e o Gabinete dela veem todas as secretarias, todos os dados públicos (saúde, educação, assistência e os demais), mandam comandos e avisos para todas e recebem todos os alertas. Os servidores dela continuam como servidores. Só uma por {c.modelo === 'governo' ? 'governo' : 'prefeitura'}: ligar aqui tira da outra.</p>
+          </>}
           <LimiteIa c={c} />
           <p className="dica">O endereço interno ({c.id}) não muda, para os convites e links continuarem valendo.</p>
           <button className="primario" disabled={ocupado} onClick={() => {
             if (ed.nome.trim().length < 3) return setErro('Escreva o nome.')
             if (ed.modelo !== 'secretaria' && ed.prefeitura.trim().length < 3) return setErro('Escreva a prefeitura ou o governo.')
             if (ed.ibge && ![2, 7].includes(ed.ibge.length)) return setErro('O código IBGE tem 7 números (cidade) ou 2 (estado).')
-            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined, ibge_codigo: ed.ibge || undefined, ...(c.gabinete ? {} : { area: areaAtual, cor: AREAS.find((x) => x.id === areaAtual)!.cor, ambientes: ambAtual.join('|') === ambPadrao.join('|') ? [] : ambAtual }) }).then((ok) => { if (ok) { setModo(''); setAreaOp(areaAtual) } })
+            const mudaGov = podeGov && edGov !== null && edGov !== govAtual
+            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined, ibge_codigo: ed.ibge || undefined, ...(c.gabinete ? {} : { area: areaAtual, cor: AREAS.find((x) => x.id === areaAtual)!.cor, ambientes: ambAtual.join('|') === ambPadrao.join('|') ? [] : ambAtual }), ...(mudaGov ? { governanca: edGov || undefined } : {}) }).then(async (ok) => {
+              if (!ok) return
+              if (mudaGov) { try { await aplicarGovernanca(c, Boolean(edGov), todos); setGovAtual(Boolean(edGov)); setEdGov(null) } catch (x) { return setErro(traduzirErro(x)) } }
+              setModo(''); setAreaOp(areaAtual)
+            })
           }}>Salvar</button>
         </div>
       )}
