@@ -2,7 +2,7 @@ import { cancelou, pedirSenha } from './PedirSenha'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EscolherFormularios } from './Formularios'
 import {
-  DONO, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
+  DONO, auth, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
   apagarMembroNT, apagarPessoaOp, darAcessoNT, editarDadosPessoa, moverPessoa, mesmaInstituicao, trocarEmailLogin, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
   chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela, marcarAntessala, chefeDe,
@@ -357,7 +357,8 @@ function DadosPessoa({ cli, p, clientes, ocupado, fazer, avisar }: { cli: Client
     <>
       <p className="rot">Dados da pessoa</p>
       <label className="campo"><span className="rot">Nome</span><input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" /></label>
-      <label className="campo"><span className="rot">E-mail</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></label>
+      <label className="campo"><span className="rot">E-mail</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" disabled={p.email === DONO} /></label>
+      {p.email === DONO && <p className="dica">O e-mail do dono não muda por aqui.</p>}
       {mudouEmail && <p className="dica">O e-mail novo passa a ser o de <b>entrada</b> no app. A senha continua a mesma.</p>}
       {irmas.length > 0 && (
         <label className="campo"><span className="rot">Secretaria</span>
@@ -481,6 +482,7 @@ function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente;
       {modo === 'apagar' && (
         <div className="confirma-senha">
           <p className="dica">Tirar <b>{p.nome}</b> de <b>{cli.nome}</b>{p.op && p.nt ? ' (Time em Campo e Nosso Time)' : p.op ? ' (Time em Campo)' : ' (Nosso Time)'}? A pessoa perde o acesso na hora. O que ela fez (inspeções, chamados, comandos) continua guardado. Para confirmar, o Time ADM pede a <b>sua senha de 6 dígitos</b>.</p>
+          {p.uid === auth.currentUser?.uid && <p className="erro">Atenção: esta pessoa é <b>você</b>. Você sai da lista de pessoas de {cli.nome} e perde as funções que tinha aqui. Você continua no Time ADM; para voltar a este cliente, gere um convite para você mesmo(a).</p>}
           <div className="linha"><button className="suspender" disabled={ocupado} onClick={() => void fazerApagar()}>🗑️ Confirmar e apagar</button><button type="button" className="quieto" onClick={() => setModo('')}>Cancelar</button></div>
         </div>
       )}
@@ -509,7 +511,7 @@ export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli
             <summary onClick={(e) => { e.preventDefault(); abrirEm(p.uid, '') }}>
               <span className="av">{p.nome.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}<i className={estaOnline(p.p) ? 'on' : ''} /></span>
               <span className="pn"><b>{p.nome}</b><small>{p.papeis.join(' / ')}</small></span>
-              {p.email !== DONO && <span className="acoes-pessoa">
+              {<span className="acoes-pessoa">
                 <button className="mini" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'editar') }}>Editar</button>
                 <button className="mini suspender" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'apagar') }}>Apagar</button>
               </span>}
@@ -520,7 +522,7 @@ export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli
               {p.email && <button onClick={async () => { try { await redefinirSenha(p.email!); setAviso(`Link de nova senha enviado para ${p.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button>}
               {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await pedirSenha(`${p.op!.ativo ? 'Desativar' : 'Reativar'} ${p.nome} no Time em Campo.`); await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)) } }}>{p.op.ativo ? '⏸️ Desativar no Time em Campo' : '▶️ Reativar no Time em Campo'}</button>}
             </div>
-            {p.email !== DONO && aberto?.uid === p.uid && <EditarPessoa key={aberto.n} cli={cli} p={p} clientes={clientes} modoInicial={aberto.modo} pronto={async (t) => { setAviso(t); setAberto(null); await recarregar() }} />}
+            {aberto?.uid === p.uid && <EditarPessoa key={aberto.n} cli={cli} p={p} clientes={clientes} modoInicial={aberto.modo} pronto={async (t) => { setAviso(t); setAberto(null); await recarregar() }} />}
           </details>
         ))}
       </div>
