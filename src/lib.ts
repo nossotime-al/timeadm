@@ -821,6 +821,64 @@ export async function moverPessoa(de: Cliente, para: Cliente, uid: string, setor
   await update(ref(db), m)
 }
 
+/** Dono 08/12: membros do Nosso Time de um órgão (para saber quem já ocupa o cargo antes de promover). */
+export async function membrosNT(c: Cliente): Promise<{ uid: string; nome: string; tipo: string; ativo: boolean }[]> {
+  const s = await get(ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/membros`)).catch(() => null)
+  return Object.entries((s?.val() ?? {}) as Record<string, { nome?: string; tipo?: string; ativo?: boolean }>)
+    .map(([uid, m]) => ({ uid, nome: m?.nome ?? '', tipo: m?.tipo ?? '', ativo: m?.ativo !== false }))
+}
+
+/**
+ * Dono 08/12: PROMOVER (ou mudar de cargo). Numa gravação só: novo cargo, secretaria e setor no Nosso Time.
+ * A pessoa sai do cargo anterior (fica guardado em cargo_anterior). Se for para outra secretaria da mesma
+ * prefeitura/governo, leva também o acesso do Time em Campo. Opcional: quem ocupava o cargo passa a outro perfil.
+ */
+export async function promoverPessoa(de: Cliente, para: Cliente, uid: string, tipo: string, setor: { id: string; nome: string }, substituido?: { uid: string; tipo: string } | null) {
+  if (!mesmaInstituicao(de, para)) throw new Error('Só dá para promover dentro da mesma prefeitura ou governo.')
+  const inst = instituicaoDe(de)
+  const bDe = `instituicoes/${inst}/orgaos/${de.id}`, bPara = `instituicoes/${inst}/orgaos/${para.id}`
+  const [mNt, ctNt, mOp] = await Promise.all([get(ref(db, `${bDe}/membros/${uid}`)), get(ref(db, `${bDe}/contatos/${uid}`)), get(ref(db, `orgaos/${de.id}/usuarios/${uid}`))])
+  if (!mNt.exists()) throw new Error('Esta pessoa ainda não está no Nosso Time desta secretaria. Use "Dar acesso ao Nosso Time" primeiro.')
+  const v = mNt.val() as { tipo?: string; ativo?: boolean; antessala?: boolean; setor_id?: string; setor_nome?: string; usuario?: string }
+  const agora = Date.now()
+  const anterior = limpo({ tipo: v.tipo, org: de.id, org_nome: de.nome, setor_id: v.setor_id, setor_nome: v.setor_nome, ate: agora, por: auth.currentUser?.email ?? '' })
+  const m: Record<string, unknown> = {}
+  if (para.id === de.id) {
+    // mesma secretaria: só os campos do cargo (o resto do perfil fica como está)
+    Object.assign(m, marcaGabinete(de, uid, tipo, v.ativo))
+    m[`${bDe}/membros/${uid}/tipo`] = tipo
+    m[`${bDe}/membros/${uid}/setor_id`] = setor.id
+    m[`${bDe}/membros/${uid}/setor_nome`] = setor.nome
+    m[`${bDe}/membros/${uid}/cargo_anterior`] = anterior
+    m[`${bDe}/membros/${uid}/promovido_em`] = agora
+  } else {
+    const chefe = ['prefeito', 'vice_prefeito', 'secretario'].includes(tipo)
+    const novo: Record<string, unknown> = { ...v, tipo, setor_id: setor.id, setor_nome: setor.nome, cargo_anterior: anterior, promovido_em: agora, movido_de: de.id, movido_em: agora }
+    if (chefe) delete novo.usuario // chefe entra pelo e-mail (regra do banco não aceita nome de usuário em chefe)
+    Object.assign(m, marcaGabinete(de, uid, v.tipo, false), marcaGabinete(para, uid, tipo, v.ativo))
+    m[`${bPara}/membros/${uid}`] = limpo(novo)
+    m[`${bDe}/membros/${uid}`] = null
+    if (ctNt.exists()) { m[`${bPara}/contatos/${uid}`] = ctNt.val(); m[`${bDe}/contatos/${uid}`] = null }
+    m[`nossotime_orgaos/${uid}/${inst}/${para.id}`] = true
+    m[`nossotime_orgaos/${uid}/${inst}/${de.id}`] = null
+    if (v.antessala) m[`instituicoes/${inst}/antessala/${uid}/org`] = para.id
+    if (mOp.exists()) {
+      m[`orgaos/${para.id}/usuarios/${uid}`] = limpo({ ...mOp.val(), movido_de: de.id, movido_em: agora })
+      m[`orgaos/${de.id}/usuarios/${uid}`] = null
+      m[`usuarios_orgao/${uid}`] = para.id
+    }
+  }
+  if (substituido && substituido.uid !== uid) {
+    const sv = (await get(ref(db, `${bPara}/membros/${substituido.uid}`))).val() as { tipo?: string; ativo?: boolean; setor_id?: string; setor_nome?: string } | null
+    if (sv) {
+      Object.assign(m, marcaGabinete(para, substituido.uid, substituido.tipo, sv.ativo))
+      m[`${bPara}/membros/${substituido.uid}/tipo`] = substituido.tipo
+      m[`${bPara}/membros/${substituido.uid}/cargo_anterior`] = limpo({ tipo: sv.tipo, org: para.id, org_nome: para.nome, setor_id: sv.setor_id, setor_nome: sv.setor_nome, ate: agora, por: auth.currentUser?.email ?? '' })
+    }
+  }
+  await update(ref(db), m)
+}
+
 /* B2-18 (dono, 06/12): quem cuida da antessala do Prefeito/Governador. Marca no perfil (membros/{uid}/antessala) e
    no índice da instituição (instituicoes/{inst}/antessala/{uid}), que o Nosso Time usa para liberar a TV, o Modo TV
    e a agenda do chefe, mesmo para quem está lotado numa secretaria. */
