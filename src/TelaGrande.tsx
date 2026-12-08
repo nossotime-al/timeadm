@@ -228,7 +228,7 @@ export function CartoesGrupos({ clientes, abrirGrupo, abrirCliente }: { clientes
     </>
   )
 }
-export function CartoesSecretarias({ clientes, abrirCliente }: { clientes: Cliente[]; abrirCliente: (id: string) => void }) {
+export function CartoesSecretarias({ clientes, abrirCliente, novaSecretaria }: { clientes: Cliente[]; abrirCliente: (id: string) => void; novaSecretaria?: () => void }) {
   const { r } = useResumos(clientes)
   const [busca, setBusca] = useState('')
   const l = clientes.filter((c) => casa(c, normal(busca)))
@@ -247,6 +247,7 @@ export function CartoesSecretarias({ clientes, abrirCliente }: { clientes: Clien
             </button>
           )
         })}
+        {novaSecretaria && <button className="tg-cartao tg-cartao-novo" onClick={novaSecretaria}><b>＋ Nova secretaria</b><small>manual, pelo assistente, por PDF ou foto</small></button>}
       </div>
     </>
   )

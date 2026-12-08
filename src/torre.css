@@ -387,3 +387,4 @@ button.bt{cursor:pointer;transition:transform .15s} button.bt:hover{transform:tr
 .dp-linha.muda .dp-a{text-decoration:line-through;text-decoration-thickness:1px}
 .aviso-ocupado{border:1px solid rgba(240,180,60,.55);background:rgba(240,180,60,.08);border-radius:12px;padding:.6rem .8rem}
 @media (max-width:440px){.dp-linha{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.dp-r{grid-column:1/-1}}
+.tg-cartao-novo{border-style:dashed;justify-content:center}

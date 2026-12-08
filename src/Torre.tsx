@@ -86,7 +86,7 @@ const MODULOS_NOMES: [keyof Cliente['modulos'], string][] = [['inspecao', 'Inspe
 export type Area = 'avisos' | 'pessoas' | 'comandos' | 'chamados' | 'inspecoes' | 'escolas' | 'reunioes' | 'agenda' | 'estrutura' | 'conversas' | 'mais' | 'ajustes'
 
 export type Foco = { cli: string; area: Area | null; n: number; modo?: string }
-export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEscolher, soConteudo, aoArea }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; foco?: Foco | null; semSeletor?: boolean; aoEscolher?: (id: string) => void; soConteudo?: boolean; aoArea?: (a: Area | null) => void }) {
+export function Torre({ clientes, ajustes, novoCliente, novaSecretaria, foco, semSeletor, aoEscolher, soConteudo, aoArea }: { clientes: Cliente[]; ajustes: (c: Cliente, modo?: string) => ReactNode; novoCliente: () => void; novaSecretaria?: (c: Cliente) => void; foco?: Foco | null; semSeletor?: boolean; aoEscolher?: (id: string) => void; soConteudo?: boolean; aoArea?: (a: Area | null) => void }) {
   const [modoAjustes, setModoAjustes] = useState('')
   const [sel, setSel] = useState(() => { try { return localStorage.getItem('adm-cliente') || clientes[0]?.id || '' } catch { return clientes[0]?.id || '' } })
   const cli = clientes.find((c) => c.id === sel) ?? clientes[0]
@@ -172,6 +172,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
       <div className="cab-acoes">
         <button className="primario" onClick={() => abrirAjustes('convite')}>✉️ Convidar</button>
         <button onClick={() => abrirAjustes('editar')}>✏️ Editar cliente</button>
+        {novaSecretaria && cli.modelo !== 'secretaria' && <button onClick={() => novaSecretaria(cli)}>＋ Nova secretaria</button>}
         <button onClick={novoCliente}>＋ Novo cliente</button>
       </div>
       <div className="entrar-telas">
@@ -195,6 +196,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
             <div><b>{cli.nome}</b><small>Você está vendo como ADM · acesso registrado</small></div>
             <button className="quieto" title="Atualizar números" onClick={() => void carregar()}>↻</button>
             <button className="quieto" title="Convidar" onClick={() => abrirAjustes('convite')}>✉️</button>
+            {novaSecretaria && cli.modelo !== 'secretaria' && <button className="quieto" title={`Nova secretaria em ${cli.prefeitura ?? ''}`} onClick={() => novaSecretaria(cli)}>＋ Secretaria</button>}
             <button className="quieto" title="Novo cliente" onClick={novoCliente}>＋</button>
           </div>
           <div className="espelho-abas">

@@ -6,7 +6,7 @@ import { useState } from 'react'
  * (dá para editar), cor da área e os mesmos perfis, telas, inspeção, chamados, PDF e cartões do painel.
  * Grava orgaos/{id}/config/area e, se editados, config/ambientes (o Time em Campo lê em src/lib/termos.ts).
  */
-export type AreaId = 'educacao' | 'saude' | 'infraestrutura' | 'assistencia'
+export type AreaId = 'educacao' | 'saude' | 'infraestrutura' | 'assistencia' | 'outra'
 export const AREAS: { id: AreaId; nome: string; sub: string; unidades: string; unidade: string; codigo: string; cor: string; corClara: string; ambientes: string[]; d: string }[] = [
   { id: 'educacao', nome: 'Educação', sub: 'escolas · código INEP', unidades: 'Escolas', unidade: 'escola', codigo: 'INEP', cor: '#1d5f96', corClara: '#5aa9ff',
     ambientes: ['Fachada / Acesso', 'Sala de Aula 01', 'Banheiro Alunos', 'Banheiro Servidores', 'Cozinha / Refeitório', 'Pátio / Quadra', 'Biblioteca / Sala de Leitura', 'Elétrica / Hidráulica / Climatização', 'Acessibilidade'],
@@ -21,6 +21,11 @@ export const AREAS: { id: AreaId; nome: string; sub: string; unidades: string; u
   { id: 'assistencia', nome: 'Assistência Social', sub: 'CRAS, CREAS, abrigos · código próprio', unidades: 'Unidades', unidade: 'unidade', codigo: 'código próprio', cor: '#0e7490', corClara: '#38bdf8',
     ambientes: ['Área externa', 'Recepção', 'Sala de atendimento', 'Sala de grupos', 'Brinquedoteca', 'Cozinha', 'Dormitório', 'Sanitário acessível', 'Administração'],
     d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
+  // dono 08/12: a área NÃO é obrigatória. "Outra área" serve para qualquer secretaria (Turismo, Cultura, Fazenda...):
+  // palavras neutras ("unidade"), ambientes gerais (editáveis) e só os formulários que valem para todas as áreas.
+  { id: 'outra', nome: 'Outra área', sub: 'qualquer secretaria · sem área fixa', unidades: 'Unidades', unidade: 'unidade', codigo: 'código próprio', cor: '#475569', corClara: '#94a3b8',
+    ambientes: ['Área externa', 'Recepção', 'Sala 01', 'Banheiro', 'Copa / Cozinha', 'Administração', 'Elétrica / Hidráulica / Climatização', 'Acessibilidade'],
+    d: 'M4 6h16M4 12h16M4 18h10' },
 ]
 export const areaPeloNome = (nome: string): AreaId => (/sa[uú]de|sms/i.test(nome) ? 'saude' : /infra|obras/i.test(nome) ? 'infraestrutura' : /assist|semas|cras/i.test(nome) ? 'assistencia' : 'educacao')
 
@@ -58,14 +63,14 @@ export function ProntoEPrevia({ area, ambientes, mudar, marca, temNT }: { area: 
         <div className="ar-somar"><input value={novo} onChange={(e) => setNovo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); somar() } }} placeholder="Novo ambiente" /><button type="button" onClick={somar}>Adicionar</button></div>
         {ambientes.join('|') !== a.ambientes.join('|') && <button type="button" className="link" onClick={() => mudar(a.ambientes)}>Voltar aos ambientes padrão</button>}
         <p className="rot">Palavras no app</p>
-        <p>{area === 'educacao' ? <>"escola" e código INEP</> : <>"escola" vira <b style={{ color: a.cor }}>"{a.unidade}"</b>{area === 'saude' ? ' e INEP vira CNES' : ''}</>} · cor da área: <b style={{ color: a.cor }}>{area === 'educacao' ? 'azul' : area === 'saude' ? 'verde' : 'laranja'}</b></p>
+        <p>{area === 'educacao' ? <>"escola" e código INEP</> : <>"escola" vira <b style={{ color: a.cor }}>"{a.unidade}"</b>{area === 'saude' ? ' e INEP vira CNES' : ''}</>} · cor da área: <b style={{ color: a.cor }}>{area === 'educacao' ? 'azul' : area === 'saude' ? 'verde' : area === 'assistencia' ? 'azul-claro' : area === 'outra' ? 'cinza' : 'laranja'}</b></p>
       </div>
       <div className="ar-previa" aria-hidden="true">
         <p className="rot">Prévia · Time em Campo</p>
         <div className="ar-tel">
           <div className="ar-topo" style={{ background: a.cor }}>nossotime. · {marca || a.nome}</div>
           <div className="ar-q"><b>{a.unidades}</b><small>cadastrados pelo ADM</small></div>
-          <div className="ar-q"><b>Nova vistoria</b><small>Escolha o {area === 'educacao' ? 'local' : a.unidade.split(' ')[0]} e o ambiente</small></div>
+          <div className="ar-q"><b>Nova vistoria</b><small>Escolha {area === 'educacao' ? 'o local' : area === 'infraestrutura' ? 'o prédio' : 'a unidade'} e o ambiente</small></div>
           <div className="ar-q"><b>Chamados abertos</b><small>{a.ambientes[1]} · com foto</small></div>
           <div className="ar-q"><b>Relatórios</b><small>PDF com a logo do cliente</small></div>
         </div>

@@ -3,7 +3,7 @@ import { AREAS, ProntoEPrevia, type AreaId } from './AreaSecretaria'
 import { chamar, fotoLeve, gravar, paraB64, type Anexo, type Gravacao } from './Assistente'
 import { cancelou, pedirSenha } from './PedirSenha'
 import {
-  MODELOS, auth, chefeDe, criarSetorNT, ehDono, enviarLogo, existeOrgao, garantirGabinete, nomeDaMarca, salvarCliente, slug, traduzirErro,
+  MODELOS, auth, chefeDe, criarSetorNT, ehDono, enviarLogo, existeOrgao, garantirGabinete, instituicaoDe, marcaDe, mesmaInstituicao, nomeDaMarca, salvarCliente, slug, traduzirErro,
   type Cliente, type ModeloId,
 } from './lib'
 
@@ -13,6 +13,8 @@ import {
  *   criado sem o dono conferir e digitar a senha.
  * - Prefeitura ou Governo: marca VÁRIAS secretarias e cria todas de uma vez, junto com o Gabinete do Prefeito/Governador.
  * - Cada secretaria: nome, área, ambientes e setores (B3-13: setores do organograma, só os marcados ficam ativos), tudo editável.
+ * - Dono 08/12: "Nova secretaria" dentro de uma prefeitura/governo que já existe (instituicao): a prefeitura, a marca e a logo
+ *   vêm dela, e a área não é obrigatória ("Outra área" serve para qualquer secretaria).
  */
 type Linha = { k: number; marcada: boolean; nome: string; area: AreaId; ambientes: string[] | null; setores: { nome: string; ativo: boolean }[]; aberta?: boolean }
 type Msg = { papel: 'user' | 'assistant'; texto: string; anexos?: Anexo[] }
@@ -23,40 +25,45 @@ const nomePadrao = (modelo: ModeloId, a: AreaId, lugar: string) => {
   const de = a === 'saude' || a === 'educacao' ? (modelo === 'governo' ? 'da' : 'de') : 'de'
   return modelo === 'governo' ? `Secretaria de Estado ${de} ${n}` : `Secretaria Municipal ${de} ${n}${lugar ? ` de ${lugar}` : ''}`
 }
-const linhasPadrao = (modelo: ModeloId, lugar: string): Linha[] => AREAS.map((a) => ({ k: seq++, marcada: false, nome: nomePadrao(modelo, a.id, lugar), area: a.id, ambientes: null, setores: [] }))
+const linhaVazia = (): Linha => ({ k: seq++, marcada: true, nome: '', area: 'outra', ambientes: null, setores: [] })
+const linhasPadrao = (modelo: ModeloId, lugar: string): Linha[] => AREAS.filter((a) => a.id !== 'outra').map((a) => ({ k: seq++, marcada: false, nome: nomePadrao(modelo, a.id, lugar), area: a.id, ambientes: null, setores: [] }))
 
-export function NovoCliente({ modeloInicial, clientes, fechar }: { modeloInicial: ModeloId; clientes: Cliente[]; fechar: (criados?: Cliente[]) => void }) {
-  const [modelo, setModelo] = useState<ModeloId>(modeloInicial)
+export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { modeloInicial: ModeloId; clientes: Cliente[]; fechar: (criados?: Cliente[]) => void; instituicao?: Cliente }) {
+  const inst = instituicao && instituicao.modelo !== 'secretaria' ? instituicao : undefined
+  const [modelo, setModelo] = useState<ModeloId>(inst?.modelo ?? modeloInicial)
   const grupo = modelo !== 'secretaria'
-  const [prefeitura, setPrefeitura] = useState('')
-  const [marca, setMarca] = useState('')
+  const [prefeitura, setPrefeitura] = useState(inst?.prefeitura ?? '')
+  const [marca, setMarca] = useState(inst ? marcaDe(inst) : '')
   const lugar = (marca.trim() || nomeDaMarca(prefeitura)).trim()
-  const [linhas, setLinhas] = useState<Linha[]>(() => modeloInicial === 'secretaria' ? [{ k: seq++, marcada: true, nome: '', area: 'educacao', ambientes: null, setores: [] }] : linhasPadrao(modeloInicial, ''))
-  const [mexeuNomes, setMexeuNomes] = useState(false)
+  const [linhas, setLinhas] = useState<Linha[]>(() => inst || modeloInicial === 'secretaria' ? [linhaVazia()] : linhasPadrao(modeloInicial, ''))
+  const [mexeuNomes, setMexeuNomes] = useState(Boolean(inst))
+  const daInst = inst ? clientes.filter((c) => mesmaInstituicao(c, inst)) : []
   const [logo, setLogo] = useState<File | null>(null)
   const [erro, setErro] = useState('')
   const [passo, setPasso] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const m = MODELOS.find((x) => x.id === modelo)!
   const prefeituras = [...new Set(clientes.map((c) => c.prefeitura).filter(Boolean) as string[])]
-  const existentes = new Set(clientes.filter((c) => grupo && c.prefeitura?.trim().toLowerCase() === prefeitura.trim().toLowerCase()).map((c) => c.nome.trim().toLowerCase()))
-  const jaTemGabinete = clientes.some((c) => c.gabinete && c.prefeitura?.trim().toLowerCase() === prefeitura.trim().toLowerCase())
+  const existentes = new Set((inst ? daInst : clientes.filter((c) => grupo && c.prefeitura?.trim().toLowerCase() === prefeitura.trim().toLowerCase())).map((c) => c.nome.trim().toLowerCase()))
+  const jaTemGabinete = inst ? daInst.some((c) => c.gabinete) : clientes.some((c) => c.gabinete && c.prefeitura?.trim().toLowerCase() === prefeitura.trim().toLowerCase())
 
   // nomes padrão acompanham o nome do lugar até o dono mexer neles
   useEffect(() => { if (grupo && !mexeuNomes) setLinhas((l) => l.map((x) => ({ ...x, nome: nomePadrao(modelo, x.area, lugar) }))) }, [lugar, modelo])
 
   function trocarModelo(n: ModeloId) {
     setModelo(n); setMexeuNomes(false)
-    setLinhas(n === 'secretaria' ? [{ k: seq++, marcada: true, nome: '', area: 'educacao', ambientes: null, setores: [] }] : linhasPadrao(n, lugar))
+    setLinhas(n === 'secretaria' ? [linhaVazia()] : linhasPadrao(n, lugar))
   }
   const mudar = (k: number, p: Partial<Linha>) => setLinhas((l) => l.map((x) => (x.k === k ? { ...x, ...p } : x)))
   const marcadas = linhas.filter((x) => x.marcada && x.nome.trim())
 
   /** O assistente preencheu: troca o que está na tela (o dono confere antes de criar). */
   function preencher(c: ClienteIA) {
-    setModelo(c.modelo); setPrefeitura(c.prefeitura || ''); setMarca(c.marca_nome || ''); setMexeuNomes(true)
+    // dentro de uma prefeitura que já existe, a prefeitura e a marca não mudam: só entram as secretarias
+    if (!inst) { setModelo(c.modelo); setPrefeitura(c.prefeitura || ''); setMarca(c.marca_nome || '') }
+    setMexeuNomes(true)
     const l = c.secretarias.map((s) => ({ k: seq++, marcada: true, nome: s.nome, area: s.area, ambientes: s.ambientes?.length ? s.ambientes : null, setores: (s.setores ?? []).map((n) => ({ nome: n, ativo: true })) }))
-    setLinhas(l.length ? l : c.modelo === 'secretaria' ? [{ k: seq++, marcada: true, nome: '', area: 'educacao', ambientes: null, setores: [] }] : linhasPadrao(c.modelo, c.marca_nome))
+    setLinhas(l.length ? l : inst || c.modelo === 'secretaria' ? [linhaVazia()] : linhasPadrao(c.modelo, c.marca_nome))
   }
 
   async function criar() {
@@ -83,9 +90,12 @@ export function NovoCliente({ modeloInicial, clientes, fechar }: { modeloInicial
           modulos: Object.fromEntries(m.modulos.map((y) => [y, true])), prefeitura: grupo ? prefeitura.trim() : undefined,
           area: x.area, cor: padrao.cor, ...(x.ambientes && x.ambientes.join('|') !== padrao.ambientes.join('|') ? { ambientes: x.ambientes } : {}),
           ...(marca.trim() ? { marca_nome: marca.trim() } : {}),
+          // entra na MESMA instituição da prefeitura escolhida (Maceió usa o identificador fixo prefeitura-maceio)
+          ...(inst ? { instituicao: instituicaoDe(inst) } : {}),
         }
         if (logo && !logoUrl) logoUrl = await enviarLogo(c.id, logo)
         if (logoUrl) c.logo_url = logoUrl
+        else if (inst?.logo_url) c.logo_url = inst.logo_url
         await salvarCliente(c)
         criados.push(c)
         if (c.modulos.nosso_time) for (const s of x.setores.filter((y) => y.ativo && y.nome.trim().length > 1)) await criarSetorNT(c, s.nome).catch(() => undefined)
@@ -105,8 +115,10 @@ export function NovoCliente({ modeloInicial, clientes, fechar }: { modeloInicial
 
   return (
     <section className="painel form novo-cliente">
-      <div className="linha"><h2>Novo cliente</h2><button className="quieto" onClick={() => fechar()}>✕</button></div>
-      {ehDono(auth.currentUser) && <CriarComAssistente preencher={preencher} />}
+      <div className="linha"><h2>{inst ? `Nova secretaria ${/^(prefeitura|governo)/i.test(inst.prefeitura ?? '') ? (/^governo/i.test(inst.prefeitura ?? '') ? 'no' : 'na') + ' ' + inst.prefeitura : 'em ' + (inst.prefeitura || marcaDe(inst))}` : 'Novo cliente'}</h2><button className="quieto" onClick={() => fechar()}>✕</button></div>
+      {inst && <p className="dica">A secretaria entra {inst.modelo === 'governo' ? 'no governo' : 'na prefeitura'} que já existe ({daInst.length} {daInst.length === 1 ? 'órgão' : 'órgãos'}: {daInst.map((c) => c.nome).join(', ')}). Logo e nome da marca vêm de lá.</p>}
+      {ehDono(auth.currentUser) && <CriarComAssistente preencher={preencher} emInst={Boolean(inst)} />}
+      {!inst && <>
       <p className="rot">Modelo</p>
       <div className="chips">{MODELOS.filter((x) => x.ativo).map((x) => (
         <button key={x.id} className={'chip' + (modelo === x.id ? ' on' : '')} onClick={() => trocarModelo(x.id)}>{x.nome}</button>
@@ -121,8 +133,9 @@ export function NovoCliente({ modeloInicial, clientes, fechar }: { modeloInicial
       )}
       <p className="rot">Nome junto da marca ("Nosso Time …")</p>
       <input value={marca} onChange={(e) => setMarca(e.target.value)} placeholder={grupo ? `Ex.: ${nomeDaMarca(prefeitura) || 'Arapiraca'}` : 'Ex.: Arapiraca'} />
+      </>}
 
-      <p className="rot">{grupo ? 'Secretarias que nascem agora (marque quantas quiser)' : 'Cliente'}</p>
+      <p className="rot">{inst ? 'Secretarias novas (nome e área; a área pode ser "Outra área")' : grupo ? 'Secretarias que nascem agora (marque quantas quiser)' : 'Cliente'}</p>
       <div className="nc-linhas">
         {linhas.map((x) => {
           const ja = existentes.has(x.nome.trim().toLowerCase())
@@ -136,7 +149,7 @@ export function NovoCliente({ modeloInicial, clientes, fechar }: { modeloInicial
                   {AREAS.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                 </select>
                 <button className="quieto" onClick={() => mudar(x.k, { aberta: !x.aberta })}>{x.aberta ? 'Fechar' : 'Ambientes e setores'}</button>
-                {(grupo || linhas.length > 1) && <button className="quieto" aria-label={'Tirar ' + x.nome} onClick={() => setLinhas((l) => l.filter((y) => y.k !== x.k))}>✕</button>}
+                {((grupo && !inst) || linhas.length > 1) && <button className="quieto" aria-label={'Tirar ' + x.nome} onClick={() => setLinhas((l) => l.filter((y) => y.k !== x.k))}>✕</button>}
               </div>
               {ja && <p className="erro">Já existe nesta {modelo === 'governo' ? 'instituição' : 'prefeitura'}.</p>}
               <small className="dica">{padrao.sub}{x.ambientes ? ` · ${x.ambientes.length} ambientes (editados)` : ''}{x.setores.length ? ` · ${x.setores.filter((s) => s.ativo).length} de ${x.setores.length} setores ativos` : ''}</small>
@@ -149,12 +162,14 @@ export function NovoCliente({ modeloInicial, clientes, fechar }: { modeloInicial
             </div>
           )
         })}
-        {grupo && <button className="quieto" onClick={() => setLinhas((l) => [...l, { k: seq++, marcada: true, nome: '', area: 'infraestrutura', ambientes: null, setores: [] }])}>+ Outra secretaria</button>}
+        {grupo && <button className="quieto" onClick={() => setLinhas((l) => [...l, linhaVazia()])}>+ {inst ? 'Mais uma secretaria' : 'Outra secretaria'}</button>}
         {grupo && <p className="dica">{jaTemGabinete ? `O Gabinete do ${modelo === 'governo' ? 'Governador' : 'Prefeito'} desta ${modelo === 'governo' ? 'instituição' : 'prefeitura'} já existe.` : `O Gabinete do ${modelo === 'governo' ? 'Governador' : 'Prefeito'} nasce junto, sozinho.`} Tudo pode ser editado ou apagado depois.</p>}
       </div>
 
+      {!inst && <>
       <p className="rot">Brasão / logo oficial</p>
       <label className="botao">{logo ? logo.name : 'Escolher imagem'}<input hidden type="file" accept="image/*" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} /></label>
+      </>}
       {erro && <p className="erro">{erro}</p>}
       {passo && <p className="ok-txt">{passo}</p>}
       <button className="primario" disabled={ocupado || !marcadas.length} onClick={() => void criar()}>
@@ -185,7 +200,7 @@ function Setores({ l, mudar }: { l: { nome: string; ativo: boolean }[]; mudar: (
 }
 
 /** Caixa do assistente: escrever, anexar foto/PDF ou falar. A resposta preenche a tela de cima a baixo. */
-function CriarComAssistente({ preencher }: { preencher: (c: ClienteIA) => void }) {
+function CriarComAssistente({ preencher, emInst }: { preencher: (c: ClienteIA) => void; emInst?: boolean }) {
   const [aberto, setAberto] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>([])
   const [texto, setTexto] = useState('')
@@ -195,7 +210,7 @@ function CriarComAssistente({ preencher }: { preencher: (c: ClienteIA) => void }
   const [erro, setErro] = useState('')
   const rec = useRef<Gravacao | null>(null)
   useEffect(() => () => { void rec.current?.parar() }, [])
-  if (!aberto) return <button className="as-abrir largo" onClick={() => setAberto(true)}>Criar com o assistente (texto, foto, PDF ou fala)</button>
+  if (!aberto) return <button className="as-abrir largo" onClick={() => setAberto(true)}>{emInst ? 'Criar secretarias com o assistente (texto, foto, PDF ou fala)' : 'Criar com o assistente (texto, foto, PDF ou fala)'}</button>
   async function anexar(f: FileList | null, tipo: 'foto' | 'pdf') {
     for (const a of Array.from(f ?? [])) {
       try { const x = tipo === 'foto' ? await fotoLeve(a) : { mime: 'application/pdf', b64: await paraB64(a), nome: a.name }; setAnexos((l) => [...l, x]) } catch { setErro(`Não deu para ler "${a.name}".`) }
@@ -222,7 +237,7 @@ function CriarComAssistente({ preencher }: { preencher: (c: ClienteIA) => void }
   return (
     <div className="nc-assistente">
       <p className="rot">Criar com o assistente</p>
-      <p className="dica">Escreva o pedido (ex.: "Prefeitura de Arapiraca com Educação, Saúde e Obras") ou mande o organograma, a lei de estrutura ou uma foto. Ele preenche a tela abaixo; você confere, muda o que quiser e só então cria com a senha.</p>
+      <p className="dica">{emInst ? 'Escreva quais secretarias quer criar (ex.: "Secretaria de Turismo e Secretaria de Cultura")' : 'Escreva o pedido (ex.: "Prefeitura de Arapiraca com Educação, Saúde e Obras")'} ou mande o organograma, a lei de estrutura ou uma foto. Ele preenche a tela abaixo; você confere, muda o que quiser e só então cria com a senha.</p>
       {msgs.map((x, i) => <p key={i} className={x.papel === 'user' ? 'nc-eu' : 'nc-ele'}>{x.texto || (x.anexos?.length ? x.anexos.map((a) => a.nome).join(', ') : '')}</p>)}
       {pensando && <p className="dica">Lendo…</p>}
       <textarea rows={3} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escreva o pedido" />

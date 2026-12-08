@@ -574,6 +574,9 @@ export default function App() {
   const [clientes, setClientes] = useState<Cliente[] | null>(null)
   const [aba, setAba] = useState<Aba>('inicio')
   const [novo, setNovo] = useState<ModeloId | null>(null)
+  // dono 08/12: "Nova secretaria" dentro de uma prefeitura/governo que já existe
+  const [novoEm, setNovoEm] = useState<Cliente | null>(null)
+  const novaSecretaria = (c: Cliente) => { setNovoEm(c); setNovo(c.modelo); setAba('clientes'); window.scrollTo(0, 0) }
   const [foco, setFoco] = useState<Foco | null>(null)
   const [erro, setErro] = useState('')
   const grande = useTelaGrande(), telaEscolhida = useTela()
@@ -615,7 +618,7 @@ export default function App() {
   const irAtalho = (a: Atalho) => { window.scrollTo(0, 0); if (a === 'novo') { setAba('clientes'); setNovo('prefeitura') } else { setNovo(null); setAba(a === 'pessoas' ? 'convites' : a); if (a === 'clientes') setNivel('inicio') } }
   const focar = (cli: string, area: Foco['area']) => { irPara(cli, area); setNivel('cliente'); setNovo(null); setAba('clientes') }
   const atualG = clientes?.find((c) => c.id === selG) ?? clientes?.[0]
-  const torre = (grandeModo: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={grandeModo} soConteudo={grandeModo} aoEscolher={setSelG} aoArea={grandeModo ? setAreaG : undefined} novoCliente={() => setNovo('prefeitura')} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
+  const torre = (grandeModo: boolean) => clientes && <Torre clientes={clientes} foco={foco} semSeletor={grandeModo} soConteudo={grandeModo} aoEscolher={setSelG} aoArea={grandeModo ? setAreaG : undefined} novoCliente={() => { setNovoEm(null); setNovo('prefeitura') }} novaSecretaria={novaSecretaria} ajustes={(c, m) => <CartaoCliente key={c.id + (m ?? '')} c={c} todos={clientes} aoMudar={mudar} inicio={m} apagado={(id) => setClientes((l) => (l ?? []).filter((x) => x.id !== id))} />} />
   const niveis = aba === 'clientes' && !novo && clientes && clientes.length > 0
   const telaGrande = grande && niveis
   const grupoAtual = grupoG || (atualG ? grupoDe(atualG) : '')
@@ -653,7 +656,7 @@ export default function App() {
       </header>
       <nav className="lateral">
         <div className="lateral-acoes">
-          <button className="primario" onClick={() => { setAba('clientes'); setNovo('prefeitura') }}>＋ Novo cliente</button>
+          <button className="primario" onClick={() => { setAba('clientes'); setNovoEm(null); setNovo('prefeitura') }}>＋ Novo cliente</button>
           <button className="quieto" onClick={() => { setNovo(null); setAba('convites') }}>✉️ Convidar pessoa</button>
         </div>
         {NAV.map(([a, , t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') setNovo(null); setAba(a) }}><i>{icone(a)}</i>{t}</button>)}
@@ -665,7 +668,7 @@ export default function App() {
           <>
             {aba === 'inicio' && <Inicio4 clientes={clientes} abrir={abrirDoInicio} ir={irAtalho} dono={ehDono(usuario)} />}
             {aba === 'clientes' && (novo
-              ? <NovoCliente modeloInicial={novo} clientes={clientes} fechar={(l) => { setNovo(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
+              ? <NovoCliente key={novoEm?.id ?? 'novo'} modeloInicial={novo} instituicao={novoEm ?? undefined} clientes={clientes} fechar={(l) => { setNovo(null); setNovoEm(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
               : (
                 <div className={'tg tg-' + tela}>
@@ -687,7 +690,7 @@ export default function App() {
                   {tela === '3' && (nivel === 'inicio'
                     ? <CartoesGrupos clientes={clientes} abrirGrupo={(g) => { setGrupoG(g); setNivel('grupo') }} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} />
                     : nivel === 'grupo'
-                      ? <CartoesSecretarias key={grupoAtual} clientes={doGrupo} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} />
+                      ? <CartoesSecretarias key={grupoAtual} clientes={doGrupo} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} novaSecretaria={doGrupo.some((c) => c.modelo !== 'secretaria') ? () => novaSecretaria(doGrupo.find((c) => c.modelo !== 'secretaria' && !c.gabinete) ?? doGrupo.find((c) => c.modelo !== 'secretaria')!) : undefined} />
                       : <div className="tg-centro">{torre(true)}</div>)}
                 </div>
               ))}
