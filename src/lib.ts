@@ -63,6 +63,9 @@ export type Cliente = {
   instituicao?: string
   /** Órgão fixo "Gabinete do Prefeito" (ou do Governador): Prefeito, Vice e Gabinete moram aqui e veem todas as secretarias. */
   gabinete?: boolean
+  /** Super secretaria (dono, 08/12): secretaria de governança/coordenação com os mesmos poderes do Governador/Prefeito
+   *  (instituicoes/{inst}/config/governanca_org). Vale para o Secretário e o Gabinete do Secretário dela. */
+  governanca?: boolean
   /** Código IBGE da cidade (7 números) ou do estado (2 números). Só quando o nome não basta para o motor de coleta achar sozinho. */
   ibge_codigo?: string
   /** B3-01: área da secretaria (educacao, saude, infraestrutura): palavras, ambientes e cor no Time em Campo. */
@@ -664,7 +667,34 @@ export async function apagarPessoaOp(orgao: string, uid: string) {
 export const TIPOS_GABINETE = ['prefeito', 'vice_prefeito', 'gabinete_prefeito']
 /** Marca de quem vê todas as secretarias: só Prefeito, Vice e Gabinete do Prefeito ativos no órgão do gabinete. Trocar o perfil tira a marca. */
 const marcaGabinete = (c: Cliente, uid: string, tipo?: string, ativo?: boolean) =>
-  c.gabinete && tipo ? { [`instituicoes/${instituicaoDe(c)}/gabinete/${uid}`]: TIPOS_GABINETE.includes(tipo) && ativo !== false ? true : null } : {}
+  (c.gabinete || c.governanca) && tipo ? { [`instituicoes/${instituicaoDe(c)}/gabinete/${uid}`]: (c.gabinete ? TIPOS_GABINETE : TIPOS_GOVERNANCA).includes(tipo) && ativo !== false ? true : null } : {}
+/** Super secretaria: perfis que ganham os poderes do Governador/Prefeito. */
+export const TIPOS_GOVERNANCA = ['secretario', 'gabinete']
+/** Qual secretaria é a super secretaria desta instituição ('' = nenhuma). */
+export async function orgGovernanca(c: Cliente) {
+  return ((await get(ref(db, `instituicoes/${instituicaoDe(c)}/config/governanca_org`)).catch(() => null))?.val() as string | null) || ''
+}
+/**
+ * Liga ou desliga a super secretaria (dono, 08/12). Só uma por prefeitura/governo: ligar numa tira da outra.
+ * Marca (ou desmarca) o Secretário e o Gabinete dela como quem vê todas as secretarias.
+ */
+export async function aplicarGovernanca(c: Cliente, ligar: boolean, todos: Cliente[]) {
+  const inst = instituicaoDe(c)
+  const atual = await orgGovernanca(c)
+  if (!ligar && atual !== c.id) return
+  const marcas = async (org: string, sim: boolean) => {
+    const ms = ((await get(ref(db, `instituicoes/${inst}/orgaos/${org}/membros`)).catch(() => null))?.val() ?? {}) as Record<string, { tipo?: string; ativo?: boolean }>
+    return Object.fromEntries(Object.entries(ms).filter(([, m]) => m && TIPOS_GOVERNANCA.includes(m.tipo ?? '')).map(([uid, m]) => [`instituicoes/${inst}/gabinete/${uid}`, sim && m.ativo !== false ? true : null]))
+  }
+  const antigo = ligar && atual && atual !== c.id ? atual : ''
+  await update(ref(db), {
+    [`instituicoes/${inst}/config/governanca_org`]: ligar ? c.id : null,
+    [`timeadm/clientes/${c.id}/governanca`]: ligar || null,
+    ...(antigo && todos.some((x) => x.id === antigo) ? { [`timeadm/clientes/${antigo}/governanca`]: null } : {}),
+    ...(antigo ? await marcas(antigo, false) : {}),
+    ...await marcas(c.id, ligar),
+  })
+}
 export async function editarMembroNT(c: Cliente, uid: string, campos: { tipo?: string; adm?: boolean | null; ativo?: boolean }) {
   const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/membros/${uid}`
   const m: Record<string, unknown> = { ...marcaGabinete(c, uid, campos.tipo, campos.ativo) }
