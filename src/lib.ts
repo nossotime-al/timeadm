@@ -69,7 +69,7 @@ export type Cliente = {
   /** Código IBGE da cidade (7 números) ou do estado (2 números). Só quando o nome não basta para o motor de coleta achar sozinho. */
   ibge_codigo?: string
   /** B3-01: área da secretaria (educacao, saude, infraestrutura): palavras, ambientes e cor no Time em Campo. */
-  area?: 'educacao' | 'saude' | 'infraestrutura' | 'assistencia'
+  area?: 'educacao' | 'saude' | 'infraestrutura' | 'assistencia' | 'outra'
   /** Ambientes da vistoria editados na criação (sem isso, os padrão da área). */
   ambientes?: string[]
 }
