@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EscolherFormularios } from './Formularios'
 import {
   DONO, auth, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
-  apagarMembroNT, apagarPessoaOp, darAcessoNT, editarDadosPessoa, moverPessoa, mesmaInstituicao, trocarEmailLogin, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
+  apagarMembroNT, apagarPessoaOp, membrosNT, promoverPessoa, darAcessoNT, editarDadosPessoa, moverPessoa, mesmaInstituicao, trocarEmailLogin, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
   chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela, marcarAntessala, chefeDe,
 } from './lib'
@@ -25,6 +25,7 @@ const haQuanto = (ms?: number) => {
 }
 export const ABERTO = (s: string) => s === 'aberto' || s === 'andamento'
 const NOME_OP: Record<string, string> = { adm_operacao: 'ADM', inspetor: 'Inspetor(a)', operador_chamados: 'Operador(a) de chamados' }
+type Modo = '' | 'editar' | 'apagar' | 'promover'
 const NOME_NT: Record<string, string> = { prefeito: 'Prefeito(a)', vice_prefeito: 'Vice-prefeito(a)', gabinete_prefeito: 'Gabinete do Prefeito', secretario: 'Secretário(a)', gabinete: 'Gabinete do Secretário', assessoria: 'Gabinete do Secretário', setor: 'Servidor(a)' }
 const PRIO: Record<string, string> = { urgente: 'ru', Urgente: 'ru', regular: 'al', Regular: 'al', media: 'al', Média: 'al' }
 
@@ -379,8 +380,87 @@ function DadosPessoa({ cli, p, clientes, ocupado, fazer, avisar }: { cli: Client
   )
 }
 
-function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente; p: Pessoa; clientes: Cliente[]; modoInicial?: '' | 'editar' | 'apagar'; pronto: (aviso: string) => Promise<void> }) {
-  const [modo, setModo] = useState<'' | 'editar' | 'apagar'>(modoInicial ?? '')
+/** Dono 08/12: PROMOVER. Pede o novo cargo, a secretaria e o setor, mostra o que muda (de → para) e grava tudo de uma vez com a senha. */
+const CHEFES_UNICOS = ['prefeito', 'vice_prefeito', 'secretario']
+function PromoverPessoa({ cli, p, clientes, ocupado, fazer, avisar, cancelar }: { cli: Cliente; p: Pessoa; clientes: Cliente[]; ocupado: boolean; fazer: (f: () => Promise<void>, aviso: string) => Promise<void>; avisar: (t: string) => void; cancelar: () => void }) {
+  const irmas = clientes.filter((c) => c.id !== cli.id && mesmaInstituicao(c, cli))
+  const [para, setPara] = useState(cli.id)
+  const destino = clientes.find((c) => c.id === para) ?? cli
+  const tipos = destino.gabinete ? TIPOS_GABINETE : ['secretario', 'gabinete', 'setor']
+  const tipoAtual = p.nt?.tipo ?? ''
+  const [tipo, setTipo] = useState(() => tipos.find((t) => t !== tipoAtual) ?? tipos[0])
+  const [setores, setSetores] = useState<{ id: string; nome: string }[] | null>(null)
+  const [setor, setSetor] = useState('')
+  const [ocupantes, setOcupantes] = useState<{ uid: string; nome: string; tipo: string; ativo: boolean }[]>([])
+  const [trocar, setTrocar] = useState(false)
+  useEffect(() => {
+    setSetores(null); setTrocar(false)
+    if (!tipos.includes(tipo)) setTipo(tipos[0])
+    void Promise.all([setoresNT(destino).catch(() => []), membrosNT(destino).catch(() => [])]).then(([l, ms]) => { setSetores(l); setOcupantes(ms) })
+  }, [para])
+  // Chefe e gabinete ficam no setor Gabinete; servidor mantém o setor de hoje (se existir lá) ou escolhe outro.
+  useEffect(() => {
+    if (!setores) return
+    const gab = setores.find((x) => x.id === 'gabinete')
+    const manter = para === cli.id ? setores.find((x) => x.id === p.nt?.setor_id) : undefined
+    setSetor(((tipo === 'setor' ? manter ?? setores.find((x) => x.id !== 'gabinete') : gab) ?? gab ?? setores[0])?.id ?? 'gabinete')
+  }, [tipo, setores])
+  if (!p.nt) return <p className="dica">{p.nome} ainda não está no Nosso Time desta secretaria. Use <b>Editar</b> e depois <b>Dar acesso ao Nosso Time</b>.</p>
+  const s = setores?.find((x) => x.id === setor) ?? { id: setor || 'gabinete', nome: setor === 'gabinete' || !setor ? 'Gabinete' : setor }
+  const atual = CHEFES_UNICOS.includes(tipo) ? ocupantes.find((x) => x.uid !== p.uid && x.tipo === tipo && x.ativo) : undefined
+  const tipoSubst = tipo === 'secretario' ? 'gabinete' : 'gabinete_prefeito'
+  const nomeCargo = (t: string) => NOME_NT[t] ?? t
+  const mudancas: [string, string, string][] = [
+    ['Cargo', nomeCargo(tipoAtual), nomeCargo(tipo)],
+    ['Secretaria', cli.nome, destino.nome],
+    ['Setor', p.nt.setor_nome || '—', s.nome],
+  ]
+  const mudou = mudancas.some(([, a, b]) => a !== b)
+  function confirmar() {
+    if (!mudou) return avisar('Nada muda: escolha outro cargo, secretaria ou setor.')
+    const primeiro = (p.nome.split(/\s+/)[0] || p.nome)
+    void fazer(() => promoverPessoa(cli, destino, p.uid, tipo, s, atual && trocar ? { uid: atual.uid, tipo: tipoSubst } : null),
+      `${primeiro} agora é ${nomeCargo(tipo)} em ${destino.nome}${s.id !== 'gabinete' || tipo === 'setor' ? ` (${s.nome})` : ''}.${atual && trocar ? ` ${atual.nome} passou a ${nomeCargo(tipoSubst)}.` : ''}`)
+  }
+  return (
+    <div className="promover">
+      <p className="rot">Promover ou mudar de cargo</p>
+      <p className="dica">Hoje: <b>{nomeCargo(tipoAtual)}</b> · {p.nt.setor_nome || 'sem setor'} · {cli.nome}</p>
+      <p className="rot">Novo cargo</p>
+      <div className="chips">{tipos.map((t) => <button key={t} className={'chip' + (tipo === t ? ' on' : '')} onClick={() => setTipo(t)}>{nomeCargo(t)}{t === tipoAtual && para === cli.id ? ' (atual)' : ''}</button>)}</div>
+      {irmas.length > 0 && (
+        <label className="campo"><span className="rot">Secretaria</span>
+          <select value={para} onChange={(e) => setPara(e.target.value)}>
+            <option value={cli.id}>{cli.nome} (atual)</option>
+            {irmas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        </label>
+      )}
+      {setores && setores.length > 0 && (
+        <label className="campo"><span className="rot">Setor</span>
+          <select value={setor} onChange={(e) => setSetor(e.target.value)}>{setores.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
+        </label>
+      )}
+      <div className="de-para">
+        <p className="rot">O que vai mudar</p>
+        {mudancas.map(([r, a, b]) => (
+          <div key={r} className={'dp-linha' + (a !== b ? ' muda' : '')}><span className="dp-r">{r}</span><span className="dp-a">{a}</span><span className="dp-s">→</span><span className="dp-b">{b}</span></div>
+        ))}
+        <p className="dica">Sai do cargo anterior na hora e passa a ver o que o novo cargo vê. Não precisa de convite novo. O que ela já fez continua guardado. O cargo anterior fica anotado no histórico.</p>
+      </div>
+      {atual && (
+        <div className="aviso-ocupado">
+          <p className="dica">Hoje <b>{atual.nome}</b> já é {nomeCargo(tipo)} em {destino.nome}.</p>
+          <label className="interruptor"><input type="checkbox" checked={trocar} onChange={(e) => setTrocar(e.target.checked)} /><span><b>{atual.nome} deixa o cargo</b> <small>passa a {nomeCargo(tipoSubst)}</small></span></label>
+        </div>
+      )}
+      <div className="linha"><button className="primario" disabled={ocupado || !setores} onClick={confirmar}>Confirmar com a senha</button><button type="button" className="quieto" onClick={cancelar}>Cancelar</button></div>
+    </div>
+  )
+}
+
+function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente; p: Pessoa; clientes: Cliente[]; modoInicial?: Modo; pronto: (aviso: string) => Promise<void> }) {
+  const [modo, setModo] = useState<Modo>(modoInicial ?? '')
   const temOp = Boolean(cli.modulos.inspecao || cli.modulos.chamados || p.op)
   const temNt = Boolean(cli.modulos.nosso_time || p.nt)
   const opAdm = p.op?.role === 'adm_operacao'
@@ -443,6 +523,7 @@ function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente;
     <div className="editar-pessoa">
       <div className="linha">
         <button className={modo === 'editar' ? 'on' : ''} onClick={() => setModo(modo === 'editar' ? '' : 'editar')}>✏️ Editar pessoa</button>
+        {temNt && <button className={modo === 'promover' ? 'on' : ''} onClick={() => setModo(modo === 'promover' ? '' : 'promover')}>Promover</button>}
         <button className={'suspender' + (modo === 'apagar' ? ' on' : '')} onClick={() => setModo(modo === 'apagar' ? '' : 'apagar')}>🗑️ Apagar pessoa</button>
       </div>
       {modo === 'editar' && (
@@ -479,6 +560,7 @@ function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente;
           {p.nt && <VerTelaChefe cli={cli} p={p} ocupado={ocupado} fazer={fazer} />}
         </div>
       )}
+      {modo === 'promover' && <div className="sub"><PromoverPessoa cli={cli} p={p} clientes={clientes} ocupado={ocupado} fazer={fazer} avisar={setErro} cancelar={() => setModo('')} /></div>}
       {modo === 'apagar' && (
         <div className="confirma-senha">
           <p className="dica">Tirar <b>{p.nome}</b> de <b>{cli.nome}</b>{p.op && p.nt ? ' (Time em Campo e Nosso Time)' : p.op ? ' (Time em Campo)' : ' (Nosso Time)'}? A pessoa perde o acesso na hora. O que ela fez (inspeções, chamados, comandos) continua guardado. Para confirmar, o Time ADM pede a <b>sua senha de 6 dígitos</b>.</p>
@@ -494,8 +576,8 @@ function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente;
 export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli: Cliente; pessoas: Pessoa[]; recarregar: () => Promise<void>; clientes: Cliente[]; semTitulo?: boolean }) {
   const [f, setF] = useState<'todos' | 'online' | 'adm' | 'off'>('todos')
   // Dono 08/12: "Editar" e "Apagar" à vista em cada pessoa (antes só apareciam depois de abrir a pessoa).
-  const [aberto, setAberto] = useState<{ uid: string; modo: '' | 'editar' | 'apagar'; n: number } | null>(null)
-  const abrirEm = (uid: string, modo: '' | 'editar' | 'apagar') => setAberto((a) => a?.uid === uid && a.modo === modo ? null : { uid, modo, n: (a?.n ?? 0) + 1 })
+  const [aberto, setAberto] = useState<{ uid: string; modo: Modo; n: number } | null>(null)
+  const abrirEm = (uid: string, modo: Modo) => setAberto((a) => a?.uid === uid && a.modo === modo ? null : { uid, modo, n: (a?.n ?? 0) + 1 })
   const [aviso, setAviso] = useState(''); const [erro, setErro] = useState('')
   const l = pessoas.filter((p) => f === 'todos' ? true : f === 'online' ? estaOnline(p.p) : f === 'adm' ? p.papeis.some((x) => /ADM/.test(x)) : !p.ativo)
   return (
@@ -513,6 +595,7 @@ export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli
               <span className="pn"><b>{p.nome}</b><small>{p.papeis.join(' / ')}</small></span>
               {<span className="acoes-pessoa">
                 <button className="mini" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'editar') }}>Editar</button>
+                {p.nt && <button className="mini" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'promover') }}>Promover</button>}
                 <button className="mini suspender" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'apagar') }}>Apagar</button>
               </span>}
               <span className="pr">{!p.ativo ? <em className="tag ru">desativado</em> : estaOnline(p.p) ? <em className="tag ok">online</em> : <small>{haQuanto(p.p?.visto_em)}</small>}</span>

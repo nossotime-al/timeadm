@@ -376,3 +376,14 @@ button.bt{cursor:pointer;transition:transform .15s} button.bt:hover{transform:tr
 .acoes-pessoa{display:flex;gap:.35rem;flex-shrink:0}
 .acoes-pessoa .mini{padding:.3rem .65rem;font-size:.8rem;min-height:0;white-space:nowrap}
 @media (max-width:440px){details.pessoa summary{flex-wrap:wrap}.acoes-pessoa{order:3;width:100%;justify-content:flex-end}}
+/* Dono 08/12: Promover pessoa (de → para) */
+.promover{display:flex;flex-direction:column;gap:.55rem}
+.de-para{border:1px solid var(--linha);border-radius:12px;padding:.7rem .8rem;display:flex;flex-direction:column;gap:.35rem}
+.dp-linha{display:grid;grid-template-columns:6.5rem minmax(0,1fr) auto minmax(0,1fr);gap:.5rem;align-items:baseline;font-size:.9rem;opacity:.6}
+.dp-linha.muda{opacity:1}
+.dp-linha.muda .dp-b{font-weight:700}
+.dp-r{font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;opacity:.75}
+.dp-a,.dp-b{overflow-wrap:anywhere}
+.dp-linha.muda .dp-a{text-decoration:line-through;text-decoration-thickness:1px}
+.aviso-ocupado{border:1px solid rgba(240,180,60,.55);background:rgba(240,180,60,.08);border-radius:12px;padding:.6rem .8rem}
+@media (max-width:440px){.dp-linha{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.dp-r{grid-column:1/-1}}
