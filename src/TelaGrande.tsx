@@ -7,6 +7,7 @@
  *  3 · Cartões por nível: um passo de cada vez, com o caminho no topo.
  */
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { estaOnline, normal, type Cliente } from './lib'
 import { ABERTO, carregarTudo, juntarPessoas, type Area, type Dados } from './Torre'
 
@@ -114,54 +115,67 @@ export function Funcoes({ c, area, abrir }: { c: Cliente; area: Area | null; abr
 }
 
 /* ------------------------------------------------------------------ 1 · Árvore
- * Dono 08/12 (Modelo A): barra lateral larga e limpa. Nome inteiro (quebra a linha, nada cortado),
- * cada prefeitura/governo numa caixinha que abre e fecha, lista até o fim da barra (só rolagem para baixo),
- * e na secretaria escolhida os botões Abrir e Editar. */
+ * Dono 08/12 (Modelo B): a barra lateral mostra só "Você está em" e um botão grande. O botão abre a janela
+ * "Escolher prefeitura ou secretaria": busca no topo, prefeituras/governos em colunas, nome inteiro e,
+ * em cada secretaria, os botões Abrir e Editar. Nada cortado e sem rolagem de lado. */
 const IcPredio = () => <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
 const IcLupa = () => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m20 20-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
 const IcSeta = () => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
 const IcLapis = () => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
 const NOME_ST: Record<string, string> = { ativo: 'Ativo', implantando: 'Implantando', suspenso: 'Suspenso' }
+const IcFechar = () => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
 export function Arvore({ clientes, atual, escolher, editar }: { clientes: Cliente[]; atual: string; escolher: (id: string) => void; editar?: (id: string) => void }) {
-  const [busca, setBusca] = useState('')
-  const grupoAtual = grupoDe(clientes.find((c) => c.id === atual) ?? ({} as Cliente))
-  const [abertos, setAbertos] = useState<Set<string>>(() => new Set([grupoAtual]))
-  useEffect(() => { setAbertos((s) => (s.has(grupoAtual) ? s : new Set([...s, grupoAtual]))) }, [grupoAtual])
-  const b = normal(busca)
-  const grupos = useMemo(() => agrupar(clientes).map((g) => ({ ...g, clientes: normal(g.nome).includes(b) ? g.clientes : g.clientes.filter((c) => casa(c, b)) })).filter((g) => g.clientes.length), [clientes, b])
-  const alternar = (n: string) => setAbertos((s) => { const x = new Set(s); if (x.has(n)) x.delete(n); else x.add(n); return x })
+  const [aberta, setAberta] = useState(false)
+  const c = clientes.find((x) => x.id === atual)
   return (
     <div className="tg-arvore">
-      <p className="tg-rot">Prefeituras e secretarias</p>
-      <label className="tg-busca-arv"><IcLupa /><input placeholder="Buscar…" aria-label="Buscar prefeitura ou secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />{busca && <button type="button" className="tg-limpar" aria-label="Limpar busca" onClick={() => setBusca('')}>✕</button>}</label>
-      <div className="tg-grupos">
-        {grupos.map((g) => {
-          const aberto = Boolean(b) || abertos.has(g.nome)
-          return (
-            <div key={g.nome} className="tg-caixa">
-              <button type="button" className="tg-grupo" onClick={() => alternar(g.nome)} aria-expanded={aberto}>
-                <IcPredio /><span>{g.nome}</span><small>{g.clientes.length} {aberto ? '▾' : '▸'}</small>
-              </button>
-              {aberto && g.clientes.map((c) => {
-                const on = c.id === atual
-                return (
-                  <div key={c.id} className={'tg-sec' + (on ? ' on' : '')}>
-                    <button type="button" className="tg-it" onClick={() => escolher(c.id)} aria-current={on ? 'true' : undefined} title={NOME_ST[c.status] ?? c.status}>
-                      <i className={'tg-bola ' + (BOLA[c.status] ?? '')} /><span>{c.nome}</span>
-                    </button>
-                    {on && (
-                      <div className="tg-sec-acoes">
-                        <button type="button" className="primario" onClick={() => escolher(c.id)}><IcSeta />Abrir</button>
-                        {editar && <button type="button" onClick={() => editar(c.id)}><IcLapis />Editar</button>}
-                      </div>
-                    )}
+      {c && (<>
+        <p className="tg-rot">Você está em</p>
+        <button type="button" className="tg-atual" onClick={() => setAberta(true)} title="Trocar de prefeitura ou secretaria">
+          <small>{grupoDe(c)}</small><b>{c.nome}</b>
+        </button>
+      </>)}
+      <button type="button" className="primario tg-abrir-lista" onClick={() => setAberta(true)}><IcPredio />Prefeituras e secretarias</button>
+      {aberta && createPortal(<JanelaClientes clientes={clientes} atual={atual} fechar={() => setAberta(false)} escolher={(id) => { setAberta(false); escolher(id) }} editar={editar ? (id) => { setAberta(false); editar(id) } : undefined} />, document.body)}
+    </div>
+  )
+}
+
+function JanelaClientes({ clientes, atual, fechar, escolher, editar }: { clientes: Cliente[]; atual: string; fechar: () => void; escolher: (id: string) => void; editar?: (id: string) => void }) {
+  const [busca, setBusca] = useState('')
+  const b = normal(busca)
+  const grupos = useMemo(() => agrupar(clientes).map((g) => ({ ...g, clientes: normal(g.nome).includes(b) ? g.clientes : g.clientes.filter((c) => casa(c, b)) })).filter((g) => g.clientes.length), [clientes, b])
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar() }
+    window.addEventListener('keydown', f)
+    const o = document.body.style.overflow; document.body.style.overflow = 'hidden'
+    return () => { window.removeEventListener('keydown', f); document.body.style.overflow = o }
+  }, [])
+  return (
+    <div className="tg-jan-fundo" onClick={fechar}>
+      <div className="tg-jan" role="dialog" aria-modal="true" aria-label="Escolher prefeitura ou secretaria" onClick={(e) => e.stopPropagation()}>
+        <div className="tg-jan-cab">
+          <b>Escolher prefeitura ou secretaria</b>
+          <button type="button" className="tg-jan-x" onClick={fechar} aria-label="Fechar"><IcFechar /></button>
+        </div>
+        <label className="tg-busca-arv grande"><IcLupa /><input autoFocus placeholder="Buscar por nome, sigla ou cidade" aria-label="Buscar prefeitura ou secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />{busca && <button type="button" className="tg-limpar" aria-label="Limpar busca" onClick={() => setBusca('')}>✕</button>}</label>
+        <div className="tg-jan-cols">
+          {grupos.map((g) => (
+            <section key={g.nome} className="tg-jan-col">
+              <h4><IcPredio /><span>{g.nome}</span><small>{g.clientes.length}</small></h4>
+              {g.clientes.map((c) => (
+                <div key={c.id} className={'tg-jan-it' + (c.id === atual ? ' on' : '')}>
+                  <div className="l" title={NOME_ST[c.status] ?? c.status}><i className={'tg-bola ' + (BOLA[c.status] ?? '')} /><span>{c.nome}</span></div>
+                  <div className="a">
+                    <button type="button" className="primario" onClick={() => escolher(c.id)}><IcSeta />Abrir</button>
+                    {editar && <button type="button" onClick={() => editar(c.id)}><IcLapis />Editar</button>}
                   </div>
-                )
-              })}
-            </div>
-          )
-        })}
-        {!grupos.length && <small className="dica">Nada com esse nome.</small>}
+                </div>
+              ))}
+            </section>
+          ))}
+          {!grupos.length && <p className="dica">Nada com esse nome.</p>}
+        </div>
       </div>
     </div>
   )

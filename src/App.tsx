@@ -632,7 +632,7 @@ export default function App() {
         <AvisoVersao />
         <JanelaSenha confirmar={confirmarPin} />
       </header>
-      <nav className={'lateral' + (grande && tela === '1' && clientes?.length ? ' com-arvore' : '')}>
+      <nav className="lateral">
         <div className="lateral-acoes">
           <button className="primario" onClick={() => { setAba('clientes'); setNovo('prefeitura') }}>＋ Novo cliente</button>
           <button className="quieto" onClick={() => { setNovo(null); setAba('convites') }}>✉️ Convidar pessoa</button>
