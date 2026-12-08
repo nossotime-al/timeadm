@@ -346,3 +346,7 @@ button.bt{cursor:pointer;transition:transform .15s} button.bt:hover{transform:tr
 .bt-lista button,.orb-acoes button{justify-content:flex-start;text-align:left}
 .bento button.bt-acao,.orb button.bt-acao{background:#D9A637;color:#2b1d03;border:0}
 .lay-sel button.on{background:linear-gradient(135deg,#4FB3F2,#7b5cff)!important;color:#fff!important}
+/* Dono 08/12: Editar e Apagar à vista em cada pessoa */
+.acoes-pessoa{display:flex;gap:.35rem;flex-shrink:0}
+.acoes-pessoa .mini{padding:.3rem .65rem;font-size:.8rem;min-height:0;white-space:nowrap}
+@media (max-width:440px){details.pessoa summary{flex-wrap:wrap}.acoes-pessoa{order:3;width:100%;justify-content:flex-end}}

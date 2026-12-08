@@ -6,7 +6,7 @@ import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
 import { BotaoAparencia } from './Aparencia'
 import { BotaoSuporte } from './Suporte'
-import { AoVivo, Registro, Torre, type Area, type Foco } from './Torre'
+import { AoVivo, Pessoas, Registro, Torre, carregarPessoas, type Area, type Foco } from './Torre'
 import { Seletor } from './Seletor'
 import { Arvore, CartoesGrupos, CartoesSecretarias, Caminho, Coluna, Funcoes, agrupar, grupoDe, nomeFuncao, useTela, useTelaGrande, type Grupo } from './TelaGrande'
 import type { MultiFactorResolver, User } from 'firebase/auth'
@@ -452,6 +452,22 @@ function EquipeSaude({ r }: { r: Resultado }) {
   )
 }
 
+/** Dono 08/12: na aba "Pessoas e convites", as pessoas do cliente escolhido com Editar e Apagar à vista. */
+function PessoasDoCliente({ cli, clientes }: { cli: Cliente; clientes: Cliente[] }) {
+  const [l, setL] = useState<Awaited<ReturnType<typeof carregarPessoas>> | null>(null)
+  const [erro, setErro] = useState('')
+  const carregar = async () => { try { setL(await carregarPessoas(cli)) } catch (x) { setErro(traduzirErro(x)) } }
+  useEffect(() => { void carregar() }, [cli.id])
+  return (
+    <section className="painel">
+      <p className="secao">👥 Pessoas de {cli.nome}</p>
+      <p className="dica">Toque em <b>Editar</b> para mudar nome, e-mail, secretaria, setor e funções, ou em <b>Apagar</b> para tirar a pessoa. As duas pedem a sua senha de 6 dígitos.</p>
+      {erro && <p className="erro">{erro}</p>}
+      {!l && !erro ? <p className="dica">Carregando…</p> : l && <Pessoas cli={cli} pessoas={l} clientes={clientes} recarregar={carregar} semTitulo />}
+    </section>
+  )
+}
+
 function Convites({ clientes }: { clientes: Cliente[] }) {
   const [todos, setTodos] = useState<(Convite & { cli: Cliente })[] | null>(null)
   const [mostrarTodos, setMostrarTodos] = useState(false)
@@ -474,6 +490,7 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
         <Seletor clientes={clientes} atual={sel} escolher={setSel} />
         {cliente ? <GerarConvite key={cliente.id} c={cliente} aoGerar={() => void carregar()} /> : <p className="dica">Toque acima para escolher o cliente.</p>}
       </section>
+      {cliente && <PessoasDoCliente key={cliente.id} cli={cliente} clientes={clientes} />}
       <p className="secao">Convites</p>
       <div className="chips">
         <button className={'chip' + (!mostrarTodos ? ' on' : '')} onClick={() => setMostrarTodos(false)}>Valendo</button>

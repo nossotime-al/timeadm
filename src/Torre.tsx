@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EscolherFormularios } from './Formularios'
 import {
   DONO, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
-  apagarMembroNT, apagarPessoaOp, confirmarSenha, darAcessoNT, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
+  apagarMembroNT, apagarPessoaOp, darAcessoNT, editarDadosPessoa, moverPessoa, mesmaInstituicao, trocarEmailLogin, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
   chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela, marcarAntessala, chefeDe,
 } from './lib'
@@ -42,6 +42,13 @@ export async function carregarTudo(c: Cliente): Promise<Dados> {
     unidadesDoCliente(c.id).catch(() => []), pendenciasDoCliente(c.id).catch(() => []),
   ])
   return { usuarios, membros: aud?.membros ?? [], presenca, chamados, inspecoes, lixeiraOp, unidades, pendencias, nt: ativ }
+}
+
+/** Só as pessoas (mais leve que carregarTudo), para a aba "Pessoas e convites". */
+export async function carregarPessoas(c: Cliente): Promise<Pessoa[]> {
+  const nt = Boolean(c.modulos.nosso_time)
+  const [usuarios, presenca, aud] = await Promise.all([carregarUsuarios(c.id).catch(() => []), presencaDoCliente(c).catch(() => ({})), nt ? auditoriaNT(c).catch(() => null) : null])
+  return juntarPessoas({ usuarios, membros: aud?.membros ?? [], presenca, chamados: [], inspecoes: [], lixeiraOp: [], unidades: [], pendencias: [], nt: null })
 }
 
 /** Pessoas do cliente nos dois apps, juntas por uid (uma pessoa pode estar nos dois). */
@@ -126,7 +133,7 @@ export function Torre({ clientes, ajustes, novoCliente, foco, semSeletor, aoEsco
   function abrirAjustes(m: string) { abrir('ajustes'); setModoAjustes(m) }
   const conteudo = (a: Area) => a === 'ajustes' ? ajustes(cli, modoAjustes) : !dados ? <p className="dica">Carregando…</p> : (
     <>
-      {a === 'pessoas' && <Pessoas cli={cli} pessoas={pessoas} recarregar={carregar} />}
+      {a === 'pessoas' && <Pessoas cli={cli} pessoas={pessoas} recarregar={carregar} clientes={clientes} />}
       {a === 'comandos' && <ListaComandos itens={itens} />}
       {a === 'chamados' && <ListaChamados chamados={dados.chamados} />}
       {a === 'inspecoes' && <ListaInspecoes l={dados.inspecoes} />}
@@ -312,8 +319,67 @@ function CuidaAntessala({ cli, p, ocupado, fazer }: { cli: Cliente; p: Pessoa; o
   )
 }
 
-function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (aviso: string) => Promise<void> }) {
-  const [modo, setModo] = useState<'' | 'editar' | 'apagar'>('')
+/** Dono 08/12: nome, e-mail, secretaria e setor da pessoa (pede a senha de 6 dígitos ao salvar). */
+function DadosPessoa({ cli, p, clientes, ocupado, fazer, avisar }: { cli: Cliente; p: Pessoa; clientes: Cliente[]; ocupado: boolean; fazer: (f: () => Promise<void>, aviso: string) => Promise<void>; avisar: (t: string) => void }) {
+  const [nome, setNome] = useState(p.nome)
+  const [email, setEmail] = useState(p.email ?? '')
+  const irmas = clientes.filter((c) => c.id !== cli.id && mesmaInstituicao(c, cli))
+  const [para, setPara] = useState(cli.id)
+  const destino = clientes.find((c) => c.id === para) ?? cli
+  const [setores, setSetores] = useState<{ id: string; nome: string }[] | null>(null)
+  const [setor, setSetor] = useState(p.nt?.setor_id ?? '')
+  useEffect(() => {
+    if (!p.nt && para === cli.id) return
+    setSetores(null)
+    void setoresNT(destino).then((l) => {
+      setSetores(l)
+      if (para !== cli.id || !l.some((x) => x.id === setor)) setSetor((l.find((x) => x.id === (para === cli.id ? p.nt?.setor_id : 'gabinete')) ?? l.find((x) => x.id === 'gabinete') ?? l[0])?.id ?? '')
+    }).catch(() => setSetores([]))
+  }, [para])
+  const emailOk = !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  const mudouNome = nome.trim() !== p.nome && nome.trim().length >= 2
+  const mudouEmail = email.trim().toLowerCase() !== (p.email ?? '').toLowerCase() && Boolean(email.trim())
+  const mudouSec = para !== cli.id
+  const s = setores?.find((x) => x.id === setor)
+  const mudouSetor = Boolean(p.nt && !mudouSec && s && s.id !== p.nt.setor_id)
+  function salvar() {
+    if (!emailOk) return avisar('Confira o e-mail: ele está incompleto.')
+    if (!mudouNome && !mudouEmail && !mudouSec && !mudouSetor) return avisar('Nada mudou.')
+    const partes = [mudouNome && 'nome', mudouEmail && 'e-mail', mudouSec && `secretaria (agora ${destino.nome})`, mudouSetor && 'setor'].filter(Boolean).join(', ')
+    void fazer(async () => {
+      // primeiro o e-mail de entrada (no servidor): se falhar, nada é gravado pela metade
+      if (mudouEmail) await trocarEmailLogin(p.uid, email.trim().toLowerCase())
+      await editarDadosPessoa(cli, p, { nome: mudouNome ? nome.trim() : undefined, email: mudouEmail ? email.trim().toLowerCase() : undefined, setor: mudouSetor ? s : undefined })
+      if (mudouSec) await moverPessoa(cli, destino, p.uid, s)
+    }, `Dados de ${nome.trim() || p.nome} salvos: ${partes}.`)
+  }
+  return (
+    <>
+      <p className="rot">Dados da pessoa</p>
+      <label className="campo"><span className="rot">Nome</span><input value={nome} onChange={(e) => setNome(e.target.value)} autoComplete="off" /></label>
+      <label className="campo"><span className="rot">E-mail</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" /></label>
+      {mudouEmail && <p className="dica">O e-mail novo passa a ser o de <b>entrada</b> no app. A senha continua a mesma.</p>}
+      {irmas.length > 0 && (
+        <label className="campo"><span className="rot">Secretaria</span>
+          <select value={para} onChange={(e) => setPara(e.target.value)}>
+            <option value={cli.id}>{cli.nome} (atual)</option>
+            {irmas.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          </select>
+        </label>
+      )}
+      {mudouSec && <p className="dica">{p.nome} sai de <b>{cli.nome}</b> e vai para <b>{destino.nome}</b>, com o mesmo acesso. O que ela já fez continua guardado onde foi feito.</p>}
+      {(p.nt || mudouSec) && setores && setores.length > 0 && (
+        <label className="campo"><span className="rot">Setor no Nosso Time</span>
+          <select value={setor} onChange={(e) => setSetor(e.target.value)}>{setores.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
+        </label>
+      )}
+      <button className="primario" disabled={ocupado} onClick={salvar}>Salvar dados</button>
+    </>
+  )
+}
+
+function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente; p: Pessoa; clientes: Cliente[]; modoInicial?: '' | 'editar' | 'apagar'; pronto: (aviso: string) => Promise<void> }) {
+  const [modo, setModo] = useState<'' | 'editar' | 'apagar'>(modoInicial ?? '')
   const temOp = Boolean(cli.modulos.inspecao || cli.modulos.chamados || p.op)
   const temNt = Boolean(cli.modulos.nosso_time || p.nt)
   const opAdm = p.op?.role === 'adm_operacao'
@@ -330,7 +396,7 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
   const [ntAtivo, setNtAtivo] = useState(p.nt?.ativo ?? true)
   const [setores, setSetores] = useState<{ id: string; nome: string }[] | null>(null)
   const [setor, setSetor] = useState('')
-  const [senha, setSenha] = useState(''); const [erro, setErro] = useState(''); const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState(''); const [ocupado, setOcupado] = useState(false)
   useEffect(() => {
     if (modo !== 'editar' || p.nt || !temNt || setores) return
     void setoresNT(cli).then((l) => { setSetores(l); setSetor((l.find((x) => x.id === 'gabinete') ?? l[0])?.id ?? '') })
@@ -341,6 +407,16 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
     try { if (!semPin) await pedirSenha(`Salvar a mudança de ${p.nome} em ${cli.nome}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
     setOcupado(true)
     try { await f(); setModo(''); await pronto(aviso) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
+  }
+  async function fazerApagar() {
+    setErro('')
+    try { await pedirSenha(`Apagar ${p.nome} de ${cli.nome}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
+    setOcupado(true)
+    try {
+      if (p.op) await apagarPessoaOp(cli.id, p.uid)
+      if (p.nt) await apagarMembroNT(cli, p.uid)
+      setModo(''); await pronto(`${p.nome} foi tirado(a) de ${cli.nome}.`)
+    } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
   }
   const nomeMods: [keyof ModulosEquipe, string][] = [['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']]
   function salvarOp() {
@@ -365,11 +441,12 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
   return (
     <div className="editar-pessoa">
       <div className="linha">
-        <button className={modo === 'editar' ? 'on' : ''} onClick={() => setModo(modo === 'editar' ? '' : 'editar')}>✏️ Editar acesso e funções</button>
+        <button className={modo === 'editar' ? 'on' : ''} onClick={() => setModo(modo === 'editar' ? '' : 'editar')}>✏️ Editar pessoa</button>
         <button className={'suspender' + (modo === 'apagar' ? ' on' : '')} onClick={() => setModo(modo === 'apagar' ? '' : 'apagar')}>🗑️ Apagar pessoa</button>
       </div>
       {modo === 'editar' && (
         <div className="sub">
+          <DadosPessoa cli={cli} p={p} clientes={clientes} ocupado={ocupado} fazer={fazer} avisar={setErro} />
           <p className="dica">Mude as funções de <b>{p.nome}</b> quando quiser. Vale na hora, sem novo convite. Se ela estiver com o app aberto, basta atualizar a tela.</p>
           {temOp && (
             <>
@@ -402,42 +479,40 @@ function EditarPessoa({ cli, p, pronto }: { cli: Cliente; p: Pessoa; pronto: (av
         </div>
       )}
       {modo === 'apagar' && (
-        <form className="confirma-senha" onSubmit={(e) => {
-          e.preventDefault()
-          if (!senha) return setErro('Digite a sua senha.')
-          void fazer(async () => {
-            await confirmarSenha(senha)
-            if (p.op) await apagarPessoaOp(cli.id, p.uid)
-            if (p.nt) await apagarMembroNT(cli, p.uid)
-          }, `${p.nome} foi tirado(a) de ${cli.nome}.`, true)
-        }}>
-          <p className="dica">Tirar <b>{p.nome}</b> de <b>{cli.nome}</b>{p.op && p.nt ? ' (Time em Campo e Nosso Time)' : p.op ? ' (Time em Campo)' : ' (Nosso Time)'}? A pessoa perde o acesso na hora. O que ela fez (inspeções, chamados, comandos) continua guardado. Para confirmar, digite a <b>sua senha</b>.</p>
-          <input type="password" autoComplete="current-password" placeholder="Sua senha" value={senha} onChange={(e) => setSenha(e.target.value)} autoFocus />
-          <div className="linha"><button className="suspender" disabled={ocupado}>🗑️ Confirmar e apagar</button><button type="button" className="quieto" onClick={() => setModo('')}>Cancelar</button></div>
-        </form>
+        <div className="confirma-senha">
+          <p className="dica">Tirar <b>{p.nome}</b> de <b>{cli.nome}</b>{p.op && p.nt ? ' (Time em Campo e Nosso Time)' : p.op ? ' (Time em Campo)' : ' (Nosso Time)'}? A pessoa perde o acesso na hora. O que ela fez (inspeções, chamados, comandos) continua guardado. Para confirmar, o Time ADM pede a <b>sua senha de 6 dígitos</b>.</p>
+          <div className="linha"><button className="suspender" disabled={ocupado} onClick={() => void fazerApagar()}>🗑️ Confirmar e apagar</button><button type="button" className="quieto" onClick={() => setModo('')}>Cancelar</button></div>
+        </div>
       )}
       {erro && <p className="erro">{erro}</p>}
     </div>
   )
 }
 
-function Pessoas({ cli, pessoas, recarregar }: { cli: Cliente; pessoas: Pessoa[]; recarregar: () => Promise<void> }) {
+export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli: Cliente; pessoas: Pessoa[]; recarregar: () => Promise<void>; clientes: Cliente[]; semTitulo?: boolean }) {
   const [f, setF] = useState<'todos' | 'online' | 'adm' | 'off'>('todos')
+  // Dono 08/12: "Editar" e "Apagar" à vista em cada pessoa (antes só apareciam depois de abrir a pessoa).
+  const [aberto, setAberto] = useState<{ uid: string; modo: '' | 'editar' | 'apagar'; n: number } | null>(null)
+  const abrirEm = (uid: string, modo: '' | 'editar' | 'apagar') => setAberto((a) => a?.uid === uid && a.modo === modo ? null : { uid, modo, n: (a?.n ?? 0) + 1 })
   const [aviso, setAviso] = useState(''); const [erro, setErro] = useState('')
   const l = pessoas.filter((p) => f === 'todos' ? true : f === 'online' ? estaOnline(p.p) : f === 'adm' ? p.papeis.some((x) => /ADM/.test(x)) : !p.ativo)
   return (
     <>
-      <h2>👥 Pessoas</h2>
+      {!semTitulo && <h2>👥 Pessoas</h2>}
       <Filtros v={f} set={setF} op={[['todos', `Todos ${pessoas.length}`], ['online', `🟢 Online ${pessoas.filter((p) => estaOnline(p.p)).length}`], ['adm', 'ADM'], ['off', 'Desativados']]} />
       {aviso && <p className="ok-txt" onClick={() => setAviso('')}>{aviso}</p>}
       {erro && <p className="erro">{erro}</p>}
       {!l.length && <p className="dica">Ninguém aqui.</p>}
       <div className="lista">
         {l.map((p) => (
-          <details key={p.uid} className="pessoa">
-            <summary>
+          <details key={p.uid} className="pessoa" open={aberto?.uid === p.uid}>
+            <summary onClick={(e) => { e.preventDefault(); abrirEm(p.uid, '') }}>
               <span className="av">{p.nome.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}<i className={estaOnline(p.p) ? 'on' : ''} /></span>
               <span className="pn"><b>{p.nome}</b><small>{p.papeis.join(' / ')}</small></span>
+              {p.email !== DONO && <span className="acoes-pessoa">
+                <button className="mini" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'editar') }}>Editar</button>
+                <button className="mini suspender" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'apagar') }}>Apagar</button>
+              </span>}
               <span className="pr">{!p.ativo ? <em className="tag ru">desativado</em> : estaOnline(p.p) ? <em className="tag ok">online</em> : <small>{haQuanto(p.p?.visto_em)}</small>}</span>
             </summary>
             <div className="linha">
@@ -445,7 +520,7 @@ function Pessoas({ cli, pessoas, recarregar }: { cli: Cliente; pessoas: Pessoa[]
               {p.email && <button onClick={async () => { try { await redefinirSenha(p.email!); setAviso(`Link de nova senha enviado para ${p.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button>}
               {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await pedirSenha(`${p.op!.ativo ? 'Desativar' : 'Reativar'} ${p.nome} no Time em Campo.`); await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)) } }}>{p.op.ativo ? '⏸️ Desativar no Time em Campo' : '▶️ Reativar no Time em Campo'}</button>}
             </div>
-            {p.email !== DONO && <EditarPessoa cli={cli} p={p} pronto={async (t) => { setAviso(t); await recarregar() }} />}
+            {p.email !== DONO && aberto?.uid === p.uid && <EditarPessoa key={aberto.n} cli={cli} p={p} clientes={clientes} modoInicial={aberto.modo} pronto={async (t) => { setAviso(t); setAberto(null); await recarregar() }} />}
           </details>
         ))}
       </div>
