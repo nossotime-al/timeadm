@@ -113,8 +113,16 @@ export function Funcoes({ c, area, abrir }: { c: Cliente; area: Area | null; abr
   )
 }
 
-/* ------------------------------------------------------------------ 1 · Árvore */
-export function Arvore({ clientes, atual, escolher }: { clientes: Cliente[]; atual: string; escolher: (id: string) => void }) {
+/* ------------------------------------------------------------------ 1 · Árvore
+ * Dono 08/12 (Modelo A): barra lateral larga e limpa. Nome inteiro (quebra a linha, nada cortado),
+ * cada prefeitura/governo numa caixinha que abre e fecha, lista até o fim da barra (só rolagem para baixo),
+ * e na secretaria escolhida os botões Abrir e Editar. */
+const IcPredio = () => <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+const IcLupa = () => <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" /><path d="m20 20-4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+const IcSeta = () => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+const IcLapis = () => <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+const NOME_ST: Record<string, string> = { ativo: 'Ativo', implantando: 'Implantando', suspenso: 'Suspenso' }
+export function Arvore({ clientes, atual, escolher, editar }: { clientes: Cliente[]; atual: string; escolher: (id: string) => void; editar?: (id: string) => void }) {
   const [busca, setBusca] = useState('')
   const grupoAtual = grupoDe(clientes.find((c) => c.id === atual) ?? ({} as Cliente))
   const [abertos, setAbertos] = useState<Set<string>>(() => new Set([grupoAtual]))
@@ -125,18 +133,31 @@ export function Arvore({ clientes, atual, escolher }: { clientes: Cliente[]; atu
   return (
     <div className="tg-arvore">
       <p className="tg-rot">Prefeituras e secretarias</p>
-      <input className="tg-busca" placeholder="Buscar prefeitura ou secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />
-      <div className="tg-itens">
+      <label className="tg-busca-arv"><IcLupa /><input placeholder="Buscar…" aria-label="Buscar prefeitura ou secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />{busca && <button type="button" className="tg-limpar" aria-label="Limpar busca" onClick={() => setBusca('')}>✕</button>}</label>
+      <div className="tg-grupos">
         {grupos.map((g) => {
           const aberto = Boolean(b) || abertos.has(g.nome)
           return (
-            <div key={g.nome}>
-              <button className="tg-grupo" onClick={() => alternar(g.nome)} aria-expanded={aberto}><span>{aberto ? '▾' : '▸'} {g.nome}</span><small>{g.clientes.length}</small></button>
-              {aberto && g.clientes.map((c) => (
-                <button key={c.id} className={'tg-it' + (c.id === atual ? ' on' : '')} onClick={() => escolher(c.id)}>
-                  <span>{c.nome}</span><i className={'tg-bola ' + (BOLA[c.status] ?? '')} title={c.status} />
-                </button>
-              ))}
+            <div key={g.nome} className="tg-caixa">
+              <button type="button" className="tg-grupo" onClick={() => alternar(g.nome)} aria-expanded={aberto}>
+                <IcPredio /><span>{g.nome}</span><small>{g.clientes.length} {aberto ? '▾' : '▸'}</small>
+              </button>
+              {aberto && g.clientes.map((c) => {
+                const on = c.id === atual
+                return (
+                  <div key={c.id} className={'tg-sec' + (on ? ' on' : '')}>
+                    <button type="button" className="tg-it" onClick={() => escolher(c.id)} aria-current={on ? 'true' : undefined} title={NOME_ST[c.status] ?? c.status}>
+                      <i className={'tg-bola ' + (BOLA[c.status] ?? '')} /><span>{c.nome}</span>
+                    </button>
+                    {on && (
+                      <div className="tg-sec-acoes">
+                        <button type="button" className="primario" onClick={() => escolher(c.id)}><IcSeta />Abrir</button>
+                        {editar && <button type="button" onClick={() => editar(c.id)}><IcLapis />Editar</button>}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           )
         })}

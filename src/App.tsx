@@ -632,13 +632,13 @@ export default function App() {
         <AvisoVersao />
         <JanelaSenha confirmar={confirmarPin} />
       </header>
-      <nav className="lateral">
+      <nav className={'lateral' + (grande && tela === '1' && clientes?.length ? ' com-arvore' : '')}>
         <div className="lateral-acoes">
           <button className="primario" onClick={() => { setAba('clientes'); setNovo('prefeitura') }}>＋ Novo cliente</button>
           <button className="quieto" onClick={() => { setNovo(null); setAba('convites') }}>✉️ Convidar pessoa</button>
         </div>
         {NAV.map(([a, , t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') setNovo(null); setAba(a) }}><i>{icone(a)}</i>{t}</button>)}
-        {grande && tela === '1' && clientes && clientes.length > 0 && <Arvore clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { irPara(id, null); setNovo(null); setAba('clientes') }} />}
+        {grande && tela === '1' && clientes && clientes.length > 0 && <Arvore clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { irPara(id, null); setNovo(null); setAba('clientes') }} editar={(id) => abrirDoInicio(id, 'editar')} />}
       </nav>
       <main className={'conteudo' + (telaGrande ? ' tg-largo' : '')}>
         {erro && <p className="erro">{erro}</p>}
