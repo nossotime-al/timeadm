@@ -929,3 +929,18 @@ export async function salvarTelasLiberadas(c: Cliente, p: { uid: string; nome: s
   }
   if (Object.keys(m).length) await update(ref(db), m)
 }
+
+/* ------------------------------------------------------------------ Acessos por pessoa (dono 08/12, Modelo B · grade) */
+/** Secretaria principal da pessoa no Time em Campo (usuarios_orgao/{uid}); '' = ainda sem Time em Campo. */
+export async function principalOp(uid: string): Promise<string> {
+  const s = await get(ref(db, `usuarios_orgao/${uid}`)).catch(() => null)
+  return s?.exists() ? String(s.val()) : ''
+}
+/**
+ * Acesso extra no Time em Campo: a pessoa usa formulários e vistorias de outra secretaria e o que ela preencher
+ * vai para os dados dessa secretaria. A lista fica no cadastro da secretaria principal dela
+ * (orgaos/{principal}/usuarios/{uid}/outros_orgaos/{org} = nome); o Time em Campo lê dali e mostra a troca.
+ */
+export async function marcarOutroOrgao(principal: string, uid: string, org: string, nome: string | null) {
+  await set(ref(db, `orgaos/${principal}/usuarios/${uid}/outros_orgaos/${org}`), nome)
+}

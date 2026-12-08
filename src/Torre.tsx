@@ -26,7 +26,7 @@ const haQuanto = (ms?: number) => {
 export const ABERTO = (s: string) => s === 'aberto' || s === 'andamento'
 const NOME_OP: Record<string, string> = { adm_operacao: 'ADM', inspetor: 'Inspetor(a)', operador_chamados: 'Operador(a) de chamados' }
 type Modo = '' | 'editar' | 'apagar' | 'promover'
-const NOME_NT: Record<string, string> = { prefeito: 'Prefeito(a)', vice_prefeito: 'Vice-prefeito(a)', gabinete_prefeito: 'Gabinete do Prefeito', secretario: 'Secretário(a)', gabinete: 'Gabinete do Secretário', assessoria: 'Gabinete do Secretário', setor: 'Servidor(a)' }
+export const NOME_NT: Record<string, string> = { prefeito: 'Prefeito(a)', vice_prefeito: 'Vice-prefeito(a)', gabinete_prefeito: 'Gabinete do Prefeito', secretario: 'Secretário(a)', gabinete: 'Gabinete do Secretário', assessoria: 'Gabinete do Secretário', setor: 'Servidor(a)' }
 const PRIO: Record<string, string> = { urgente: 'ru', Urgente: 'ru', regular: 'al', Regular: 'al', media: 'al', Média: 'al' }
 
 export type Dados = {
@@ -53,7 +53,7 @@ export async function carregarPessoas(c: Cliente): Promise<Pessoa[]> {
 }
 
 /** Pessoas do cliente nos dois apps, juntas por uid (uma pessoa pode estar nos dois). */
-type Pessoa = { uid: string; nome: string; email?: string; papeis: string[]; ativo: boolean; op?: Usuario; nt?: MembroNT; p?: Presenca }
+export type Pessoa = { uid: string; nome: string; email?: string; papeis: string[]; ativo: boolean; op?: Usuario; nt?: MembroNT; p?: Presenca }
 export function juntarPessoas(d: Dados): Pessoa[] {
   const m = new Map<string, Pessoa>()
   for (const u of d.usuarios) m.set(u.uid, { uid: u.uid, nome: u.nome || u.email, email: u.email, papeis: [`${u.role !== 'adm_operacao' && u.modulos ? rotuloModulos(u.modulos) : NOME_OP[u.role] ?? u.role} · Time em Campo`], ativo: u.ativo, op: u })
