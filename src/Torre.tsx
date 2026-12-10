@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EscolherFormularios } from './Formularios'
 import {
   DONO, auth, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
-  apagarMembroNT, apagarPessoaOp, membrosNT, promoverPessoa, darAcessoNT, editarDadosPessoa, moverPessoa, mesmaInstituicao, trocarEmailLogin, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
+  apagarMembroNT, apagarPessoaOp, liberarEmailSeSemAcesso, membrosNT, promoverPessoa, darAcessoNT, editarDadosPessoa, moverPessoa, mesmaInstituicao, trocarEmailLogin, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
   chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela, marcarAntessala, chefeDe,
 } from './lib'
@@ -498,7 +498,8 @@ function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente;
     try {
       if (p.op) await apagarPessoaOp(cli.id, p.uid)
       if (p.nt) await apagarMembroNT(cli, p.uid)
-      setModo(''); await pronto(`${p.nome} foi tirado(a) de ${cli.nome}.`)
+      const email = await liberarEmailSeSemAcesso(p.uid)
+      setModo(''); await pronto(`${p.nome} foi tirado(a) de ${cli.nome}.${email}`)
     } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
   }
   const nomeMods: [keyof ModulosEquipe, string][] = [['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']]
