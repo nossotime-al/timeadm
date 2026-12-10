@@ -4,7 +4,7 @@ import { EscolherFormularios, useFormularios } from './Formularios'
 import { carregarPessoas, NOME_NT, type Pessoa } from './Torre'
 import { agrupar } from './TelaGrande'
 import {
-  apagarPessoaOp, darAcessoNT, darAcessoOp, editarMembroNT, editarPessoaOp, marcarOutroOrgao, mudarAtivo, principalOp, setoresNT, traduzirErro,
+  apagarPessoaOp, darAcessoNT, darAcessoOp, editarMembroNT, editarPessoaOp, marcarOutroOrgao, mudarAtivo, principalOp, ativoOp, trocarPrincipalOp, setoresNT, traduzirErro,
   type Cliente, type ModulosEquipe,
 } from './lib'
 import './acessos.css'
@@ -111,6 +111,15 @@ function Grade({ g, pessoa, trocar, pronto }: { g: Cliente[]; pessoa: Gente; tro
     setOcupado(true)
     let base = principal ?? ''
     try {
+      // Dono 10/12: a principal pode ter sido apagada ou desativada (pessoa apagada e liberada de novo).
+      // Aí ela não vale mais: a primeira secretaria liberada agora vira a principal (antes o acesso ia para a antiga e não chegava).
+      const inicio = base
+      if (base && !(g.some((c) => c.id === base) && temOp(v[base])) && (await ativoOp(base, pessoa.uid)) === false) base = ''
+      // sem principal anotada mas já ativa no Time em Campo de uma secretaria (ex.: SEMED): ela é a principal, e não a marcada agora
+      if (!base) {
+        const ja = g.find((c) => { const op = pessoa.onde.get(c.id)?.op; return op && op.ativo !== false && (op.role === 'adm_operacao' || temOp(v[c.id])) })
+        if (ja) { base = ja.id; await trocarPrincipalOp(pessoa.uid, inicio, ja.id) }
+      }
       // a principal (ou quem vai virar principal) primeiro, para as outras ficarem anotadas nela
       const ordem = [...mudou].sort((a, b) => Number(b.id === base) - Number(a.id === base))
       for (const c of ordem) {
@@ -125,7 +134,7 @@ function Grade({ g, pessoa, trocar, pronto }: { g: Cliente[]; pessoa: Gente; tro
             if (p?.op) await editarPessoaOp(c.id, pessoa.uid, false, mods, b.forms)
             else await darAcessoOp(c, quem, false, mods, b.forms)
             if (p?.op && p.op.ativo === false) await mudarAtivo(c.id, pessoa.uid, true)
-            if (!base) base = c.id
+            if (!base) { base = c.id; if (inicio !== c.id) await trocarPrincipalOp(pessoa.uid, inicio, c.id) }
             else if (base !== c.id) await marcarOutroOrgao(base, pessoa.uid, c.id, c.nome)
           } else if (p?.op) {
             if (c.id === base) await mudarAtivo(c.id, pessoa.uid, false)
