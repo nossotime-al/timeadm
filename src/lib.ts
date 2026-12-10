@@ -960,3 +960,22 @@ export async function principalOp(uid: string): Promise<string> {
 export async function marcarOutroOrgao(principal: string, uid: string, org: string, nome: string | null) {
   await set(ref(db, `orgaos/${principal}/usuarios/${uid}/outros_orgaos/${org}`), nome)
 }
+/** A pessoa está ativa no Time em Campo desta secretaria? null = não deu para ler (aí nada muda). */
+export async function ativoOp(org: string, uid: string): Promise<boolean | null> {
+  const s = await get(ref(db, `orgaos/${org}/usuarios/${uid}/ativo`)).catch(() => null)
+  return s ? s.val() === true : null
+}
+/**
+ * Dono 10/12: quem foi apagado ou desativado na secretaria principal e ganha acesso de novo pela grade
+ * passa a ter como principal a secretaria liberada agora. Os acessos extras que ainda valem vão junto.
+ */
+export async function trocarPrincipalOp(uid: string, antiga: string, nova: string) {
+  const m: Record<string, unknown> = { [`usuarios_orgao/${uid}`]: nova }
+  if (antiga) {
+    const outros = ((await get(ref(db, `orgaos/${antiga}/usuarios/${uid}/outros_orgaos`)).catch(() => null))?.val() ?? {}) as Record<string, unknown>
+    for (const [org, nome] of Object.entries(outros)) {
+      if (org !== nova && typeof nome === 'string' && (await ativoOp(org, uid)) === true) m[`orgaos/${nova}/usuarios/${uid}/outros_orgaos/${org}`] = nome
+    }
+  }
+  await update(ref(db), m)
+}
