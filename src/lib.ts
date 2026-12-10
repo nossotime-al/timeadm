@@ -791,6 +791,22 @@ export async function trocarEmailLogin(uid: string, email: string) {
   if (!r.ok) throw new Error(j.erro || `O servidor não respondeu (${r.status}).`)
 }
 
+/**
+ * Dono 10/12: depois de apagar a pessoa, apaga a conta de login dela se não sobrou acesso a nada (nenhum app, nenhum cliente),
+ * para o e-mail ficar livre e ela poder ser cadastrada de novo. Feito no servidor (função assistenteAdm, tipo apagar_conta).
+ * Devolve o aviso que vai junto da mensagem de "apagado".
+ */
+export async function liberarEmailSeSemAcesso(uid: string): Promise<string> {
+  try {
+    const tk = await auth.currentUser?.getIdToken()
+    const r = await fetch('https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/assistenteAdm', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify({ tipo: 'apagar_conta', uid }) })
+    const j = await r.json().catch(() => ({})) as { apagada?: boolean; motivo?: string }
+    if (!r.ok) return ' O e-mail não foi liberado agora.'
+    if (j.apagada) return ' O e-mail ficou livre para um novo cadastro.'
+    return /ainda tem acesso/.test(j.motivo ?? '') ? ' O e-mail continua em uso porque a pessoa ainda tem acesso em outro lugar.' : ''
+  } catch { return ' O e-mail não foi liberado agora.' }
+}
+
 /** Dono 08/12: passar a pessoa para outra secretaria da MESMA instituição, levando o acesso dos dois apps. Nada do que ela fez se perde. */
 export async function moverPessoa(de: Cliente, para: Cliente, uid: string, setor?: { id: string; nome: string }) {
   if (!mesmaInstituicao(de, para)) throw new Error('Só dá para mudar para uma secretaria da mesma prefeitura ou governo.')
