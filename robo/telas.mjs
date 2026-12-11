@@ -1,9 +1,9 @@
-// Robô de telas: entra nos 3 sites com as contas de teste (e-mail e senha normais, nada de atalho),
+// Robô de telas (a cada 5 minutos desde 11/12): entra nos 3 sites com as contas de teste (e-mail e senha normais, nada de atalho),
 // passa pelas telas principais na largura de celular e anota cada falha com a tela e um código.
 // Só lê: clica apenas nas abas da barra de navegação. Nunca abre cliente, nunca grava, nunca apaga.
 // As senhas vêm dos segredos do GitHub (ROBO_ADM_*, ROBO_SERV_*); nada de senha no código.
 import { chromium } from 'playwright'
-import { writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 const SITES = [
   { app: 'Nosso Time', sigla: 'NT', url: process.env.ROBO_URL_NT || 'https://nossotime.site/' },
@@ -118,18 +118,27 @@ await browser.close()
 // uma linha por falha repetida (mesma tela e código) para o relatório ficar curto
 const todas = [...new Map(falhas.map((f) => [`${f.app}|${f.perfil}|${f.tela}|${f.codigo}`, f])).values()]
 // regra do dono: conta sem acesso àquele app (ou sem senha cadastrada) é pulada, não conta como falha
+// 11/12: senha da conta de teste errada no GitHub também é pulada (é problema do robô, não do app); aparece como aviso
 const PULA = /-(SEM-ACESSO|SEM-SENHA)$/
-const puladas = todas.filter((f) => PULA.test(f.codigo))
-const unicas = todas.filter((f) => !PULA.test(f.codigo))
-const resultado = { quando: new Date().toISOString(), telas_conferidas: passos.length, falhas: unicas, puladas }
+const senhaDoRobo = (f) => /-LOGIN-RECUSADO$/.test(f.codigo) && /senha incorret|wrong-password|invalid-credential/i.test(f.detalhe)
+const puladas = todas.filter((f) => PULA.test(f.codigo) || senhaDoRobo(f))
+const unicas = todas.filter((f) => !PULA.test(f.codigo) && !senhaDoRobo(f))
+// 11/12: roda a cada 5 minutos; só dá alarme (falha = e-mail do GitHub) quando aparece um problema NOVO.
+// O que já era conhecido na rodada anterior continua no relatório, sem novo alarme.
+const chave = (f) => `${f.app}|${f.perfil}|${f.tela}|${f.codigo}`
+const ARQ = process.env.ROBO_CONHECIDAS || ''
+const conhecidas = new Set(ARQ && existsSync(ARQ) ? JSON.parse(readFileSync(ARQ, 'utf8')) : [])
+const novas = unicas.filter((f) => !conhecidas.has(chave(f)))
+if (ARQ) writeFileSync(ARQ, JSON.stringify(unicas.map(chave)))
+const resultado = { quando: new Date().toISOString(), telas_conferidas: passos.length, falhas: unicas, novas, puladas }
 writeFileSync('resultado.json', JSON.stringify(resultado, null, 2))
 const linhas = [
   '## Robô de telas', '',
-  `Telas conferidas: ${passos.length}. Falhas: ${unicas.length}.`, '',
+  `Telas conferidas: ${passos.length}. Falhas: ${unicas.length} (novas desde a rodada anterior: ${novas.length}).`, '',
   ...(unicas.length ? ['| App | Perfil | Tela | Código | Detalhe |', '|---|---|---|---|---|', ...unicas.map((f) => `| ${f.app} | ${f.perfil} | ${f.tela} | ${f.codigo} | ${f.detalhe.replace(/\|/g, '/')} |`)] : ['Tudo certo.']),
-  ...(puladas.length ? ['', `Puladas (sem acesso ou sem senha, não contam como falha): ${puladas.map((f) => `${f.app} · ${f.perfil}`).join('; ')}.`] : []),
+  ...(puladas.length ? ['', `Puladas (conta de teste sem acesso, sem senha ou com a senha errada no GitHub; não contam como falha): ${[...new Set(puladas.map((f) => `${f.app} · ${f.perfil}`))].join('; ')}.`] : []),
   '', '<details><summary>Telas conferidas</summary>', '', ...passos.map((p) => `- ${p}`), '', '</details>',
 ]
 writeFileSync('resultado.md', linhas.join('\n'))
 console.log(linhas.join('\n'))
-process.exit(unicas.length ? 1 : 0)
+process.exit(novas.length ? 1 : 0)
