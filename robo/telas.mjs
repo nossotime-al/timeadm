@@ -250,7 +250,12 @@ async function varrerTudo(page, ctx, s, c, erros) {
     // abas da barra: entra tocando na aba e guarda o endereço que ela abriu
     if (tela.pre[0]?.aba) {
       await irTela(page, s, { hash: inicio, pre: [] })
-      const b = page.locator('nav button, nav a').filter({ hasText: tela.pre[0].aba }).first()
+      // 11/12: a aba é guardada pelo nome falado (aria-label), que pode ser maior que o texto visível
+      // (o botão + do Nosso Time diz "Novo Comando" ou "Nova Tarefa" e mostra só "Comando" ou "Tarefa").
+      // Procura pelo texto ou pelo nome falado, senão o robô não acha o botão e acusa "aba não abre".
+      const nomeAba = tela.pre[0].aba
+      const b = page.locator('nav button, nav a').filter({ hasText: nomeAba })
+        .or(page.locator(`nav button[aria-label=${JSON.stringify(nomeAba)}], nav a[aria-label=${JSON.stringify(nomeAba)}]`)).first()
       await fecharJanelas(page)
       let ok = await b.click({ timeout: 6000 }).then(() => true).catch(() => false)
       if (!ok) {
