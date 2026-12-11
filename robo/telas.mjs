@@ -66,7 +66,7 @@ async function abrir(browser) {
   const nosso = /nossotime\.site|timeadm\.site|timeemcampo\.site|cloudfunctions\.net|run\.app|firebaseio\.com|firebasestorage/
   page.on('response', (r) => {
     const u = r.url()
-    if (r.status() >= 400 && nosso.test(u) && !/favicon|\.map$/.test(u)) erros.push({ codigo: `HTTP-${r.status()}`, detalhe: limpar(u.replace(/[?#].*$/, '')) })
+    if (r.status() >= 400 && nosso.test(u) && !/favicon/.test(u) && !u.endsWith(".map")) erros.push({ codigo: `HTTP-${r.status()}`, detalhe: limpar(u.replace(/[?#].*$/, '')) })
   })
   page.on('requestfailed', (q) => {
     const u = q.url(); const e = q.failure()?.errorText || ''
