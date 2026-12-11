@@ -37,3 +37,10 @@ Estas regras valem para toda rodada, toda tela, todo botão e todo vigia, inclus
 
 - Robôs somam no máximo 1.800 minutos de GitHub Actions por mês. O tempo de cada rodada (ROBO_TUDO_MIN) e o horário
   (robo-completo.yml) são ajustados para caber; o que não couber aparece no relatório como "não deu para tocar".
+
+## Onde os robôs rodam (11/12)
+- Dono: "veja o tempo tbm pra dividir com o Google Claude e não estourar o GitHub".
+- No Google Cloud, de graça (job `robo-google`, ver `nossotime/gcp/robo-job.sh`): vigia dos sites a cada 4 horas e
+  varredura completa, tocando em tudo, de 12 em 12 horas (04h e 16h de Maceió). O job conta os segundos do mês e
+  pula rodadas antes de sair do uso grátis.
+- No GitHub: só os robôs de cada mudança de código (Central de robôs, Robô de telas no PR) e os botões manuais.

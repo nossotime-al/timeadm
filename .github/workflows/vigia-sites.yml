@@ -4,8 +4,10 @@
 # todo arquivo que cada site carrega (scripts, estilos, ícones, manifesto): se um só não abrir, avisa.
 # Se algum cair, a execução falha e o GitHub manda e-mail para o dono.
 name: Vigia dos sites
+# 11/12: o vigia de 4 em 4 horas passou para o Google Cloud (nossotime gcp/vigia.mjs, avisa no WhatsApp do dono).
+# Aqui fica uma conferência por dia, de reserva: se o Google parar, o GitHub ainda vê os sites (cerca de 30 min por mês).
 on:
-  schedule: [{ cron: '0 */4 * * *' }]
+  schedule: [{ cron: '0 15 * * *' }]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
