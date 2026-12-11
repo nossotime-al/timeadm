@@ -9,7 +9,8 @@ const SITES = [
   { app: 'Nosso Time', sigla: 'NT', url: process.env.ROBO_URL_NT || 'https://nossotime.site/' },
   { app: 'Time ADM', sigla: 'ADM', url: process.env.ROBO_URL_ADM || 'https://timeadm.site/' },
   { app: 'Time em Campo', sigla: 'OP', url: process.env.ROBO_URL_OP || 'https://timeemcampo.site/' },
-]
+  // ROBO_SITES=NT,OP roda só esses (o cliente de teste do robô não entra no Time ADM, que mostra todos os clientes)
+].filter((s) => !process.env.ROBO_SITES || process.env.ROBO_SITES.split(',').includes(s.sigla))
 const CONTAS = [
   { perfil: 'ADM', email: process.env.ROBO_ADM_EMAIL, senha: process.env.ROBO_ADM_SENHA },
   { perfil: 'Servidor', email: process.env.ROBO_SERV_EMAIL, senha: process.env.ROBO_SERV_SENHA },
