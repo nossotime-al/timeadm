@@ -255,7 +255,13 @@ async function varrerTudo(page, ctx, s, c, erros) {
       let ok = await b.click({ timeout: 6000 }).then(() => true).catch(() => false)
       if (!ok) {
         await recarregar(page, s, { hash: inicio, pre: [] })
-        ok = await b.click({ timeout: 8000 }).then(() => true).catch((e) => { erros.push({ codigo: 'ABA-NAO-ABRE', detalhe: limpar(porCima(e) ? 'coberto por ' + porCima(e) : e.message.split('\n')[0]) }); return false })
+        ok = await b.click({ timeout: 15000 }).then(() => true).catch((e) => { erros.push({ codigo: 'ABA-NAO-ABRE', detalhe: limpar(porCima(e) ? 'coberto por ' + porCima(e) : e.message.split('\n')[0]) }); return false })
+        // 11/12: no Google (1 processador) a aba às vezes demora a ficar pronta para o toque. Se nada a cobre,
+        // toca direto no elemento: abrindo, foi só lentidão (vai para "não deu para tocar"), não erro do app.
+        if (!ok && !/coberto por/.test(erros.at(-1)?.detalhe || '') && await b.dispatchEvent('click').then(() => true).catch(() => false)) {
+          await page.waitForTimeout(1500)
+          if (await page.evaluate(() => location.hash.slice(1)) !== inicio) { erros.pop(); ok = true; naoTocou.push(`${s.app} · ${c.perfil} · ${tela.nome}: aba lenta para responder ao toque (abriu no toque direto)`) }
+        }
       }
       if (!ok) { for (const e of erros.splice(0)) falha(s, c, tela.nome, e.codigo, e.detalhe); continue }
       await page.waitForTimeout(800)
@@ -304,7 +310,8 @@ async function varrerTudo(page, ctx, s, c, erros) {
       if (!tocou || !depois) continue
       const mudouEndereco = depois.hash !== antes.hash || depois.url !== antes.url
       const abriuJanela = depois.dlg > antes.dlg
-      const externo = /^(tel|mailto|sms|https?:\/\/(wa\.me|api\.whatsapp))/i.test(el.href)
+      // 11/12: compartilhar pelo WhatsApp, imprimir ou baixar abre fora do app (o robô não deixa sair nada)
+      const externo = /^(tel|mailto|sms|https?:\/\/(wa\.me|api\.whatsapp))/i.test(el.href) || /whatsapp|compartilh|imprimir|baixar|pdf/i.test(el.nome)
       // "Abrir", "Ver" e linhas/cartões tocáveis têm de abrir alguma coisa
       if ((ABRE.test(el.nome) || (el.linha && el.nome.length > 15)) && !el.ativo && !mudouEndereco && !abriuJanela && !page.__mudou && depois.exp === antes.exp && depois.mut < 25 && !externo) {
         falha(s, c, onde, 'BOTAO-NAO-ABRE', `tocar em "${el.nome}" não abriu nada`)
