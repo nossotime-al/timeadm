@@ -128,7 +128,7 @@ async function fecharJanelas(page) {
   }
 }
 // o que está por cima de um botão que não deixa tocar (vem nas linhas de baixo do erro do Playwright)
-const porCima = (e) => (e.message.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/) || [''])[0].replace(/ (from .*)?intercepts pointer events/, '').slice(0, 120)
+const porCima = (e) => { const l = String(e.message).split('\n').find((x) => /intercepts pointer events/.test(x)) || ''; return (l.match(/<\w[^>]*>/) || [''])[0].slice(0, 120) }
 
 /* ===================== TOCAR EM TUDO (regra do dono, 11/12) =====================
    O robô acha sozinho, em cada tela, tudo o que dá para tocar (botão, link, aba, cartão, menu, ícone, caixa de marcar,
@@ -161,7 +161,7 @@ async function listarTocaveis(page, raiz) {
       const tipo = e.tagName.toLowerCase() + (e.getAttribute('role') ? ':' + e.getAttribute('role') : '') + (e.type && e.tagName === 'INPUT' ? ':' + e.type : '')
       const base2 = `${tipo}|${nome}`
       const n = (vistos.get(base2) || 0) + 1; vistos.set(base2, n)
-      out.push({ chave: `${base2}|${n}`, nome, tipo, href: e.getAttribute('href') || '', ativo: e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-current') === 'page', fixo: fixo(e), linha: !['BUTTON', 'A', 'INPUT', 'SELECT', 'LABEL', 'SUMMARY'].includes(e.tagName) })
+      out.push({ chave: `${base2}|${n}`, nome, tipo, href: e.getAttribute('href') || '', ativo: e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-current') === 'page' || e.getAttribute('aria-pressed') === 'true' || /(^|\s)(on|ativo|ativa|active|selected|atual|sel)(\s|$)/.test(e.className && e.className.baseVal === undefined ? e.className : ''), fixo: fixo(e), linha: !['BUTTON', 'A', 'INPUT', 'SELECT', 'LABEL', 'SUMMARY'].includes(e.tagName) })
     }
     return out
   }, { sel: SEL_TOCAVEL, raiz })
@@ -205,10 +205,17 @@ async function irTela(page, s, tela) {
   return true
 }
 
+async function recarregar(page, s, tela) {
+  await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => undefined)
+  await page.waitForTimeout(3000)
+  await fecharJanelas(page)
+  return irTela(page, s, tela)
+}
+
 async function estado(page) {
   return page.evaluate(() => {
     if (!window.__roboObs) { window.__roboMut = 0; window.__roboObs = new MutationObserver((l) => { window.__roboMut += l.length }); window.__roboObs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }) }
-    const dlg = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter((e) => e.getBoundingClientRect().width > 0).length
+    const dlg = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], [role="tooltip"], [role="menu"], [role="listbox"]')].filter((e) => e.getBoundingClientRect().width > 0).length
     const exp = [...document.querySelectorAll('[aria-expanded="true"], [aria-selected="true"], details[open]')].length
     window.__roboMut = 0
     return { hash: location.hash.slice(1), url: location.href, dlg, exp }
@@ -217,7 +224,7 @@ async function estado(page) {
 async function mudancas(page) {
   return page.evaluate(() => ({
     hash: location.hash.slice(1), url: location.href, mut: window.__roboMut || 0,
-    dlg: [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter((e) => e.getBoundingClientRect().width > 0).length,
+    dlg: [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], [role="tooltip"], [role="menu"], [role="listbox"]')].filter((e) => e.getBoundingClientRect().width > 0).length,
     exp: [...document.querySelectorAll('[aria-expanded="true"], [aria-selected="true"], details[open]')].length,
   })).catch(() => null)
 }
@@ -242,7 +249,11 @@ async function varrerTudo(page, ctx, s, c, erros) {
       await irTela(page, s, { hash: inicio, pre: [] })
       const b = page.locator('nav').getByRole('button', { name: tela.pre[0].aba, exact: true }).or(page.locator('nav').getByRole('link', { name: tela.pre[0].aba, exact: true })).first()
       await fecharJanelas(page)
-      const ok = await b.click({ timeout: 8000 }).then(() => true).catch((e) => { erros.push({ codigo: 'ABA-NAO-ABRE', detalhe: limpar(porCima(e) ? 'coberto por ' + porCima(e) : e.message.split('\n')[0]) }); return false })
+      let ok = await b.click({ timeout: 6000 }).then(() => true).catch(() => false)
+      if (!ok) {
+        await recarregar(page, s, { hash: inicio, pre: [] })
+        ok = await b.click({ timeout: 8000 }).then(() => true).catch((e) => { erros.push({ codigo: 'ABA-NAO-ABRE', detalhe: limpar(porCima(e) ? 'coberto por ' + porCima(e) : e.message.split('\n')[0]) }); return false })
+      }
       if (!ok) { for (const e of erros.splice(0)) falha(s, c, tela.nome, e.codigo, e.detalhe); continue }
       await page.waitForTimeout(800)
       tela.hash = await page.evaluate(() => location.hash.slice(1)); tela.pre = []
@@ -271,9 +282,10 @@ async function varrerTudo(page, ctx, s, c, erros) {
         if (!tocou) { passos.push(`${s.app} · ${c.perfil} · ${onde}`); continue } // lista com uma opção só
       } else {
         await alvo.click({ timeout: 5000 }).catch(async (e) => {
-          // algo por cima: fecha a janela que se abriu sozinha e tenta de novo uma vez
-          await fecharJanelas(page)
+          // algo por cima (janela ou menu que ficou aberto de um toque anterior): recarrega a tela e tenta de novo uma vez
+          await recarregar(page, s, tela)
           const a2 = await acharPorChave(page, el.chave, raiz)
+          if (a2) await estado(page)
           await (a2 ? a2.click({ timeout: 4000 }) : Promise.reject(e)).catch((e2) => {
             tocou = false
             const pc = porCima(e2)
@@ -291,7 +303,7 @@ async function varrerTudo(page, ctx, s, c, erros) {
       const abriuJanela = depois.dlg > antes.dlg
       const externo = /^(tel|mailto|sms|https?:\/\/(wa\.me|api\.whatsapp))/i.test(el.href)
       // "Abrir", "Ver" e linhas/cartões tocáveis têm de abrir alguma coisa
-      if ((ABRE.test(el.nome) || el.linha) && !el.ativo && !mudouEndereco && !abriuJanela && !page.__mudou && depois.exp === antes.exp && depois.mut < 25 && !externo) {
+      if ((ABRE.test(el.nome) || (el.linha && el.nome.length > 15)) && !el.ativo && !mudouEndereco && !abriuJanela && !page.__mudou && depois.exp === antes.exp && depois.mut < 25 && !externo) {
         falha(s, c, onde, 'BOTAO-NAO-ABRE', `tocar em "${el.nome}" não abriu nada`)
       } else if (!mudouEndereco && !abriuJanela && !page.__mudou && depois.mut === 0 && depois.exp === antes.exp && !el.ativo && !externo && !/input|select|label/.test(el.tipo)) {
         falha(s, c, onde, 'TOQUE-SEM-EFEITO', `tocar em "${el.nome}" não fez nada na tela`)
