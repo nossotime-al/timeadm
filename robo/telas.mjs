@@ -59,6 +59,18 @@ async function abrir(browser) {
     const t = m.text()
     if (/permission[_ ]denied/i.test(t)) erros.push({ codigo: 'PERMISSAO-NEGADA', detalhe: limpar(t) })
     else if (m.type() === 'error' && /firebase|auth\//i.test(t)) erros.push({ codigo: 'ERRO-FIREBASE', detalhe: limpar(t) })
+    // 11/12: qualquer outro erro no console também conta (menos recurso de terceiros que o navegador já avisa à parte)
+    else if (m.type() === 'error' && !/Failed to load resource|favicon/i.test(t)) erros.push({ codigo: 'ERRO-CONSOLE', detalhe: limpar(t) })
+  })
+  // 11/12: pedido ao próprio site ou ao servidor do app que volta com erro (página, arquivo, função)
+  const nosso = /nossotime\.site|timeadm\.site|timeemcampo\.site|cloudfunctions\.net|run\.app|firebaseio\.com|firebasestorage/
+  page.on('response', (r) => {
+    const u = r.url()
+    if (r.status() >= 400 && nosso.test(u) && !/favicon|\.map$/.test(u)) erros.push({ codigo: `HTTP-${r.status()}`, detalhe: limpar(u.replace(/[?#].*$/, '')) })
+  })
+  page.on('requestfailed', (q) => {
+    const u = q.url(); const e = q.failure()?.errorText || ''
+    if (nosso.test(u) && !/ERR_ABORTED|cancel/i.test(e)) erros.push({ codigo: 'PEDIDO-FALHOU', detalhe: limpar(`${u.replace(/[?#].*$/, '')} ${e}`) })
   })
   return { ctx, page, erros }
 }
