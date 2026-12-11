@@ -238,6 +238,9 @@ async function varrerTudo(page, ctx, s, c, erros) {
   const fila = [{ hash: inicio, pre: [], nome: 'Início' }]
   for (const a of [...new Set(abas)]) fila.push({ hash: inicio, pre: [{ chave: null, aba: a }], nome: a })
   if (s.sigla === 'OP') for (const t of TELAS_DEMO) fila.push({ hash: t, pre: [], nome: t })
+  // 11/12: no Google a varredura roda de 12 em 12 horas com tempo curto; a rodada da tarde começa pelo fim
+  // (ROBO_INVERTER=1), para as duas rodadas do dia somarem tudo, sem exceção.
+  if (process.env.ROBO_INVERTER === '1') fila.splice(1, fila.length - 1, ...fila.slice(1).reverse())
   const visitadas = new Set()
   const tocadosFixos = new Set() // cabeçalho e barras fixas: iguais em toda tela, toca uma vez por conta
   const fim = []
