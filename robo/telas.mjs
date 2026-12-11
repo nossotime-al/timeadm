@@ -50,7 +50,7 @@ async function conferirTela(page, s, c, tela, erros) {
   passos.push(`${s.app} · ${c.perfil} · ${tela}`)
 }
 
-async function rodar(browser, s, c) {
+async function abrir(browser) {
   const ctx = await browser.newContext({ viewport: CELULAR, isMobile: true, hasTouch: true, locale: 'pt-BR', serviceWorkers: 'block' })
   const page = await ctx.newPage()
   const erros = []
@@ -60,6 +60,32 @@ async function rodar(browser, s, c) {
     if (/permission[_ ]denied/i.test(t)) erros.push({ codigo: 'PERMISSAO-NEGADA', detalhe: limpar(t) })
     else if (m.type() === 'error' && /firebase|auth\//i.test(t)) erros.push({ codigo: 'ERRO-FIREBASE', detalhe: limpar(t) })
   })
+  return { ctx, page, erros }
+}
+
+/* 11/12: o Time em Campo tem o modo demonstração (?demo): dados de exemplo guardados só no próprio navegador do robô,
+   nada vai para o servidor e nenhum dado real aparece. Assim o robô passa tela por tela mesmo sem conta de teste. */
+const TELAS_DEMO = ['mesa', 'inicio', 'unidades', 'painel', 'roteiro', 'relatorios', 'chamados', 'escolas']
+async function rodarDemo(browser) {
+  const s = SITES.find((x) => x.sigla === 'OP')
+  const c = { perfil: 'Demonstração' }
+  const { ctx, page, erros } = await abrir(browser)
+  try {
+    await page.goto(new URL('?demo', s.url).href, { waitUntil: 'domcontentloaded', timeout: 45000 })
+    await page.waitForTimeout(3000)
+    for (const t of TELAS_DEMO) {
+      await page.evaluate((h) => { location.hash = h }, t)
+      await conferirTela(page, s, c, t, erros)
+    }
+  } catch (e) {
+    falha(s, c, 'Geral', 'ROBO-TRAVOU', limpar(e.message.split('\n')[0]))
+  } finally {
+    await ctx.close()
+  }
+}
+
+async function rodar(browser, s, c) {
+  const { ctx, page, erros } = await abrir(browser)
   try {
     const r = await page.goto(s.url, { waitUntil: 'domcontentloaded', timeout: 45000 })
     if (!r || r.status() >= 400) { falha(s, c, 'Entrada', 'SITE-FORA', `código ${r?.status() ?? 'sem resposta'}`); return }
@@ -113,6 +139,7 @@ async function rodar(browser, s, c) {
 
 const browser = await chromium.launch()
 for (const s of SITES) for (const c of CONTAS) await rodar(browser, s, c)
+await rodarDemo(browser)
 await browser.close()
 
 // uma linha por falha repetida (mesma tela e código) para o relatório ficar curto
