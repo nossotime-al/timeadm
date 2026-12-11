@@ -66,6 +66,26 @@ async function abrir(browser) {
 /* 11/12: o Time em Campo tem o modo demonstração (?demo): dados de exemplo guardados só no próprio navegador do robô,
    nada vai para o servidor e nenhum dado real aparece. Assim o robô passa tela por tela mesmo sem conta de teste. */
 const TELAS_DEMO = ['mesa', 'inicio', 'unidades', 'painel', 'roteiro', 'relatorios', 'chamados', 'escolas']
+/* 11/12: na demonstração o robô também toca em cada botão da tela (até 15), menos os que apagam, enviam ou saem.
+   Depois de cada toque confere se a tela quebrou ou deu erro, e volta para a mesma tela antes do próximo. */
+async function tocarBotoes(page, s, c, tela, erros) {
+  const nomes = await page.evaluate(() => [...document.querySelectorAll('main button, main a[href^="#"], [role="dialog"] button, body > div button')]
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('nav') && !e.disabled })
+    .map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim().split('\n')[0]).filter((t) => t && t.length < 60))
+  for (const nome of [...new Set(nomes)].filter((n) => !PROIBIDO.test(n) && !/baixar|pdf|imprimir|compartilh|whatsapp|ligar|e-mail/i.test(n)).slice(0, 15)) {
+    const b = page.getByRole('button', { name: nome, exact: true }).or(page.getByRole('link', { name: nome, exact: true })).first()
+    if (!(await b.isVisible().catch(() => false))) continue
+    await b.click({ timeout: 5000 }).catch(() => undefined)
+    await page.waitForTimeout(900)
+    if (await page.getByText('A tela não abriu direito').count().catch(() => 0)) falha(s, c, `${tela} › ${nome}`, 'TELA-QUEBROU', 'a tela caiu na proteção depois do toque')
+    for (const e of erros.splice(0)) falha(s, c, `${tela} › ${nome}`, e.codigo, e.detalhe)
+    passos.push(`${s.app} · ${c.perfil} · ${tela} › ${nome}`)
+    await page.keyboard.press('Escape').catch(() => undefined)
+    await page.evaluate((h) => { if (location.hash.slice(1) !== h) location.hash = h }, tela)
+    await page.waitForTimeout(400)
+  }
+}
+
 async function rodarDemo(browser) {
   const s = SITES.find((x) => x.sigla === 'OP')
   const c = { perfil: 'Demonstração' }
@@ -76,6 +96,7 @@ async function rodarDemo(browser) {
     for (const t of TELAS_DEMO) {
       await page.evaluate((h) => { location.hash = h }, t)
       await conferirTela(page, s, c, t, erros)
+      await tocarBotoes(page, s, c, t, erros)
     }
   } catch (e) {
     falha(s, c, 'Geral', 'ROBO-TRAVOU', limpar(e.message.split('\n')[0]))
