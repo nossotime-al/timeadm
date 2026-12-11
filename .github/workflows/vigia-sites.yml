@@ -1,5 +1,7 @@
 # Dono 11/12: robôs somam no máximo 1.800 minutos de GitHub Actions por mês (pensando nos repositórios privados).
 # Robô de plantão: a cada 4 horas confere se os 3 sites estão no ar (e o redirecionamento do timefiscaliza.site e do timeoperacao.site).
+# REGRA DO DONO (11/12): "tudo, sem exceção" (ver robo/REGRAS.md). Além da página de entrada, confere um por um
+# todo arquivo que cada site carrega (scripts, estilos, ícones, manifesto): se um só não abrir, avisa.
 # Se algum cair, a execução falha e o GitHub manda e-mail para o dono.
 name: Vigia dos sites
 on:
@@ -26,6 +28,18 @@ jobs:
               if [ "$cod" = 200 ] && grep -q 'id="root"' /tmp/p.html; then echo "::warning::⚠️ $url no ar só sem cadeado (HTTPS)"; continue; fi
             fi
             if [ $ok = 1 ]; then echo "✅ $url no ar"; else echo "::error::❌ $url fora do ar (código $cod)"; falhou=1; fi
+          done
+          # tudo, sem exceção: cada arquivo que a página de entrada de cada site pede tem de abrir
+          for url in https://timeemcampo.site/ https://nossotime.site/ https://timeadm.site/; do
+            curl -sL --max-time 30 "$url" -o /tmp/p.html || continue
+            arqs=$(grep -oE '(src|href)="[^"#]+"' /tmp/p.html | sed -E 's/^(src|href)="//; s/"$//' | grep -vE '^(https?:)?//|^(mailto|tel|data):' | sort -u)
+            n=0; ruins=""
+            for a in $arqs; do
+              case "$a" in /*) alvo="${url%/}$a";; *) alvo="${url}${a#./}";; esac
+              cod=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 30 "$alvo" || echo 000)
+              n=$((n+1)); [ "$cod" = 200 ] || ruins="$ruins $a($cod)"
+            done
+            if [ -n "$ruins" ]; then echo "::error::❌ $url: arquivos que não abrem:$ruins"; falhou=1; else echo "✅ $url: $n arquivos da página abrem"; fi
           done
           dest=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 30 http://timefiscaliza.site/ || true)
           case "$dest" in *timeoperacao.site*|*timeemcampo.site*) echo "✅ timefiscaliza.site redireciona";; *) echo "::warning::timefiscaliza.site não redirecionou (foi para: $dest)";; esac
