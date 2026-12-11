@@ -234,7 +234,7 @@ async function varrerTudo(page, ctx, s, c, erros) {
   const inicio = await page.evaluate(() => location.hash.slice(1))
   // telas de partida: a tela inicial, as abas da barra de baixo e (Time em Campo) as telas conhecidas
   const abas = await page.evaluate(() => [...document.querySelectorAll('nav button, nav a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top > innerHeight - 160 })
-    .map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim().split('\n').pop()).filter(Boolean))
+    .map((e) => (e.getAttribute('aria-label') || (e.innerText || '').split('\n').map((x) => x.trim()).filter((x) => x && !/^\d+\+?$/.test(x)).pop() || '').trim()).filter(Boolean))
   const fila = [{ hash: inicio, pre: [], nome: 'Início' }]
   for (const a of [...new Set(abas)]) fila.push({ hash: inicio, pre: [{ chave: null, aba: a }], nome: a })
   if (s.sigla === 'OP') for (const t of TELAS_DEMO) fila.push({ hash: t, pre: [], nome: t })
@@ -247,7 +247,7 @@ async function varrerTudo(page, ctx, s, c, erros) {
     // abas da barra: entra tocando na aba e guarda o endereço que ela abriu
     if (tela.pre[0]?.aba) {
       await irTela(page, s, { hash: inicio, pre: [] })
-      const b = page.locator('nav').getByRole('button', { name: tela.pre[0].aba, exact: true }).or(page.locator('nav').getByRole('link', { name: tela.pre[0].aba, exact: true })).first()
+      const b = page.locator('nav button, nav a').filter({ hasText: tela.pre[0].aba }).first()
       await fecharJanelas(page)
       let ok = await b.click({ timeout: 6000 }).then(() => true).catch(() => false)
       if (!ok) {
