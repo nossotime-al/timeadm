@@ -1,6 +1,7 @@
 // Robô de telas (a cada 5 minutos desde 11/12): entra nos 3 sites com as contas de teste (e-mail e senha normais, nada de atalho),
 // passa pelas telas principais na largura de celular e anota cada falha com a tela e um código.
-// Só lê: clica apenas nas abas da barra de navegação. Nunca abre cliente, nunca grava, nunca apaga.
+// Sem ROBO_TUDO: só lê (abas da barra e, no Time em Campo, botões que não gravam).
+// Com ROBO_TUDO=1 (só no cliente de teste do robô, robo-completo.yml): TOCA EM TUDO, sem exceção. Regra do dono, ver robo/REGRAS.md.
 // As senhas vêm dos segredos do GitHub (ROBO_ADM_*, ROBO_SERV_*); nada de senha no código.
 import { chromium } from 'playwright'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -21,6 +22,17 @@ const CELULAR = { width: 393, height: 852 } // iPhone 16
 const PEQUENO = 320
 // abas que o robô nunca toca
 const PROIBIDO = /sair|mais|apagar|excluir|lixeira|novo|convidar|gerar|enviar|tela cheia/i
+
+// REGRA DO DONO (11/12): "tocar em tudo, sem exceção". Só vale no cliente de teste do robô (dados de mentira).
+const TUDO = process.env.ROBO_TUDO === '1'
+// minutos por conta e por site, para a rodada caber nos 1.800 minutos do mês; o que sobrar entra no relatório
+const MAX_MS = Number(process.env.ROBO_TUDO_MIN || 12) * 60e3
+const MAX_TELAS = 60
+// o que encerra a sessão fica para o fim da conta (toca também, mas por último)
+const FIM = /^sair$|sair da conta|encerrar sess|desconectar|excluir (minha )?conta|apagar (minha )?conta/i
+// botões que têm de abrir alguma coisa (folha, janela ou outra tela)
+const ABRE = /^(abrir|ver|ver mais|ver detalhes|detalhes|ver tudo|ver todos|ver todas|abrir o item|abrir a reunião)$/i
+const naoTocou = []
 
 const falhas = []
 const passos = []
@@ -52,9 +64,13 @@ async function conferirTela(page, s, c, tela, erros) {
 }
 
 async function abrir(browser) {
-  const ctx = await browser.newContext({ viewport: CELULAR, isMobile: true, hasTouch: true, locale: 'pt-BR', serviceWorkers: 'block' })
+  const ctx = await browser.newContext({ viewport: CELULAR, isMobile: true, hasTouch: true, locale: 'pt-BR', serviceWorkers: 'block', acceptDownloads: true })
   const page = await ctx.newPage()
   const erros = []
+  // "Tem certeza?" do navegador: no cliente de teste o robô confirma (tocar em tudo); fora dele, recusa
+  page.on('dialog', (d) => { page.__mudou = true; void (TUDO ? d.accept() : d.dismiss()).catch(() => undefined) })
+  page.on('download', () => { page.__mudou = true })
+  ctx.on('page', (p) => { if (p !== page) { page.__mudou = true; void p.close().catch(() => undefined) } })
   page.on('pageerror', (e) => erros.push({ codigo: 'ERRO-JS', detalhe: limpar(e.message) }))
   page.on('console', (m) => {
     const t = m.text()
@@ -114,6 +130,191 @@ async function fecharJanelas(page) {
 // o que está por cima de um botão que não deixa tocar (vem nas linhas de baixo do erro do Playwright)
 const porCima = (e) => (e.message.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/) || [''])[0].replace(/ (from .*)?intercepts pointer events/, '').slice(0, 120)
 
+/* ===================== TOCAR EM TUDO (regra do dono, 11/12) =====================
+   O robô acha sozinho, em cada tela, tudo o que dá para tocar (botão, link, aba, cartão, menu, ícone, caixa de marcar,
+   lista de escolha) e toca em um por um, sem lista fixa: tela ou botão novo entra sozinho na próxima rodada.
+   Quando o toque abre outra tela, uma janela ou uma aba, o robô vai até lá e toca em tudo de lá também.
+   Depois de cada toque confere: erro no app, tela que quebrou, botão "Abrir/Ver" que não abriu nada,
+   toque que não fez nada, e o que não conseguiu tocar (vai para o relatório e para o WhatsApp do dono).
+   Só roda no cliente de teste do robô: lá tudo é dado de mentira e a cada rodada o cliente é refeito. */
+const SEL_TOCAVEL = 'button, a[href], [role="button"], [role="tab"], [role="menuitem"], [role="link"], [role="switch"], [role="checkbox"], [role="radio"], [role="option"], summary, label[for], input[type="checkbox"], input[type="radio"], select, [onclick], [tabindex="0"]'
+
+// tela pelo endereço, sem os números de cada item (#item/abc e #item/xyz são a mesma tela)
+const padrao = (h) => String(h || '').replace(/\/[^/]{12,}/g, '/:id').replace(/\/\d+/g, '/:n')
+
+async function listarTocaveis(page, raiz) {
+  return page.evaluate(({ sel, raiz }) => {
+    const base = raiz ? [...document.querySelectorAll(raiz)].filter((e) => e.getBoundingClientRect().width > 0).pop() : document.body
+    if (!base) return []
+    const h = innerHeight
+    const vis = (e) => { const r = e.getBoundingClientRect(); const st = getComputedStyle(e); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.pointerEvents !== 'none' }
+    const fixo = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) { const p = getComputedStyle(x).position; if (p === 'fixed' || p === 'sticky') return !x.matches('[role="dialog"], [aria-modal="true"]') } return false }
+    const vistos = new Map()
+    const out = []
+    for (const e of base.querySelectorAll(sel)) {
+      if (!vis(e) || e.disabled || e.closest('[aria-disabled="true"], [inert]')) continue
+      // o que está dentro de outro tocável e não tem nome próprio é o mesmo toque
+      if (e.matches('[tabindex="0"]:not(button):not(a):not([role])') && e.querySelector('button, a[href]')) continue
+      const r = e.getBoundingClientRect()
+      if (e.closest('nav') && r.top > h - 160) continue // abas da barra de baixo: o robô passa por elas como telas
+      const nome = (e.getAttribute('aria-label') || e.innerText || e.getAttribute('title') || e.getAttribute('placeholder') || e.value || e.getAttribute('name') || e.tagName).trim().split('\n')[0].replace(/\s+/g, ' ').slice(0, 50)
+      const tipo = e.tagName.toLowerCase() + (e.getAttribute('role') ? ':' + e.getAttribute('role') : '') + (e.type && e.tagName === 'INPUT' ? ':' + e.type : '')
+      const base2 = `${tipo}|${nome}`
+      const n = (vistos.get(base2) || 0) + 1; vistos.set(base2, n)
+      out.push({ chave: `${base2}|${n}`, nome, tipo, href: e.getAttribute('href') || '', ativo: e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-current') === 'page', fixo: fixo(e), linha: !['BUTTON', 'A', 'INPUT', 'SELECT', 'LABEL', 'SUMMARY'].includes(e.tagName) })
+    }
+    return out
+  }, { sel: SEL_TOCAVEL, raiz })
+}
+
+async function acharPorChave(page, chave, raiz) {
+  const i = await page.evaluate(({ sel, chave, raiz }) => {
+    const base = raiz ? [...document.querySelectorAll(raiz)].filter((e) => e.getBoundingClientRect().width > 0).pop() : document.body
+    if (!base) return -1
+    document.querySelectorAll('[data-robo]').forEach((e) => e.removeAttribute('data-robo'))
+    const vistos = new Map()
+    for (const e of base.querySelectorAll(sel)) {
+      const r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) continue
+      if (e.matches('[tabindex="0"]:not(button):not(a):not([role])') && e.querySelector('button, a[href]')) continue
+      const nome = (e.getAttribute('aria-label') || e.innerText || e.getAttribute('title') || e.getAttribute('placeholder') || e.value || e.getAttribute('name') || e.tagName).trim().split('\n')[0].replace(/\s+/g, ' ').slice(0, 50)
+      const tipo = e.tagName.toLowerCase() + (e.getAttribute('role') ? ':' + e.getAttribute('role') : '') + (e.type && e.tagName === 'INPUT' ? ':' + e.type : '')
+      const b = `${tipo}|${nome}`; const n = (vistos.get(b) || 0) + 1; vistos.set(b, n)
+      if (`${b}|${n}` === chave) { e.setAttribute('data-robo', '1'); return 1 }
+    }
+    return -1
+  }, { sel: SEL_TOCAVEL, chave, raiz })
+  return i > 0 ? page.locator('[data-robo="1"]').first() : null
+}
+
+async function irTela(page, s, tela) {
+  await page.keyboard.press('Escape').catch(() => undefined)
+  await page.keyboard.press('Escape').catch(() => undefined)
+  if (new URL(page.url()).origin !== new URL(s.url).origin) {
+    await page.goto(new URL(s.url).origin + '/' + new URL(s.url).search + (tela.hash ? '#' + tela.hash : ''), { waitUntil: 'domcontentloaded' }).catch(() => undefined)
+    await page.waitForTimeout(2500)
+  }
+  await page.evaluate((h) => { if (location.hash.slice(1) !== h) location.hash = h }, tela.hash)
+  await page.waitForTimeout(500)
+  await fecharJanelas(page)
+  for (const k of tela.pre) {
+    const el = await acharPorChave(page, k.chave, k.raiz)
+    if (!el) return false
+    await el.click({ timeout: 4000 }).catch(() => undefined)
+    await page.waitForTimeout(600)
+  }
+  return true
+}
+
+async function estado(page) {
+  return page.evaluate(() => {
+    if (!window.__roboObs) { window.__roboMut = 0; window.__roboObs = new MutationObserver((l) => { window.__roboMut += l.length }); window.__roboObs.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }) }
+    const dlg = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter((e) => e.getBoundingClientRect().width > 0).length
+    const exp = [...document.querySelectorAll('[aria-expanded="true"], [aria-selected="true"], details[open]')].length
+    window.__roboMut = 0
+    return { hash: location.hash.slice(1), url: location.href, dlg, exp }
+  })
+}
+async function mudancas(page) {
+  return page.evaluate(() => ({
+    hash: location.hash.slice(1), url: location.href, mut: window.__roboMut || 0,
+    dlg: [...document.querySelectorAll('[role="dialog"], [aria-modal="true"]')].filter((e) => e.getBoundingClientRect().width > 0).length,
+    exp: [...document.querySelectorAll('[aria-expanded="true"], [aria-selected="true"], details[open]')].length,
+  })).catch(() => null)
+}
+
+async function varrerTudo(page, ctx, s, c, erros) {
+  const t0 = Date.now()
+  const inicio = await page.evaluate(() => location.hash.slice(1))
+  // telas de partida: a tela inicial, as abas da barra de baixo e (Time em Campo) as telas conhecidas
+  const abas = await page.evaluate(() => [...document.querySelectorAll('nav button, nav a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.top > innerHeight - 160 })
+    .map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim().split('\n').pop()).filter(Boolean))
+  const fila = [{ hash: inicio, pre: [], nome: 'Início' }]
+  for (const a of [...new Set(abas)]) fila.push({ hash: inicio, pre: [{ chave: null, aba: a }], nome: a })
+  if (s.sigla === 'OP') for (const t of TELAS_DEMO) fila.push({ hash: t, pre: [], nome: t })
+  const visitadas = new Set()
+  const tocadosFixos = new Set() // cabeçalho e barras fixas: iguais em toda tela, toca uma vez por conta
+  const fim = []
+  while (fila.length) {
+    const tela = fila.shift()
+    if (Date.now() - t0 > MAX_MS || visitadas.size >= MAX_TELAS) { naoTocou.push(`${s.app} · ${c.perfil} · ${tela.nome}: tela não visitada (tempo da rodada acabou)`); continue }
+    // abas da barra: entra tocando na aba e guarda o endereço que ela abriu
+    if (tela.pre[0]?.aba) {
+      await irTela(page, s, { hash: inicio, pre: [] })
+      const b = page.locator('nav').getByRole('button', { name: tela.pre[0].aba, exact: true }).or(page.locator('nav').getByRole('link', { name: tela.pre[0].aba, exact: true })).first()
+      await fecharJanelas(page)
+      const ok = await b.click({ timeout: 8000 }).then(() => true).catch((e) => { erros.push({ codigo: 'ABA-NAO-ABRE', detalhe: limpar(porCima(e) ? 'coberto por ' + porCima(e) : e.message.split('\n')[0]) }); return false })
+      if (!ok) { for (const e of erros.splice(0)) falha(s, c, tela.nome, e.codigo, e.detalhe); continue }
+      await page.waitForTimeout(800)
+      tela.hash = await page.evaluate(() => location.hash.slice(1)); tela.pre = []
+    }
+    const id = `${padrao(tela.hash)}>${tela.pre.map((p) => p.chave).join('>')}`
+    if (visitadas.has(id)) continue
+    visitadas.add(id)
+    if (!(await irTela(page, s, tela))) { naoTocou.push(`${s.app} · ${c.perfil} · ${tela.nome}: não deu para voltar a esta janela`); continue }
+    if (!tela.pre.length) await conferirTela(page, s, c, tela.nome, erros)
+    const raiz = tela.pre.length ? tela.pre[tela.pre.length - 1].raiz2 : undefined
+    const lista = await listarTocaveis(page, raiz)
+    for (const el of lista) {
+      if (Date.now() - t0 > MAX_MS) { naoTocou.push(`${s.app} · ${c.perfil} · ${tela.nome} › ${el.nome}: o tempo da rodada acabou`); continue }
+      if (el.fixo && !raiz) { if (tocadosFixos.has(el.chave)) continue; tocadosFixos.add(el.chave) }
+      if (FIM.test(el.nome)) { fim.push({ tela, el }); continue }
+      const onde = `${tela.nome} › ${el.nome}`
+      if (!(await irTela(page, s, tela))) { naoTocou.push(`${s.app} · ${c.perfil} · ${onde}: não deu para voltar à tela`); continue }
+      const alvo = await acharPorChave(page, el.chave, raiz)
+      if (!alvo) { naoTocou.push(`${s.app} · ${c.perfil} · ${onde}: sumiu da tela antes do toque`); continue }
+      const antes = await estado(page)
+      page.__mudou = false
+      let tocou = true
+      if (el.tipo.startsWith('select')) {
+        const op = await alvo.evaluate((e) => [...e.options].map((o) => o.value).find((v) => v !== e.value) ?? null).catch(() => null)
+        if (op != null) await alvo.selectOption(op, { timeout: 4000 }).catch(() => { tocou = false }); else tocou = false
+        if (!tocou) { passos.push(`${s.app} · ${c.perfil} · ${onde}`); continue } // lista com uma opção só
+      } else {
+        await alvo.click({ timeout: 5000 }).catch(async (e) => {
+          // algo por cima: fecha a janela que se abriu sozinha e tenta de novo uma vez
+          await fecharJanelas(page)
+          const a2 = await acharPorChave(page, el.chave, raiz)
+          await (a2 ? a2.click({ timeout: 4000 }) : Promise.reject(e)).catch((e2) => {
+            tocou = false
+            const pc = porCima(e2)
+            falha(s, c, onde, 'NAO-DA-PARA-TOCAR', pc ? 'coberto por ' + pc : limpar(e2.message.split('\n')[0]))
+          })
+        })
+      }
+      await page.waitForTimeout(900)
+      const depois = await mudancas(page)
+      if (await page.getByText('A tela não abriu direito').count().catch(() => 0)) falha(s, c, onde, 'TELA-QUEBROU', 'a tela caiu na proteção depois do toque')
+      for (const e of erros.splice(0)) falha(s, c, onde, e.codigo, e.detalhe)
+      passos.push(`${s.app} · ${c.perfil} · ${onde}`)
+      if (!tocou || !depois) continue
+      const mudouEndereco = depois.hash !== antes.hash || depois.url !== antes.url
+      const abriuJanela = depois.dlg > antes.dlg
+      const externo = /^(tel|mailto|sms|https?:\/\/(wa\.me|api\.whatsapp))/i.test(el.href)
+      // "Abrir", "Ver" e linhas/cartões tocáveis têm de abrir alguma coisa
+      if ((ABRE.test(el.nome) || el.linha) && !el.ativo && !mudouEndereco && !abriuJanela && !page.__mudou && depois.exp === antes.exp && depois.mut < 25 && !externo) {
+        falha(s, c, onde, 'BOTAO-NAO-ABRE', `tocar em "${el.nome}" não abriu nada`)
+      } else if (!mudouEndereco && !abriuJanela && !page.__mudou && depois.mut === 0 && depois.exp === antes.exp && !el.ativo && !externo && !/input|select|label/.test(el.tipo)) {
+        falha(s, c, onde, 'TOQUE-SEM-EFEITO', `tocar em "${el.nome}" não fez nada na tela`)
+      }
+      // tela nova ou janela nova: entra na fila para tocar em tudo de lá também
+      if (mudouEndereco && new URL(depois.url).origin === new URL(s.url).origin) fila.push({ hash: depois.hash, pre: [], nome: `${tela.nome} › ${el.nome}` })
+      else if (abriuJanela && tela.pre.length < 2) fila.push({ hash: tela.hash, pre: [...tela.pre, { chave: el.chave, raiz, raiz2: '[role="dialog"], [aria-modal="true"]' }], nome: `${tela.nome} › ${el.nome}` })
+    }
+  }
+  // por último, o que encerra a sessão (Sair etc.)
+  for (const { tela, el } of fim) {
+    const onde = `${tela.nome} › ${el.nome}`
+    if (!(await irTela(page, s, tela))) continue
+    const alvo = await acharPorChave(page, el.chave, tela.pre.length ? tela.pre[tela.pre.length - 1].raiz2 : undefined)
+    if (!alvo) { naoTocou.push(`${s.app} · ${c.perfil} · ${onde}: sumiu da tela antes do toque`); continue }
+    await alvo.click({ timeout: 5000 }).catch((e) => falha(s, c, onde, 'NAO-DA-PARA-TOCAR', limpar(e.message.split('\n')[0])))
+    await page.waitForTimeout(1500)
+    for (const e of erros.splice(0)) falha(s, c, onde, e.codigo, e.detalhe)
+    passos.push(`${s.app} · ${c.perfil} · ${onde}`)
+    break // depois de sair, não há mais sessão
+  }
+}
+
 async function rodarDemo(browser) {
   const s = SITES.find((x) => x.sigla === 'OP')
   const c = { perfil: 'Demonstração' }
@@ -167,6 +368,7 @@ async function rodar(browser, s, c) {
     }
     await fecharJanelas(page)
     await conferirTela(page, s, c, 'Início', erros)
+    if (TUDO) { await varrerTudo(page, ctx, s, c, erros); return }
     // Time em Campo: com a conta de teste, passa pelas mesmas telas da demonstração, agora com login
     if (s.sigla === 'OP') {
       for (const t of TELAS_DEMO) {
@@ -217,12 +419,13 @@ const ARQ = process.env.ROBO_CONHECIDAS || ''
 const conhecidas = new Set(ARQ && existsSync(ARQ) ? JSON.parse(readFileSync(ARQ, 'utf8')) : [])
 const novas = unicas.filter((f) => !conhecidas.has(chave(f)))
 if (ARQ) writeFileSync(ARQ, JSON.stringify(unicas.map(chave)))
-const resultado = { quando: new Date().toISOString(), telas_conferidas: passos.length, falhas: unicas, novas, puladas }
+const resultado = { quando: new Date().toISOString(), telas_conferidas: passos.length, falhas: unicas, novas, puladas, nao_tocou: naoTocou }
 writeFileSync('resultado.json', JSON.stringify(resultado, null, 2))
 const linhas = [
   '## Robô de telas', '',
   `Telas conferidas: ${passos.length}. Falhas: ${unicas.length} (novas desde a rodada anterior: ${novas.length}).`, '',
   ...(unicas.length ? ['| App | Perfil | Tela | Código | Detalhe |', '|---|---|---|---|---|', ...unicas.map((f) => `| ${f.app} | ${f.perfil} | ${f.tela} | ${f.codigo} | ${f.detalhe.replace(/\|/g, '/')} |`)] : ['Tudo certo.']),
+  ...(naoTocou.length ? ['', `Não deu para tocar (${naoTocou.length}): ${naoTocou.slice(0, 40).join('; ')}${naoTocou.length > 40 ? '…' : ''}`] : []),
   ...(puladas.length ? ['', `Puladas (conta de teste sem acesso, sem senha ou com a senha errada no GitHub; não contam como falha): ${[...new Set(puladas.map((f) => `${f.app} · ${f.perfil}`))].join('; ')}.`] : []),
   '', '<details><summary>Telas conferidas</summary>', '', ...passos.map((p) => `- ${p}`), '', '</details>',
 ]
