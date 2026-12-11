@@ -1,8 +1,9 @@
-# Robô de plantão: a cada 30 minutos confere se os 3 sites estão no ar (e o redirecionamento do timefiscaliza.site e do timeoperacao.site).
+# Dono 11/12: robôs somam no máximo 1.800 minutos de GitHub Actions por mês (pensando nos repositórios privados).
+# Robô de plantão: a cada 4 horas confere se os 3 sites estão no ar (e o redirecionamento do timefiscaliza.site e do timeoperacao.site).
 # Se algum cair, a execução falha e o GitHub manda e-mail para o dono.
 name: Vigia dos sites
 on:
-  schedule: [{ cron: '*/30 * * * *' }]
+  schedule: [{ cron: '0 */4 * * *' }]
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
