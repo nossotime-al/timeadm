@@ -85,7 +85,9 @@ async function tocarBotoes(page, s, c, tela, erros) {
   const nomes = await page.evaluate(() => [...document.querySelectorAll('main button, main a[href^="#"], [role="dialog"] button, body > div button')]
     .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.closest('nav') && !e.disabled })
     .map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim().split('\n')[0]).filter((t) => t && t.length < 60))
-  for (const nome of [...new Set(nomes)].filter((n) => !PROIBIDO.test(n) && !/baixar|pdf|imprimir|compartilh|whatsapp|ligar|e-mail/i.test(n)).slice(0, 15)) {
+  // com login (não na demonstração), nada que grave: só toca no que abre, mostra ou volta
+  const grava = c.perfil === 'Demonstração' ? /$^/ : /salvar|conclu|finaliz|aprov|resolv|inici|confirm|aceit|recus|rejeit|ativ|ci[eê]ncia|^sim$|cancel|marcar|registr|assin|public|atribu|encaminh|repass|reabr|cobr|vincul|mover|trocar|alterar|editar|redefin|senha|bloque|suspend/i
+  for (const nome of [...new Set(nomes)].filter((n) => !PROIBIDO.test(n) && !grava.test(n) && !/baixar|pdf|imprimir|compartilh|whatsapp|ligar|e-mail/i.test(n)).slice(0, 15)) {
     const b = page.getByRole('button', { name: nome, exact: true }).or(page.getByRole('link', { name: nome, exact: true })).first()
     if (!(await b.isVisible().catch(() => false))) continue
     await b.click({ timeout: 5000 }).catch(() => undefined)
@@ -98,6 +100,19 @@ async function tocarBotoes(page, s, c, tela, erros) {
     await page.waitForTimeout(400)
   }
 }
+
+// Janelas que o app abre de propósito por cima da tela (ex.: "comandos novos para você" com "Depois"):
+// o robô fecha pelo botão que só adia, como uma pessoa faria, e nunca pelo que grava algo.
+async function fecharJanelas(page) {
+  for (let i = 0; i < 3; i++) {
+    const b = page.locator('[role="dialog"]:visible, [aria-modal="true"]:visible').getByRole('button', { name: /^(depois|agora não|agora nao|fechar|entendi|×|✕)$/i }).first()
+    if (!(await b.isVisible().catch(() => false))) return
+    await b.click({ timeout: 4000 }).catch(() => undefined)
+    await page.waitForTimeout(600)
+  }
+}
+// o que está por cima de um botão que não deixa tocar (vem nas linhas de baixo do erro do Playwright)
+const porCima = (e) => (e.message.match(/<[^>]+> (?:from <[^>]+> subtree )?intercepts pointer events/) || [''])[0].replace(/ (from .*)?intercepts pointer events/, '').slice(0, 120)
 
 async function rodarDemo(browser) {
   const s = SITES.find((x) => x.sigla === 'OP')
@@ -150,7 +165,17 @@ async function rodar(browser, s, c) {
       falha(s, c, 'Início', 'SEM-ACESSO', depois.match(/[^.]*(sem acesso|não tem acesso|nao tem acesso|acesso negado|não está liberad)[^.]*/i)?.[0] ?? '')
       return
     }
+    await fecharJanelas(page)
     await conferirTela(page, s, c, 'Início', erros)
+    // Time em Campo: com a conta de teste, passa pelas mesmas telas da demonstração, agora com login
+    if (s.sigla === 'OP') {
+      for (const t of TELAS_DEMO) {
+        await page.evaluate((h) => { location.hash = h }, t)
+        await fecharJanelas(page)
+        await conferirTela(page, s, c, t, erros)
+        await tocarBotoes(page, s, c, t, erros)
+      }
+    }
     // abas da barra de baixo (celular)
     const abas = await page.evaluate(() => {
       const h = innerHeight
@@ -161,7 +186,8 @@ async function rodar(browser, s, c) {
     for (const nome of [...new Set(abas)].filter((n) => !PROIBIDO.test(n)).slice(0, 6)) {
       const botao = page.locator('nav').getByRole('button', { name: nome, exact: true }).or(page.locator('nav').getByRole('link', { name: nome, exact: true })).first()
       if (!(await botao.isVisible().catch(() => false))) continue
-      await botao.click({ timeout: 8000 }).catch((e) => erros.push({ codigo: 'ABA-NAO-ABRE', detalhe: limpar(e.message.split('\n')[0]) }))
+      await fecharJanelas(page)
+      await botao.click({ timeout: 8000 }).catch((e) => erros.push({ codigo: 'ABA-NAO-ABRE', detalhe: limpar(porCima(e) ? 'coberto por ' + porCima(e) : e.message.split('\n')[0]) }))
       await conferirTela(page, s, c, nome, erros)
     }
   } catch (e) {
