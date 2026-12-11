@@ -283,6 +283,9 @@ async function varrerTudo(page, ctx, s, c, erros) {
       const alvo = await acharPorChave(page, el.chave, raiz)
       if (!alvo) { naoTocou.push(`${s.app} · ${c.perfil} · ${onde}: sumiu da tela antes do toque`); continue }
       const antes = await estado(page)
+      // 11/12: "Entrar" ou "Enviar link" com o formulário vazio: o navegador pede o campo obrigatório num balão
+      // que não muda a tela. Isso é o certo, não é toque sem efeito.
+      const formVazio = await alvo.evaluate((b) => Boolean(b.form && b.type === 'submit' && !b.form.checkValidity())).catch(() => false)
       page.__mudou = false
       let tocou = true
       if (el.tipo.startsWith('select')) {
@@ -315,7 +318,7 @@ async function varrerTudo(page, ctx, s, c, erros) {
       // "Abrir", "Ver" e linhas/cartões tocáveis têm de abrir alguma coisa
       if ((ABRE.test(el.nome) || (el.linha && el.nome.length > 15)) && !el.ativo && !mudouEndereco && !abriuJanela && !page.__mudou && depois.exp === antes.exp && depois.mut < 25 && !externo) {
         falha(s, c, onde, 'BOTAO-NAO-ABRE', `tocar em "${el.nome}" não abriu nada`)
-      } else if (!mudouEndereco && !abriuJanela && !page.__mudou && depois.mut === 0 && depois.exp === antes.exp && !el.ativo && !externo && !/input|select|label/.test(el.tipo)) {
+      } else if (!mudouEndereco && !abriuJanela && !page.__mudou && depois.mut === 0 && depois.exp === antes.exp && !el.ativo && !externo && !formVazio && !/input|select|label/.test(el.tipo)) {
         falha(s, c, onde, 'TOQUE-SEM-EFEITO', `tocar em "${el.nome}" não fez nada na tela`)
       }
       // tela nova ou janela nova: entra na fila para tocar em tudo de lá também
