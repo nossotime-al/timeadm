@@ -9,7 +9,8 @@ const SITES = [
   { app: 'Nosso Time', sigla: 'NT', url: process.env.ROBO_URL_NT || 'https://nossotime.site/' },
   { app: 'Time ADM', sigla: 'ADM', url: process.env.ROBO_URL_ADM || 'https://timeadm.site/' },
   { app: 'Time em Campo', sigla: 'OP', url: process.env.ROBO_URL_OP || 'https://timeemcampo.site/' },
-]
+  // ROBO_SITES=NT,OP roda só esses (o cliente de teste do robô não entra no Time ADM, que mostra todos os clientes)
+].filter((s) => !process.env.ROBO_SITES || process.env.ROBO_SITES.split(',').includes(s.sigla))
 const CONTAS = [
   { perfil: 'ADM', email: process.env.ROBO_ADM_EMAIL, senha: process.env.ROBO_ADM_SENHA },
   { perfil: 'Servidor', email: process.env.ROBO_SERV_EMAIL, senha: process.env.ROBO_SERV_SENHA },
@@ -59,6 +60,18 @@ async function abrir(browser) {
     const t = m.text()
     if (/permission[_ ]denied/i.test(t)) erros.push({ codigo: 'PERMISSAO-NEGADA', detalhe: limpar(t) })
     else if (m.type() === 'error' && /firebase|auth\//i.test(t)) erros.push({ codigo: 'ERRO-FIREBASE', detalhe: limpar(t) })
+    // 11/12: qualquer outro erro no console também conta (menos recurso de terceiros que o navegador já avisa à parte)
+    else if (m.type() === 'error' && !/Failed to load resource|favicon/i.test(t)) erros.push({ codigo: 'ERRO-CONSOLE', detalhe: limpar(t) })
+  })
+  // 11/12: pedido ao próprio site ou ao servidor do app que volta com erro (página, arquivo, função)
+  const nosso = /nossotime\.site|timeadm\.site|timeemcampo\.site|cloudfunctions\.net|run\.app|firebaseio\.com|firebasestorage/
+  page.on('response', (r) => {
+    const u = r.url()
+    if (r.status() >= 400 && nosso.test(u) && !/favicon/.test(u) && !u.endsWith(".map")) erros.push({ codigo: `HTTP-${r.status()}`, detalhe: limpar(u.replace(/[?#].*$/, '')) })
+  })
+  page.on('requestfailed', (q) => {
+    const u = q.url(); const e = q.failure()?.errorText || ''
+    if (nosso.test(u) && !/ERR_ABORTED|cancel/i.test(e)) erros.push({ codigo: 'PEDIDO-FALHOU', detalhe: limpar(`${u.replace(/[?#].*$/, '')} ${e}`) })
   })
   return { ctx, page, erros }
 }
