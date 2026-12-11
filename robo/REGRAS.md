@@ -1,0 +1,39 @@
+# Regras do robô e dos vigias (memória permanente)
+
+Estas regras valem para toda rodada, toda tela, todo botão e todo vigia, inclusive o que for criado depois.
+
+## 1. Tocar em tudo, sem exceção (dono, 11/12)
+
+> "Ele tem que tocar em tudo cara, eu não quero perder tempo fazendo isso, mande ele tocar em tudo sem exceção! Em tudo! Em tudo."
+
+- O robô **acha sozinho** tudo o que dá para tocar em cada tela: botão, link, aba, cartão, linha da lista, menu, ícone,
+  caixa de marcar, lista de escolha. Não existe lista fixa: tela ou botão novo entra sozinho na próxima rodada.
+- Quando um toque abre outra tela, janela ou aba, o robô vai até lá e toca em tudo de lá também.
+- Toca até no que grava, conclui, apaga e sai (o que sai da conta fica para o fim).
+- Em cada toque confere: erro no app, tela que quebrou, "Abrir/Ver" ou cartão que não abriu nada,
+  toque que não fez nada, e o que **não conseguiu tocar**. Tudo isso vai para o WhatsApp do dono.
+- O relatório de cada rodada lista o que ficou sem tocar e por quê.
+
+## 2. Só no cliente de teste do robô
+
+- "Tocar em tudo" (ROBO_TUDO=1) só roda no cliente **Secretaria de Teste do Robô** (robo-teste), com contas e dados de mentira.
+- Nunca entra em cliente real (Prefeitura de Maceió ou qualquer outro). Sem ROBO_TUDO, o robô só lê.
+- O Time ADM fica fora do "tocar em tudo": lá o administrador vê e mexe em todos os clientes, inclusive os reais.
+- A cada rodada as tarefas fixas do robô são refeitas do zero (functions/robo-cliente-rodar.js no nossotime).
+
+## 3. Vigias: tudo, sem exceção
+
+- **Sentinela** (dentro dos 3 apps, src/…/sentinela.ts): anota todo erro de todo usuário, em toda tela: erro de programação,
+  ação que falhou, permissão negada, arquivo que não carregou, bloqueio da trava de segurança e erro escrito no console.
+- **Vigia dos sites** (.github/workflows/vigia-sites.yml): confere os 3 sites, os redirecionamentos, o DNS e,
+  um por um, todo arquivo que cada site carrega.
+- **Travas** (scripts/travas.mjs em cada app): cada erro corrigido ganha uma trava; se voltar, a publicação para.
+
+## 4. Sem mudar layout
+
+- Robô e vigias só acham e corrigem erro. Nada de layout muda sem o dono pedir.
+
+## 5. Limite de minutos
+
+- Robôs somam no máximo 1.800 minutos de GitHub Actions por mês. O tempo de cada rodada (ROBO_TUDO_MIN) e o horário
+  (robo-completo.yml) são ajustados para caber; o que não couber aparece no relatório como "não deu para tocar".
