@@ -46,3 +46,11 @@ Estas regras valem para toda rodada, toda tela, todo botão e todo vigia, inclus
   varredura completa, tocando em tudo, de 12 em 12 horas (04h e 16h de Maceió). O job conta os segundos do mês e
   pula rodadas antes de sair do uso grátis.
 - No GitHub: só os robôs de cada mudança de código (Central de robôs, Robô de telas no PR) e os botões manuais.
+
+## Travas contra volta de erros (dono, 13/12)
+
+> "Vc tem que corrigir essas falhas e fazer com que não volte mais ok? Não adianta tá corrigindo toda hora e não eliminar o erro de uma vez por todas! Isso vale pra todas as correções já feitas e novas"
+
+- Todo erro corrigido ganha uma trava em `travas/*.trava.mjs`, que confere de verdade (desenhando a tela ou simulando o aparelho) que o erro não voltou.
+- As travas rodam sozinhas em todo `npm run build`: em cada PR (robô Bugs) e antes de cada publicação. Se uma falha, nada é publicado.
+- Uma correção só vai ao ar junto com a trava dela, e a trava é testada contra o erro antigo antes (tem que falhar sem a correção).
