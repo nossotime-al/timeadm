@@ -393,7 +393,7 @@ async function rodar(browser, s, c) {
     await page.waitForTimeout(4000)
     const depois = limpar(await page.locator('body').innerText().catch(() => ''))
     if (/c[oó]digo.{0,40}(sms|celular)|segunda etapa/i.test(depois) && await page.locator('input[inputmode="numeric"]:visible, input[autocomplete="one-time-code"]:visible').count()) {
-      falha(s, c, 'Entrada', 'LOGIN-2-ETAPAS', 'pediu código por SMS; o robô não passa dessa etapa'); return
+      falha(s, c, 'Entrada', 'LOGIN-2-ETAPAS', 'pediu o código das 2 etapas; o robô não passa dessa etapa'); return
     }
     if (/sem acesso|não tem acesso|nao tem acesso|acesso negado|não está liberad/i.test(depois)) {
       falha(s, c, 'Início', 'SEM-ACESSO', depois.match(/[^.]*(sem acesso|não tem acesso|nao tem acesso|acesso negado|não está liberad)[^.]*/i)?.[0] ?? '')
