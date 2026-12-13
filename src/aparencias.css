@@ -404,8 +404,8 @@
 .e2n h2{margin:6px 0 0;font:700 2rem/1.1 Outfit,Inter,sans-serif;letter-spacing:-.025em}
 .e2n-topo p{margin:6px 0 0;line-height:1.5;font-size:.95rem}
 .e2n-cartao{margin:0 16px;padding:24px 18px;display:flex;flex-direction:column;gap:16px}
-.e2n .e2-caixas{margin:0;gap:8px}
-.e2n .e2-caixas b{flex:1;max-width:58px;width:auto;height:62px;border-radius:14px;font:700 1.6rem Outfit,Inter,sans-serif;transition:border-color .15s,box-shadow .15s,transform .15s}
+.e2n .e2-caixas{margin:0;gap:8px;flex-direction:row;font-weight:inherit}
+.e2n .e2-caixas b{flex:1 1 0;min-width:0;max-width:58px;width:auto;height:62px;border-radius:14px;font:700 1.6rem Outfit,Inter,sans-serif;transition:border-color .15s,box-shadow .15s,transform .15s}
 .e2n .e2-caixas b.cheio{transform:translateY(-1px)}
 .e2n .e2-botao{height:54px;width:100%}
 .e2n .e2-link{margin:0;font-size:.88rem;font-variant-numeric:tabular-nums}
