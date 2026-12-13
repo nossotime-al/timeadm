@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { get, ref, update } from 'firebase/database'
 import { db, instituicaoDe, traduzirErro, type Cliente } from './lib'
 import { cancelou, pedirSenha } from './PedirSenha'
+import { GastoChamadas, ResumoChamadas } from './GastoChamadas'
 
 /*
  * Painel "IA dos apps" (dono 07/12, Modelo A: tabela de todos os clientes).
@@ -80,6 +81,7 @@ export function IaDosApps({ clientes }: { clientes: Cliente[] }) {
         <span><small>Gemini no mês</small><b>{reais(totalIa('gemini'))}</b></span>
         <span><small>Claude no mês (apps)</small><b>{reais(totalIa('claude'))}</b></span>
         <span><small>Seu assistente Claude no mês</small><b>~{reais(assistReais)}</b><small>{assist?.chamadas ?? 0} pedidos</small></span>
+        <ResumoChamadas />
       </div>
       <div className="ia-tabela-rolar">
         <table className="ia-tabela">
@@ -114,6 +116,7 @@ export function IaDosApps({ clientes }: { clientes: Cliente[] }) {
       </div>
       {erro && <p className="erro">{erro}</p>}
       {ok && <p className="ok-txt">{ok}</p>}
+      <GastoChamadas />
       <p className="dica">O gasto do mês por cliente começa a ser contado a partir de hoje. O valor do assistente é estimado pelo preço do Claude (US$ 4 entrada e US$ 20 saída por milhão de tokens, dólar a R$ 6).</p>
     </section>
   )
