@@ -1,3 +1,4 @@
+import { Ic } from './icones'
 import { useEffect, useState } from 'react'
 import { get, ref, update } from 'firebase/database'
 import { db, instituicaoDe, traduzirErro, type Cliente } from './lib'
@@ -73,7 +74,7 @@ export function IaDosApps({ clientes }: { clientes: Cliente[] }) {
 
   return (
     <section className="ia-apps">
-      <p className="secao">IA dos apps</p>
+      <div className="ar-cab"><span className="ar-cab-ic" aria-hidden="true"><Ic n="chip" t={20} /></span><div className="ar-cab-txt"><p className="ar-cap">Só você vê esta tela</p><h2>IA e gastos</h2></div></div>
       <p className="dica">Escolha, cliente por cliente, qual IA cada parte usa. O Claude custa mais que o Gemini. O áudio vira texto sempre pelo Gemini. O limite de gasto de cada prefeitura soma as duas IAs.</p>
       <div className="ia-resumo">
         <span><small>Gemini no mês</small><b>{reais(totalIa('gemini'))}</b></span>
@@ -106,8 +107,9 @@ export function IaDosApps({ clientes }: { clientes: Cliente[] }) {
           </tbody>
         </table>
       </div>
-      <div className="linha ia-salvar">
-        <button className="primario" disabled={!qtd || ocupado} onClick={() => void salvar()}>{ocupado ? 'Salvando…' : qtd ? `Salvar ${qtd} troca(s) com senha` : 'Salvar'}</button>
+      <div className="linha ia-salvar aj-salvar">
+        <span><b>{qtd ? `${qtd} ${qtd === 1 ? 'troca' : 'trocas'}` : 'Nada mudou'}</b><small>pede a sua senha de 6 dígitos</small></span>
+        <button className="primario" disabled={!qtd || ocupado} onClick={() => void salvar()}><Ic n="lock" t={18} />{ocupado ? 'Salvando…' : qtd ? 'Salvar com senha' : 'Salvar'}</button>
         {qtd > 0 && <button className="quieto" disabled={ocupado} onClick={() => setMud({})}>Desfazer</button>}
       </div>
       {erro && <p className="erro">{erro}</p>}

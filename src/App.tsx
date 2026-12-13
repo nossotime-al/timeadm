@@ -1,11 +1,13 @@
 import { Relatorios } from './Relatorios'
 import { Inicio4, type Atalho } from './Inicio4'
 import { Acessos } from './Acessos'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
-import { BotaoAparencia } from './Aparencia'
+import { BotaoAparencia, useAparencia } from './Aparencia'
+import { BarraInferior, FolhaCriar, FolhaMais, ITENS, NavLateral } from './Casca'
+import { Ic, type NomeIcone } from './icones'
 import { BotaoSuporte } from './Suporte'
 import { AoVivo, Pessoas, Registro, Torre, carregarPessoas, type Area, type Foco } from './Torre'
 import { Seletor } from './Seletor'
@@ -88,43 +90,65 @@ function Logo({ c, grande }: { c: Pick<Cliente, 'logo_url' | 'nome'>; grande?: b
 
 /* ------------------------------------------------------------------ entrada (o dono e a equipe do Time ADM) */
 function Entrar({ usuario }: { usuario: User | null }) {
+  const ap = useAparencia()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
+  const [ver, setVer] = useState(false)
   const [resolvedor, setResolvedor] = useState<MultiFactorResolver | null>(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  // Tela de marca: sem nenhum dado de cliente (regra do dono). Cada aparência tem o seu texto e a sua composição.
+  const lado = (
+    <section className="ent-lado">
+      <img className="ent-icone" src={iconeNT} alt="Nosso Time" />
+      <img className="ent-logo" src={logoNT} alt="Nosso Time" />
+      <div className="ent-titulo">
+        {ap === 'marca' ? <><span className="ent-fio" aria-hidden="true" /><h1>Time ADM</h1><p>Onde o Nosso Time é administrado.</p></>
+          : ap === 'cockpit' ? <><p className="ent-cap">Painel mestre</p><h1>Acesso<br />restrito.</h1><p>Só para a equipe que administra o Nosso Time.</p></>
+          : <><p className="ent-cap">Time ADM</p><h1>Painel mestre<br />do Nosso Time</h1><p>Entre com a conta da equipe.</p></>}
+      </div>
+      {ap === 'marca' && <ul className="ent-apps" aria-label="Apps do ecossistema">{['Nosso Time', 'Time em Campo', 'Time ADM'].map((t) => <li key={t}>{t}</li>)}</ul>}
+    </section>
+  )
   if (usuario) return (
-    <main className="entrada"><div className="cartao">
-      <img className="marca" src={iconeNT} alt="Nosso Time" />
-      <h1>Sem acesso</h1><p className="dica">Esta conta não tem acesso.</p>
-      <button onClick={() => void sair()}>Sair</button>
-    </div></main>
+    <main className={'entrada ent ent-' + ap}>{lado}
+      <div className="cartao ent-form">
+        <h2>Sem acesso</h2><p className="dica">Esta conta não tem acesso ao Time ADM.</p>
+        <button type="button" className="primario" onClick={() => void sair()}>Sair</button>
+      </div>
+    </main>
   )
   if (resolvedor) return (
-    <main className="entrada">
+    <main className={'entrada ent-codigo ent-' + ap}>
       <TelaCodigo marca={<img className="logo-nt" src={logoNT} alt="Nosso Time" />} destino={celularDoLogin(resolvedor)} enviar={() => mandarCodigoLogin(resolvedor)}
         confirmar={(vid, c) => confirmarLogin(resolvedor, vid, c)} voltar={() => setResolvedor(null)} />
     </main>
   )
   return (
-    <main className="entrada">
-      <form className="cartao" onSubmit={async (e) => {
+    <main className={'entrada ent ent-' + ap}>
+      {lado}
+      <form className="cartao ent-form" aria-label="Entrar" onSubmit={async (e) => {
         e.preventDefault(); setErro(''); setOcupado(true)
         try { const r = await entrar(email, senha); if (r) setResolvedor(r) } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
       }}>
-        <img className="logo-nt" src={logoNT} alt="Nosso Time" />
-        <h1>ADM</h1>
-        <label>E-mail<input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-        <label>Senha<input type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></label>
-        {erro && <p className="erro">{erro}</p>}
-        {aviso && <p className="ok-txt">{aviso}</p>}
-        <button className="primario" disabled={ocupado}>{ocupado ? 'Entrando…' : 'Entrar'}</button>
-        <button type="button" className="link" onClick={async () => {
+        <h2 className="ent-form-t">Entrar</h2>
+        <label className="ent-campo"><span>E-mail</span>
+          <span className="ent-in"><Ic n="mail" t={20} /><input type="email" autoComplete="username" placeholder="voce@nossotime.app" value={email} onChange={(e) => setEmail(e.target.value)} required /></span>
+        </label>
+        <label className="ent-campo"><span>Senha</span>
+          <span className="ent-in"><Ic n="lock" t={20} /><input type={ver ? 'text' : 'password'} autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+            <button type="button" className="ent-olho" aria-label={ver ? 'Esconder senha' : 'Mostrar senha'} aria-pressed={ver} onClick={() => setVer((v) => !v)}><Ic n="eye" t={20} /></button></span>
+        </label>
+        <button type="button" className="link ent-esqueci" onClick={async () => {
           if (!email.trim()) return setErro('Escreva o e-mail primeiro.')
           try { await redefinirSenha(email); setAviso('Se o e-mail estiver certo, o link de nova senha chegou na caixa de entrada.') } catch (x) { setErro(traduzirErro(x)) }
         }}>Esqueci a senha</button>
+        {erro && <p className="erro" role="alert">{erro}</p>}
+        {aviso && <p className="ok-txt" role="status">{aviso}</p>}
+        <button className="primario ent-entrar" disabled={ocupado} aria-busy={ocupado}>{ocupado ? <><span className="gira-p" aria-hidden="true" />Entrando…</> : <>Entrar<Ic n="arrow" t={20} l={2.2} /></>}</button>
       </form>
+      <p className="ent-rodape"><Ic n="shield" t={16} />Só a equipe do Time ADM entra · sai sozinho após 2 h parado</p>
     </main>
   )
 }
@@ -142,6 +166,9 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const [erro, setErro] = useState('')
   const [copiado, setCopiado] = useState(false)
   const [adm, setAdm] = useState(false)
+  const [passo, setPasso] = useState(0)
+  const [gerando, setGerando] = useState(false)
+  const ap = useAparencia()
   // B2-18: quem cuida da antessala do chefe maior (Prefeito ou Governador, pelo tipo de cliente)
   const [antessala, setAntessala] = useState(false)
   // B2-23/24 (dono, 06/12): o setor do servidor é escolhido aqui (ou "Entrar sem setor"); o Time ADM pode criar setor
@@ -161,78 +188,102 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
   const nomeMods = [mods.inspecao && 'Inspeção', mods.abrir && 'Abrir chamado', mods.resolver && 'Resolver chamados'].filter(Boolean).join(' + ')
   const nomeApp = app === 'op' ? 'Time em Campo' : `Nosso Time ${marcaDe(c)}`
   const rotulo = (equipe ? nomeMods : nivel.t + (adm ? ' · ADM' : '')) + (app === 'nt' && antessala ? ' · Antessala' : '')
+  async function gerar() {
+    setErro('')
+    const temForms = Object.keys(forms).length > 0
+    if (equipe && !mods.inspecao && !mods.abrir && !mods.resolver && !temForms) return setErro('Marque pelo menos uma permissão ou um formulário.')
+    const n0 = equipe ? { ...nivel, t: nomeMods || 'Formulários', dados: { ...dadosEquipe(mods), ...(temForms ? { formularios: forms } : {}) } } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
+    const n1 = app === 'nt' && antessala ? { ...n0, t: `${n0.t} · Antessala`, dados: { ...n0.dados, antessala: true } } : n0
+    if (servidorNT && !semSetor && !setorId) return setErro('Escolha o setor da pessoa ou marque "Entrar sem setor".')
+    if (servidorNT && !semSetor && setorId === '_novo' && novoSetor.trim().length < 2) return setErro('Escreva o nome do setor novo.')
+    setGerando(true)
+    try {
+      let n = n1
+      if (servidorNT) {
+        const sid = semSetor ? '' : setorId === '_novo' ? (await criarSetorNT(c, novoSetor)).id : setorId
+        n = { ...n1, dados: { ...n1.dados, ...(sid ? { setor_id: sid } : { sem_setor: true }) } }
+      }
+      setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods, formularios: forms } : undefined)); aoGerar?.(); setForms({}); setSetorId(''); setNovoSetor(''); setSemSetor(false); setPasso(0)
+    } catch (x) { setErro(traduzirErro(x)) } finally { setGerando(false) }
+  }
   if (link) return (
-    <div className="convite-pronto">
-      <p><b>Link de {rotulo} de {c.nome} no {nomeApp}</b>{temOp && (opAdm || nomeMods) ? ` (com Time em Campo: ${opAdm ? 'ADM' : nomeMods})` : ''} (uso único, vence em 72 h). Ele só aparece agora: copie e mande.</p>
+    <div className="convite-pronto cv-pronto" role="status">
+      <span className="cv-pronto-ic"><Ic n="check" t={22} l={2.4} /></span>
+      <p><b>Link de {rotulo} de {c.nome} no {nomeApp}</b>{temOp && (opAdm || nomeMods) ? ` (com Time em Campo: ${opAdm ? 'ADM' : nomeMods})` : ''}. Uso único, vence em 72 h. Ele só aparece agora: copie e mande.</p>
       <code>{link}</code>
-      <div className="linha">
-        <button className="primario" onClick={async () => { await navigator.clipboard.writeText(link).catch(() => undefined); setCopiado(true) }}>{copiado ? '✓ Copiado' : 'Copiar link'}</button>
-        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso (${rotulo}) ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-        <button onClick={() => { setLink(''); setNome(''); setCopiado(false); setAntessala(false) }}>Fechar</button>
+      <div className="linha cv-pronto-acoes">
+        <button className="primario" onClick={async () => { await navigator.clipboard.writeText(link).catch(() => undefined); setCopiado(true) }}><Ic n={copiado ? 'check' : 'copy'} t={18} />{copiado ? 'Copiado' : 'Copiar link'}</button>
+        <a className="botao" href={`https://wa.me/?text=${encodeURIComponent(`Seu acesso (${rotulo}) ao ${nomeApp} (uso único, vence em 72 h): ` + link)}`} target="_blank" rel="noopener noreferrer"><Ic n="wa" t={18} />WhatsApp</a>
+        <button className="quieto" onClick={() => { setLink(''); setNome(''); setCopiado(false); setAntessala(false) }}>Fechar</button>
       </div>
     </div>
   )
-  return (
-    <div className="convite-form">
-      <p className="dica">Tipo de acesso</p>
-      <div className="niveis-convite">
+  const sTF = Object.keys(forms).length
+  const mTF = [mods.inspecao, mods.abrir, mods.resolver].filter(Boolean).length
+  // seções do formulário (a Aurora mostra uma por vez; Cockpit e Marca mostram todas)
+  const secoes: { id: string; t: string; corpo: ReactNode }[] = [
+    { id: 'acesso', t: 'Acesso', corpo: <>
+      <div className="niveis-convite cv-niveis" role="radiogroup" aria-label="Tipo de acesso">
         {niveis.map((n) => (
-          <button key={n.id} className={'nivel-convite' + (n.id === nivel.id ? ' on' : '')} onClick={() => setNivelId(n.id)}>
-            <b>{n.t}</b><span>{n.desc}</span>
+          <button key={n.id} role="radio" aria-checked={n.id === nivel.id} className={'nivel-convite' + (n.id === nivel.id ? ' on' : '')} onClick={() => setNivelId(n.id)}>
+            <span className="cv-radio" aria-hidden="true" /><span className="cv-nivel-txt"><b>{n.t}</b><span>{n.desc}</span></span>
           </button>
         ))}
       </div>
       {app === 'nt' && nivel.dados.master !== true && (
-        <label className="interruptor"><input type="checkbox" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>Também é ADM do Nosso Time deste órgão</b> (convida pessoas e cuida dos setores)</span></label>
+        <label className="interruptor cv-sw"><input type="checkbox" role="switch" checked={adm} onChange={(e) => setAdm(e.target.checked)} /><span><b>Também é ADM do Nosso Time deste órgão</b> <small>convida pessoas e cuida dos setores</small></span></label>
       )}
       {app === 'nt' && (
-        <label className="interruptor"><input type="checkbox" checked={antessala} onChange={(e) => setAntessala(e.target.checked)} /><span><b>Cuida da antessala do(a) {chefe}(a)</b> (TV da sala de espera, recado e agenda do(a) {chefe.toLowerCase()}(a))</span></label>
+        <label className="interruptor cv-sw"><input type="checkbox" role="switch" checked={antessala} onChange={(e) => setAntessala(e.target.checked)} /><span><b>Cuida da antessala do(a) {chefe}(a)</b> <small>TV da sala de espera, recado e agenda do(a) {chefe.toLowerCase()}(a)</small></span></label>
       )}
-      {servidorNT && <div className="niveis-convite">
-        <p className="dica">Setor da pessoa</p>
-        <select className="largo" value={setorId} disabled={semSetor} onChange={(e) => setSetorId(e.target.value)}>
-          <option value="">Escolha o setor…</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}<option value="_novo">+ Criar setor novo</option></select>
-        {setorId === '_novo' && !semSetor && <input className="largo" value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Setor novo (ex.: Infraestrutura)" />}
-        <label className="interruptor"><input type="checkbox" checked={semSetor} onChange={(e) => setSemSetor(e.target.checked)} /><span><b>Entrar sem setor</b> (o setor é colocado depois, em Pessoas)</span></label>
-        <p className="dica">A pessoa não escolhe nem cria setor no cadastro: já entra no setor marcado aqui.</p>
-      </div>}
-      {temOp && <>
-        <p className="dica">Acesso ao Time em Campo (opcional, no mesmo link)</p>
-        <div className="niveis-convite">
-          <label className="interruptor"><input type="checkbox" checked={opAdm} onChange={(e) => setOpAdm(e.target.checked)} /><span><b>ADM do Time em Campo</b></span></label>
-          {!opAdm && ([['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
-            <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
-          ))}
-          {!opAdm && <EscolherFormularios c={c} valor={forms} mudar={setForms} />}
-        </div>
+    </> },
+  ]
+  if (servidorNT) secoes.push({ id: 'setor', t: 'Setor da pessoa', corpo: <>
+    <select className="largo" aria-label="Setor da pessoa" value={setorId} disabled={semSetor} onChange={(e) => setSetorId(e.target.value)}>
+      <option value="">Escolha o setor…</option>{setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}<option value="_novo">+ Criar setor novo</option></select>
+    {setorId === '_novo' && !semSetor && <input className="largo" value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)} placeholder="Setor novo (ex.: Infraestrutura)" />}
+    <label className="interruptor cv-sw"><input type="checkbox" role="switch" checked={semSetor} onChange={(e) => setSemSetor(e.target.checked)} /><span><b>Entrar sem setor</b> <small>o setor é colocado depois, em Pessoas</small></span></label>
+    <p className="dica">A pessoa não escolhe nem cria setor no cadastro: já entra no setor marcado aqui.</p>
+  </> })
+  const permissoes = ([['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
+    <label key={k} className="interruptor cv-sw"><input type="checkbox" role="switch" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
+  ))
+  if (temOp || equipe) {
+    if (equipe || !opAdm) secoes.push({ id: 'vistorias', t: 'Vistorias liberadas', corpo: <div className="cv-forms"><EscolherFormularios c={c} valor={forms} mudar={setForms} />{!sTF && <p className="dica cv-vazio">Marque as vistorias que a pessoa vai ver. Sem marcar, ela não vê nenhuma.</p>}</div> })
+    secoes.push({ id: 'campo', t: temOp ? 'Time em Campo (opcional, no mesmo link)' : 'Permissões no Time em Campo', corpo: <div className="cv-lista">
+      {temOp && <label className="interruptor cv-sw"><input type="checkbox" role="switch" checked={opAdm} onChange={(e) => setOpAdm(e.target.checked)} /><span><b>ADM do Time em Campo</b> <small>faz tudo: inspeção, chamados, pessoas e ajustes</small></span></label>}
+      {(equipe || !opAdm) && permissoes}
+    </div> })
+  }
+  secoes.push({ id: 'nome', t: 'Quem recebe', corpo: <input className="largo" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" aria-label="Nome de quem vai receber (opcional)" /> })
+  const wizard = ap === 'aurora'
+  const atual = Math.min(passo, secoes.length - 1)
+  const ultimo = atual === secoes.length - 1
+  const resumo = [nivel.t + (adm ? ' · ADM' : ''), servidorNT ? (semSetor ? 'sem setor' : setorId === '_novo' ? (novoSetor.trim() || 'setor novo') : setores.find((x) => x.id === setorId)?.nome ?? 'escolha o setor') : '', (temOp || equipe) ? (opAdm ? 'ADM do Time em Campo' : `${sTF} ${sTF === 1 ? 'vistoria' : 'vistorias'} · ${mTF} ${mTF === 1 ? 'permissão' : 'permissões'}`) : ''].filter(Boolean)
+  const botaoGerar = <button className="primario cv-gerar" disabled={gerando} onClick={() => void gerar()}><Ic n="link" t={18} />{gerando ? 'Gerando…' : 'Gerar convite'}</button>
+  return (
+    <div className={'convite-form cv cv-' + ap}>
+      {wizard && <>
+        <div className="cv-passos" aria-hidden="true">{secoes.map((x, i) => <i key={x.id} className={i <= atual ? 'on' : ''} />)}</div>
+        <p className="cv-conta">{atual + 1} de {secoes.length}</p>
+        {atual > 0 && <div className="cv-resumo-chips">{resumo.map((r) => <span key={r} className="cv-chip">{r}</span>)}</div>}
       </>}
-      {equipe && (
-        <div className="niveis-convite">
-          {([['inspecao', 'Inspeção'], ['abrir', 'Abrir chamado'], ['resolver', 'Resolver chamados']] as [keyof ModulosEquipe, string][]).map(([k, t]) => (
-            <label key={k} className="interruptor"><input type="checkbox" checked={mods[k]} onChange={(e) => setMods({ ...mods, [k]: e.target.checked })} /><span><b>{t}</b></span></label>
-          ))}
-          <EscolherFormularios c={c} valor={forms} mudar={setForms} />
-        </div>
-      )}
-      <div className="linha quebra">
-        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome de quem vai receber (opcional)" />
-        <button className="primario" onClick={async () => {
-          const temForms = Object.keys(forms).length > 0
-          if (equipe && !mods.inspecao && !mods.abrir && !mods.resolver && !temForms) return setErro('Marque pelo menos uma permissão ou um formulário.')
-          const n0 = equipe ? { ...nivel, t: nomeMods || 'Formulários', dados: { ...dadosEquipe(mods), ...(temForms ? { formularios: forms } : {}) } } : adm ? { ...nivel, dados: { ...nivel.dados, adm: true } } : nivel
-          const n1 = app === 'nt' && antessala ? { ...n0, t: `${n0.t} · Antessala`, dados: { ...n0.dados, antessala: true } } : n0
-          if (servidorNT && !semSetor && !setorId) return setErro('Escolha o setor da pessoa ou marque "Entrar sem setor".')
-          if (servidorNT && !semSetor && setorId === '_novo' && novoSetor.trim().length < 2) return setErro('Escreva o nome do setor novo.')
-          try {
-            let n = n1
-            if (servidorNT) {
-              const sid = semSetor ? '' : setorId === '_novo' ? (await criarSetorNT(c, novoSetor)).id : setorId
-              n = { ...n1, dados: { ...n1.dados, ...(sid ? { setor_id: sid } : { sem_setor: true }) } }
-            }
-            setLink(await criarConvite(c, app, n, nome.trim(), 72, temOp ? { adm: opAdm, mods, formularios: forms } : undefined)); aoGerar?.(); setForms({}); setSetorId(''); setNovoSetor(''); setSemSetor(false) } catch (x) { setErro(traduzirErro(x)) }
-        }}>✉️ Gerar convite</button>
+      {secoes.map((x, i) => (!wizard || i === atual) && (
+        <section key={x.id} className="cv-sec" aria-labelledby={'cv-' + x.id}>
+          <h3 id={'cv-' + x.id} className="cv-sec-t">{!wizard && <span className="cv-num">{String(i + 1).padStart(2, '0')}</span>}{x.t}</h3>
+          {x.corpo}
+        </section>
+      ))}
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      <div className="cv-rodape">
+        {wizard ? <>
+          {atual > 0 && <button className="quieto cv-voltar" onClick={() => setPasso(atual - 1)}>Voltar</button>}
+          {ultimo ? botaoGerar : <button className="primario cv-seguir" onClick={() => setPasso(atual + 1)}>Continuar<Ic n="arrow" t={18} /></button>}
+        </> : <>
+          <span className="cv-resumo"><b>{nivel.t}</b><small>{resumo.slice(1).join(' · ') || c.nome}</small></span>
+          {botaoGerar}
+        </>}
       </div>
-      {erro && <p className="erro">{erro}</p>}
     </div>
   )
 }
@@ -240,6 +291,9 @@ function GerarConvite({ c, aoGerar }: { c: Cliente; aoGerar?: () => void }) {
 /* ------------------------------------------------------------------ cartão do cliente */
 type ModoCartao = '' | 'logo' | 'modulos' | 'convite' | 'editar' | 'apagar' | 'telas' | 'cnes' | 'formularios' | 'assistente' | 'setores' | 'documento'
 const ABAS_CLI: [Exclude<ModoCartao, ''>, string][] = [['convite', 'Convidar'], ['editar', 'Dados e área'], ['logo', 'Logo'], ['modulos', 'Módulos e situação'], ['formularios', 'Formulários'], ['setores', 'Setores'], ['documento', 'Ler documento (IA)'], ['telas', 'Telas padrão'], ['cnes', 'Unidades do CNES'], ['assistente', 'Assistente Claude'], ['apagar', 'Apagar']]
+// Cockpit (lote 4): índice dos ajustes por grupo
+const GRUPOS_AJ: [string, ModoCartao[]][] = [['Cliente', ['convite', 'editar', 'logo', 'modulos']], ['Conteúdo', ['setores', 'formularios', 'telas', 'cnes']], ['IA', ['documento', 'assistente']], ['Zona de risco', ['apagar']]]
+const IC_AJ: Record<string, NomeIcone> = { convite: 'mailplus', editar: 'edit', logo: 'palette', modulos: 'layers', setores: 'users', formularios: 'doc', telas: 'grid', cnes: 'building', documento: 'search', assistente: 'chat', apagar: 'trash' }
 function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente; todos: Cliente[]; aoMudar: (c: Cliente) => void; inicio?: string; apagado?: (id: string) => void }) {
   const [modo, setModo] = useState<ModoCartao>(inicio as ModoCartao)
   // B1-08: área do cliente no Time em Campo ("saude" mostra o botão das unidades do CNES)
@@ -264,6 +318,9 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const m = MODELOS.find((x) => x.id === c.modelo)
+  const ap = useAparencia()
+  const abas = ABAS_CLI.filter(([k]) => k !== 'convite' || c.status !== 'suspenso').filter(([k]) => (k !== 'telas' && k !== 'setores') || c.modulos.nosso_time).filter(([k]) => k !== 'cnes' || (c.modulos.inspecao && ehClienteSaude(c, areaOp)))
+    .filter(([k]) => k !== 'formularios' || (c.modulos.inspecao && !c.gabinete)).filter(([k]) => (k !== 'assistente' && k !== 'documento') || ehDono(auth.currentUser)).filter(([k]) => k !== 'documento' || !c.gabinete)
   /** Dono 07/12: toda alteração grande no Time ADM pede a senha de 6 dígitos (a suspensão já pediu antes). */
   async function gravar(n: Cliente, motivo = `Salvar a alteração em ${c.nome}.`, jaConfirmou = false) {
     setErro('')
@@ -272,24 +329,34 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
     try { await salvarCliente(n); aoMudar(n); return true } catch (x) { setErro(traduzirErro(x)); return false } finally { setOcupado(false) }
   }
   return (
-    <article className="cartao-cli">
-      <div className="cli-topo">
+    <article className={'cartao-cli aj aj-' + ap + (modo ? ' aj-aberto' : '')}>
+      <div className="cli-topo aj-cab">
         <Logo c={c} />
         <div className="cli-info">
           <b>{c.nome}</b>
           <span className="dica">App: <b>Nosso Time {marcaDe(c)}</b></span>
           <span className="dica">{c.prefeitura ? `${c.prefeitura} · ` : ''}{m?.nome}</span>
-          <span className={'status ' + STATUS[c.status].c}>● {STATUS[c.status].t}</span>
+          <span className={'status ' + STATUS[c.status].c}>{STATUS[c.status].t}</span>
           <span className="mods">{MODULOS.filter((x) => c.modulos[x.id]).map((x) => <i key={x.id}>{x.nome}</i>)}</span>
         </div>
       </div>
       {/* dono 07/12: uma fileira só com tudo que se edita no cliente (antes eram 5 fileiras soltas) */}
-      <div className="cli-abas" role="tablist">
-        {c.status === 'suspenso' && <button className="reativar" disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>Reativar</button>}
-        {ABAS_CLI.filter(([k]) => k !== 'convite' || c.status !== 'suspenso').filter(([k]) => (k !== 'telas' && k !== 'setores') || c.modulos.nosso_time).filter(([k]) => k !== 'cnes' || (c.modulos.inspecao && ehClienteSaude(c, areaOp)))
-          .filter(([k]) => k !== 'formularios' || (c.modulos.inspecao && !c.gabinete)).filter(([k]) => (k !== 'assistente' && k !== 'documento') || ehDono(auth.currentUser)).filter(([k]) => k !== 'documento' || !c.gabinete)
-          .map(([k, t]) => <button key={k} role="tab" aria-selected={modo === k} className={(modo === k ? 'on ' : '') + (k === 'apagar' ? 'suspender' : k === 'assistente' ? 'as-abrir' : k === 'convite' ? 'primario' : '')} onClick={() => setModo(modo === k ? '' : k)}>{t}</button>)}
-      </div>
+      {c.status === 'suspenso' && <button className="reativar aj-reativar" disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}><Ic n="refresh" t={18} />Reativar</button>}
+      {ap === 'cockpit' && !modo ? (
+        <nav className="aj-indice" aria-label="Ajustes do cliente">
+          {GRUPOS_AJ.map(([g, ks]) => { const l = abas.filter(([k]) => ks.includes(k)); return l.length > 0 && (
+            <div key={g} className={'aj-grupo' + (g === 'Zona de risco' ? ' risco' : '')}><p className="aj-grupo-t">{g}</p>
+              {g === 'Zona de risco' && c.status !== 'suspenso' && <button className="aj-linha" onClick={() => setModo('modulos')}><Ic n="lock" t={18} /><span>Suspender cliente</span><small>pede senha de 6 dígitos</small></button>}
+              {l.map(([k, t]) => <button key={k} className="aj-linha" onClick={() => setModo(k)}><Ic n={IC_AJ[k]} t={18} /><span>{t === 'Apagar' ? 'Apagar cliente' : t}</span>{k === 'apagar' ? <small>vai para a lixeira por 30 dias</small> : <Ic n="chev" t={16} />}</button>)}
+            </div>) })}
+        </nav>
+      ) : ap === 'cockpit' ? (
+        <div className="aj-volta"><button className="ar-voltar" aria-label="Voltar para os ajustes" onClick={() => setModo('')}><Ic n="back" t={20} /></button><b>{abas.find(([k]) => k === modo)?.[1]}</b></div>
+      ) : (
+        <div className="cli-abas aj-abas" role="tablist" aria-label="Ajustes do cliente">
+          {abas.map(([k, t]) => <button key={k} role="tab" aria-selected={modo === k} className={(modo === k ? 'on ' : '') + (k === 'apagar' ? 'suspender' : k === 'assistente' ? 'as-abrir' : k === 'convite' ? 'primario' : '')} onClick={() => setModo(modo === k ? '' : k)}>{t}</button>)}
+        </div>
+      )}
       {modo === 'telas' && <TelasPadrao c={c} todos={todos} confirmarPin={confirmarPin} />}
       {modo === 'cnes' && <UnidadesCnes c={c} />}
       {modo === 'setores' && <SetoresCliente c={c} />}
@@ -318,7 +385,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           </>}
           <LimiteIa c={c} />
           <p className="dica">O endereço interno ({c.id}) não muda, para os convites e links continuarem valendo.</p>
-          <button className="primario" disabled={ocupado} onClick={() => {
+          <div className="aj-salvar"><span><b>Salvar alterações</b><small>pede a sua senha de 6 dígitos</small></span><button className="primario" disabled={ocupado} onClick={() => {
             if (ed.nome.trim().length < 3) return setErro('Escreva o nome.')
             if (ed.modelo !== 'secretaria' && ed.prefeitura.trim().length < 3) return setErro('Escreva a prefeitura ou o governo.')
             if (ed.ibge && ![2, 7].includes(ed.ibge.length)) return setErro('O código IBGE tem 7 números (cidade) ou 2 (estado).')
@@ -328,7 +395,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
               if (mudaGov) { try { await aplicarGovernanca(c, Boolean(edGov), todos); setGovAtual(Boolean(edGov)); setEdGov(null) } catch (x) { return setErro(traduzirErro(x)) } }
               setModo(''); setAreaOp(areaAtual)
             })
-          }}>Salvar</button>
+          }}><Ic n="lock" t={18} />Salvar</button></div>
         </div>
       )}
       {modo === 'apagar' && (
@@ -343,7 +410,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           <input value={nomeApagar} onChange={(e) => setNomeApagar(e.target.value)} placeholder={`Escreva: ${c.nome}`} />
           <p className="dica">Digite a sua senha de 6 dígitos:</p>
           <CaixasPin valor={senhaApagar} onChange={setSenhaApagar} disabled={ocupado} />
-          <div className="linha"><button className="suspender" disabled={ocupado}>🗑️ Apagar cliente</button><button type="button" className="quieto" onClick={() => setModo('')}>Cancelar</button></div>
+          <div className="linha"><button className="suspender" disabled={ocupado}><Ic n="trash" t={18} />Apagar cliente</button><button type="button" className="quieto" onClick={() => setModo('')}>Cancelar</button></div>
         </form>
       )}
       {modo === 'convite' && <div className="sub"><GerarConvite c={c} /></div>}
@@ -352,7 +419,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           <Logo c={c} grande />
           <p className="dica">A logo é da prefeitura: vale para {todos.filter((x) => mesmaInstituicao(x, c)).length > 1 ? `as ${todos.filter((x) => mesmaInstituicao(x, c)).length} secretarias dela` : 'todas as secretarias dela'}. Ela aparece depois do login e vira o ícone do app no celular. A imagem é ajustada sozinha para 512x512.</p>
           <div className="linha">
-            <label className="botao primario">🖼️ Trocar logo<input hidden type="file" accept="image/*" onChange={async (e) => {
+            <label className="botao primario"><Ic n="edit" t={18} />Trocar logo<input hidden type="file" accept="image/*" onChange={async (e) => {
               const f = e.target.files?.[0]; e.target.value = ''; if (!f) return
               setErro('')
               try { await pedirSenha(`Trocar a logo de ${c.prefeitura || c.nome}.`) } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)); return }
@@ -366,13 +433,14 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
       {modo === 'modulos' && (
         <div className="sub">
           {MODULOS.map((x) => (
-            <label key={x.id} className="interruptor">
-              <input type="checkbox" checked={Boolean(c.modulos[x.id])} disabled={ocupado} onChange={(e) => void gravar({ ...c, modulos: { ...c.modulos, [x.id]: e.target.checked } })} />
+            <label key={x.id} className="interruptor aj-mod">
+              <input type="checkbox" role="switch" checked={Boolean(c.modulos[x.id])} disabled={ocupado} onChange={(e) => void gravar({ ...c, modulos: { ...c.modulos, [x.id]: e.target.checked } })} />
               <span><b>{x.nome}</b> <small>{x.site}</small></span>
             </label>
           ))}
-          {c.status === 'implantando' && <button disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}>Marcar como ativo</button>}
-          {c.status !== 'suspenso' && senhaSusp === null && <button className="suspender" disabled={ocupado} onClick={() => setSenhaSusp('')}>⏸️ Suspender cliente</button>}
+          <p className="aj-sit-t">Situação</p>
+          <div className="aj-sit"><span className={'status ' + STATUS[c.status].c}>{STATUS[c.status].t}</span>{c.status === 'implantando' && <button disabled={ocupado} onClick={() => void gravar({ ...c, status: 'ativo' })}><Ic n="check" t={18} />Marcar como ativo</button>}</div>
+          {c.status !== 'suspenso' && senhaSusp === null && <button className="suspender" disabled={ocupado} onClick={() => setSenhaSusp('')}><Ic n="lock" t={18} />Suspender cliente</button>}
           {c.status !== 'suspenso' && senhaSusp !== null && (
             <form className="confirma-senha" onSubmit={async (e) => {
               e.preventDefault(); setErro('')
@@ -382,7 +450,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
             }}>
               <p className="dica">Suspender <b>{c.nome}</b>? Ninguém desse cliente entra até você reativar. Os dados ficam guardados. Para confirmar, digite a <b>sua senha de 6 dígitos</b>.</p>
               <CaixasPin valor={senhaSusp} onChange={setSenhaSusp} disabled={ocupado} />
-              <div className="linha"><button className="suspender" disabled={ocupado}>⏸️ Confirmar suspensão</button><button type="button" className="quieto" onClick={() => setSenhaSusp(null)}>Cancelar</button></div>
+              <div className="linha"><button className="suspender" disabled={ocupado}><Ic n="lock" t={18} />Confirmar suspensão</button><button type="button" className="quieto" onClick={() => setSenhaSusp(null)}>Cancelar</button></div>
             </form>
           )}
         </div>
@@ -461,7 +529,7 @@ function PessoasDoCliente({ cli, clientes }: { cli: Cliente; clientes: Cliente[]
   useEffect(() => { void carregar() }, [cli.id])
   return (
     <section className="painel">
-      <p className="secao">👥 Pessoas de {cli.nome}</p>
+      <p className="secao"><Ic n="users" t={18} /> Pessoas de {cli.nome}</p>
       <p className="dica">Toque em <b>Editar</b> para mudar nome, e-mail, secretaria, setor e funções, ou em <b>Apagar</b> para tirar a pessoa. As duas pedem a sua senha de 6 dígitos.</p>
       {erro && <p className="erro">{erro}</p>}
       {!l && !erro ? <p className="dica">Carregando…</p> : l && <Pessoas cli={cli} pessoas={l} clientes={clientes} recarregar={carregar} semTitulo />}
@@ -485,15 +553,15 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
   const cliente = clientes.find((c) => c.id === sel)
   return (
     <>
-      <section className="painel gerar-topo">
-        <p className="secao">✉️ Gerar convite</p>
+      <section className="painel gerar-topo cv-topo">
+        <div className="cv-cab"><span className="cv-cab-ic"><Ic n="mailplus" t={22} /></span><div><p className="cv-cap">Novo convite</p><h2 className="cv-h">Convidar pessoa</h2></div></div>
         <p className="dica">Escolha o cliente e o tipo de pessoa. Serve para o Time em Campo e para o Nosso Time.</p>
         <Seletor clientes={clientes} atual={sel} escolher={setSel} />
         {cliente ? <GerarConvite key={cliente.id} c={cliente} aoGerar={() => void carregar()} /> : <p className="dica">Toque acima para escolher o cliente.</p>}
       </section>
       {cliente && <PessoasDoCliente key={cliente.id} cli={cliente} clientes={clientes} />}
-      <p className="secao">Convites</p>
-      <div className="chips">
+      <p className="secao cv-lista-t">Convites</p>
+      <div className="chips" role="group" aria-label="Filtrar convites">
         <button className={'chip' + (!mostrarTodos ? ' on' : '')} onClick={() => setMostrarTodos(false)}>Valendo</button>
         <button className={'chip' + (mostrarTodos ? ' on' : '')} onClick={() => setMostrarTodos(true)}>Todos</button>
       </div>
@@ -503,11 +571,12 @@ function Convites({ clientes }: { clientes: Cliente[] }) {
       {lista.map((c) => {
         const s = situacaoConvite(c)
         return (
-          <article key={c.cli.id + c.hash} className="cartao-cli">
+          <article key={c.cli.id + c.hash} className={'cartao-cli cv-item cv-' + s}>
+            <span className="cv-item-ic" aria-hidden="true"><Ic n={s === 'valendo' ? 'clock' : s === 'usado' ? 'check' : 'x'} t={18} /></span>
             <div className="cli-info">
               <b>{c.cli.nome}</b>
               <span className="dica">{c.app === 'nt' ? 'Nosso Time · ' : 'Time em Campo · '}{c.master ? 'ADM master' : c.adm ? 'ADM' : ''}{(c.master || c.adm) && c.app === 'nt' ? ' · ' : ''}{c.role === 'adm_operacao' ? (c.master ? '' : 'ADM') : c.role === 'secretario' ? 'Secretário(a)' : c.role === 'gabinete' || c.role === 'assessoria' ? 'Gabinete do Secretário' : c.role === 'setor' ? 'Servidor(a)' : c.role === 'prefeito' ? 'Prefeito(a)' : c.role === 'vice_prefeito' ? 'Vice-prefeito(a)' : c.role === 'gabinete_prefeito' ? 'Gabinete do Prefeito' : c.modulos ? rotuloModulos(c.modulos) : c.role === 'inspetor' ? 'Inspetor(a)' : c.app === 'nt' ? 'Membro' : 'Operador(a) de chamados'}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''} · criado {quando(c.criado_em)}</span>
-              <span className={'status ' + (s === 'valendo' ? 'st-imp' : s === 'usado' ? 'st-ok' : 'st-sus')}>● {s === 'valendo' ? `Valendo até ${quando(c.expira_em)}` : s === 'usado' ? `Usado ${quando(c.usado_em)}` : s === 'vencido' ? 'Vencido' : 'Revogado'}</span>
+              <span className={'status ' + (s === 'valendo' ? 'st-imp' : s === 'usado' ? 'st-ok' : 'st-sus')}>{s === 'valendo' ? `Valendo até ${quando(c.expira_em)}` : s === 'usado' ? `Usado ${quando(c.usado_em)}` : s === 'vencido' ? 'Vencido' : 'Revogado'}</span>
             </div>
             <div className="linha">
               {s === 'valendo' && <button className="suspender" onClick={async () => { await revogarConvite(c.cli, c); await carregar() }}>Revogar</button>}
@@ -531,7 +600,7 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
   if (l && !l.length && !erro) return null
   return (
     <section className="painel">
-      <p className="secao">🗑️ Clientes apagados (30 dias)</p>
+      <p className="secao"><Ic n="trash" t={18} /> Clientes apagados (30 dias)</p>
       {erro && <p className="erro">{erro}</p>}
       {l === null && !erro && <p className="dica">Carregando…</p>}
       {(l ?? []).map((c) => (
@@ -558,17 +627,6 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
 }
 
 /* ------------------------------------------------------------------ app */
-const ICONES: Record<string, string> = {
-  inicio: '<path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" />',
-  clientes: '<rect x="4" y="3" width="16" height="18" rx="1.5" /><path d="M9 7h2M13 7h2M9 11h2M13 11h2M9 15h2M13 15h2M10 21v-3h4v3" />',
-  aovivo: '<path d="M3 12h4l2.5-6 4 12 2.5-6H21" />',
-  convites: '<rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" />',
-  modelos: '<path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 13 9 5 9-5" />',
-  acessos: '<circle cx="9" cy="8" r="3.2" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M16 8h5M16 12h5M18.5 15.5v5M16 18h5" />',
-  registro: '<path d="M7 3h8l4 4v14H7z" /><path d="M14 3v5h5M10 12h6M10 16h6" />',
-  ia: '<rect x="6" y="6" width="12" height="12" rx="2" /><path d="M10 10h4v4h-4zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3" />',
-}
-const icone = (k: string) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONES[k] }} />
 export default function App() {
   const [usuario, setUsuario] = useState<User | null | undefined>(undefined)
   const [clientes, setClientes] = useState<Cliente[] | null>(null)
@@ -586,6 +644,8 @@ export default function App() {
   const [areaG, setAreaG] = useState<Area | null>(null)
   const [grupoG, setGrupoG] = useState('')
   const [nivel, setNivel] = useState<'inicio' | 'grupo' | 'cliente'>('inicio')
+  const ap = useAparencia()
+  const [folha, setFolha] = useState<'' | 'mais' | 'criar'>('')
   // acesso: o dono ou alguém ativo na equipe do Time ADM (convite do dono, 30/11)
   const [acesso, setAcesso] = useState<boolean | undefined>(undefined)
   const [conviteAdm, setConviteAdm] = useState(tokenDoLink)
@@ -610,8 +670,14 @@ export default function App() {
       { rotulo: 'Suspensos', numero: clientes.filter((c) => c.status === 'suspenso').length, cor: '#ff7b7b', texto: 'clientes com acesso pausado' },
     ])
   }
-  // B3-19 (dono 07/12, Modelo A): um visual só. Início com 4 cartões limpos; o resto, uma aba por assunto
-  const NAV: [Aba, string, string][] = [['inicio', '', 'Início'], ['clientes', '', 'Clientes'], ['convites', '', 'Pessoas e convites'], ['acessos', '', 'Acessos'], ['aovivo', '', 'Ao vivo'], ['relatorios', '', 'Relatórios'], ...(ehDono(usuario) ? [['ia', '', 'IA e gastos'] as [Aba, string, string]] : []), ['registro', '', 'Registro']]
+  const atualGTopo = clientes?.find((c) => c.id === selG) ?? clientes?.[0]
+  // dono 13/12: três aparências (Aurora, Cockpit, Marca); as telas são as mesmas, a navegação muda com a aparência
+  const NAV = ITENS.filter((i) => i.a !== 'ia' || ehDono(usuario))
+  const irAba = (a: Aba) => { setFolha(''); if (a === 'clientes') { setNovo(null); if (aba === 'clientes') setNivel('inicio') } setAba(a); window.scrollTo(0, 0) }
+  const criarCliente = () => { setFolha(''); setAba('clientes'); setNovoEm(null); setNovo('prefeitura'); window.scrollTo(0, 0) }
+  const convidarPessoa = () => { setFolha(''); setNovo(null); setAba('convites'); window.scrollTo(0, 0) }
+  const irInicio = () => { setFolha(''); setNovo(null); setNivel('inicio'); setAba('inicio'); window.scrollTo(0, 0) }
+  const arvore = grande && tela === '1' && clientes && clientes.length > 0 && <Arvore clientes={clientes} atual={atualGTopo?.id ?? ''} escolher={(id) => { irPara(id, null); setNovo(null); setAba('clientes') }} editar={(id) => abrirDoInicio(id, 'editar')} />
   const mudar = (n: Cliente) => setClientes((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))
   const irPara = (cli: string, area: Area | null, modo?: string) => { setSelG(cli); setAreaG(area); try { localStorage.setItem('adm-cliente', cli) } catch { /* */ } const c = clientes?.find((x) => x.id === cli); if (c) setGrupoG(grupoDe(c)); setFoco((f) => ({ cli, area, modo, n: (f?.n ?? 0) + 1 })) }
   const abrirDoInicio = (cli: string, modo?: string) => { irPara(cli, modo ? 'ajustes' : null, modo); setNivel('cliente'); setNovo(null); setAba('clientes'); window.scrollTo(0, 0) }
@@ -634,45 +700,45 @@ export default function App() {
     l.push([nomeFuncao(areaG), null])
     return l
   }
+  const titulo = NAV.find((i) => i.a === aba)?.t ?? 'Início'
   return (
-    <div className="app">
-      <header>
-        {/* tocar na marca volta sempre para a tela principal (Clientes) */}
-        <button type="button" className="ir-inicio" title="Início" aria-label="Voltar ao início" onClick={() => { setNovo(null); setNivel('inicio'); setAba('inicio'); window.scrollTo(0, 0) }}>
+    <div className={'app ap-' + ap}>
+      <header className="topo">
+        {/* tocar na marca volta sempre para a tela inicial */}
+        <button type="button" className="ir-inicio" title="Início" aria-label="Voltar ao início" onClick={irInicio}>
           <img className="marca" src={iconeNT} alt="Nosso Time" />
+          <img className="marca-logo" src={logoNT} alt="" aria-hidden="true" />
           <div className="titulo"><b>ADM</b><small>Painel mestre do ecossistema</small></div>
         </button>
-        {/* botão Início visível (pedido do dono 30/11: a logo sozinha o usuário não identifica) */}
-        <button type="button" className="quieto btn-inicio" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={() => { setNovo(null); setNivel('inicio'); setAba('inicio'); window.scrollTo(0, 0) }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 9.5V20h13V9.5M10 20v-5.5h4V20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          <span>Início</span>
+        <h1 className="topo-pagina">{titulo}</h1>
+        <span className="topo-espaco" aria-hidden="true" />
+        {/* botão Início visível (pedido do dono 30/11); no celular a barra de baixo já tem o Início */}
+        <button type="button" className="quieto btn-inicio ic-topo" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={irInicio}>
+          <Ic n="home" t={19} /><span>Início</span>
         </button>
         <BotaoSuporte />
         <BotaoAparencia />
-        <BotaoAtualizar className="quieto" />
-        <button className="quieto sair" onClick={() => void sair()}>Sair</button>
+        <BotaoAtualizar className="quieto ic-topo" />
+        <button type="button" className="quieto sair ic-topo" title="Sair" aria-label="Sair" onClick={() => void sair()}><Ic n="sair" t={19} /><span>Sair</span></button>
         <AvisoVersao />
         <JanelaSenha confirmar={confirmarPin} />
       </header>
-      <nav className="lateral">
-        <div className="lateral-acoes">
-          <button className="primario" onClick={() => { setAba('clientes'); setNovoEm(null); setNovo('prefeitura') }}>＋ Novo cliente</button>
-          <button className="quieto" onClick={() => { setNovo(null); setAba('convites') }}>✉️ Convidar pessoa</button>
-        </div>
-        {NAV.map(([a, , t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') setNovo(null); setAba(a) }}><i>{icone(a)}</i>{t}</button>)}
-        {grande && tela === '1' && clientes && clientes.length > 0 && <Arvore clientes={clientes} atual={atualG?.id ?? ''} escolher={(id) => { irPara(id, null); setNovo(null); setAba('clientes') }} editar={(id) => abrirDoInicio(id, 'editar')} />}
-      </nav>
+      <NavLateral ap={ap} itens={NAV} aba={aba} ir={irAba} extra={ap === 'cockpit' ? arvore : null} acoes={<>
+        <button type="button" className="primario" onClick={criarCliente}><Ic n="plus" t={18} l={2.4} /><span>Novo cliente</span></button>
+        <button type="button" className="quieto" onClick={convidarPessoa}><Ic n="mailplus" t={18} /><span>Convidar pessoa</span></button>
+      </>} />
       <main className={'conteudo' + (telaGrande ? ' tg-largo' : '')}>
         {erro && <p className="erro">{erro}</p>}
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
-            {aba === 'inicio' && <Inicio4 clientes={clientes} abrir={abrirDoInicio} ir={irAtalho} dono={ehDono(usuario)} />}
+            {aba === 'inicio' && <Inicio4 clientes={clientes} abrir={abrirDoInicio} ir={irAtalho} dono={ehDono(usuario)} nome={(usuario?.displayName ?? '').trim().split(/\s+/)[0] ?? ''} ap={ap} />}
             {aba === 'clientes' && (novo
               ? <NovoCliente key={novoEm?.id ?? 'novo'} modeloInicial={novo} instituicao={novoEm ?? undefined} clientes={clientes} fechar={(l) => { setNovo(null); setNovoEm(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
               : (
                 <div className={'tg tg-' + tela}>
-                  <Caminho partes={caminho()} />
+                  {ap !== 'cockpit' && arvore && <div className="tg-arvore-topo">{arvore}</div>}
+                  {!(tela === '3' && nivel === 'inicio') && <Caminho partes={caminho()} />}
                   {tela === '1' && atualG && (
                     <div className="tg-grade tg-g1">
                       <Funcoes c={atualG} area={areaG} abrir={(a) => irPara(atualG.id, a)} />
@@ -688,7 +754,7 @@ export default function App() {
                     </div>
                   )}
                   {tela === '3' && (nivel === 'inicio'
-                    ? <CartoesGrupos clientes={clientes} abrirGrupo={(g) => { setGrupoG(g); setNivel('grupo') }} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} />
+                    ? <CartoesGrupos clientes={clientes} abrirGrupo={(g) => { setGrupoG(g); setNivel('grupo') }} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} novoCliente={criarCliente} />
                     : nivel === 'grupo'
                       ? <CartoesSecretarias key={grupoAtual} clientes={doGrupo} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} novaSecretaria={doGrupo.some((c) => c.modelo !== 'secretaria') ? () => novaSecretaria(doGrupo.find((c) => c.modelo !== 'secretaria' && !c.gabinete) ?? doGrupo.find((c) => c.modelo !== 'secretaria')!) : undefined} />
                       : <div className="tg-centro">{torre(true)}</div>)}
@@ -706,7 +772,9 @@ export default function App() {
           </>
         )}
       </main>
-      <nav className="inferior">{NAV.map(([a, , t]) => <button key={a} className={aba === a ? 'on' : ''} onClick={() => { if (a === 'clientes') { setNovo(null); if (aba === 'clientes') setNivel('inicio') } setAba(a) }}><i>{icone(a)}</i>{t}</button>)}</nav>
+      <BarraInferior ap={ap} itens={NAV} aba={aba} ir={irAba} maisAberto={folha === 'mais'} abrirMais={() => setFolha('mais')} abrirCriar={() => setFolha('criar')} />
+      {folha === 'mais' && <FolhaMais ap={ap} itens={NAV} ir={irAba} fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} sair={() => { setFolha(''); void sair() }} />}
+      {folha === 'criar' && <FolhaCriar fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} />}
     </div>
   )
 }

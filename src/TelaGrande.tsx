@@ -8,7 +8,8 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { estaOnline, normal, type Cliente } from './lib'
+import { estaOnline, normal, type Cliente, type Status } from './lib'
+import { useAparencia as useAparenciaTG } from './Aparencia'
 import { ABERTO, carregarTudo, juntarPessoas, type Area, type Dados } from './Torre'
 
 export type TelaGrande = '1' | '2' | '3'
@@ -200,55 +201,164 @@ export function Coluna<T>({ titulo, itens, chave, nome, atual, escolher, extra, 
   )
 }
 
-/* ------------------------------------------------------------------ 3 · Cartões por nível */
-export function CartoesGrupos({ clientes, abrirGrupo, abrirCliente }: { clientes: Cliente[]; abrirGrupo: (g: string) => void; abrirCliente: (id: string) => void }) {
+/* ------------------------------------------------------------------ 3 · Cartões por nível
+ * dono 13/12: Clientes nas três aparências. Aurora: cartão por grupo com barra de situação.
+ * Cockpit: tabela que abre o grupo e mostra cada secretaria. Marca: cartão com selo e 3 números. */
+type Filtro = 'todos' | 'prefeituras' | 'governos' | Status
+const tipoGrupo = (g: Grupo) => (g.nome === SEM_GRUPO ? '' : g.clientes.some((c) => c.modelo === 'governo') ? 'governos' : 'prefeituras')
+export const siglaDe = (nome: string) => {
+  const p = nome.replace(/\(.*?\)/g, ' ').split(/\s+/).filter((x) => x && !/^(de|da|do|das|dos|e)$/i.test(x))
+  return ((p[0]?.[0] ?? '') + (p[1]?.[0] ?? p[0]?.[1] ?? '')).toUpperCase()
+}
+const somar = (l: Cliente[], r: Record<string, Resumo | null>) => {
+  let pessoas = 0, online = 0, chamados = 0, atrasados = 0, ok = true
+  for (const c of l) { const x = r[c.id]; if (x === undefined) { ok = false; continue } if (!x) continue; pessoas += x.pessoas; online += x.online; chamados += x.chamados; atrasados += x.atrasados }
+  return { pessoas, online, chamados, atrasados, ok }
+}
+const n = (v: number, ok: boolean) => (ok ? String(v) : '…')
+const plural = (q: number, um: string, varios: string) => `${q} ${q === 1 ? um : varios}`
+function Seta() { return <svg className="cl-seta" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg> }
+function Lupa() { return <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg> }
+function Mais() { return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg> }
+
+export function CartoesGrupos({ clientes, abrirGrupo, abrirCliente, novoCliente }: { clientes: Cliente[]; abrirGrupo: (g: string) => void; abrirCliente: (id: string) => void; novoCliente?: () => void }) {
+  const ap = useAparenciaTG()
   const [busca, setBusca] = useState('')
+  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [aberto, setAberto] = useState<Record<string, boolean>>({})
+  const [todas, setTodas] = useState<Record<string, boolean>>({})
+  const { r } = useResumos(clientes)
   const b = normal(busca)
   const grupos = agrupar(clientes)
   const achados = b ? clientes.filter((c) => casa(c, b)) : []
+  const cockpit = ap === 'cockpit'
+  const conta = (s: Status) => clientes.filter((c) => c.status === s).length
+  const filtros: [Filtro, string, number | null][] = cockpit
+    ? [['todos', 'Todos', clientes.length], ['ativo', 'Ativos', conta('ativo')], ['implantando', 'Implant.', conta('implantando')], ['suspenso', 'Susp.', conta('suspenso')]]
+    : [['todos', 'Todos', null], ['prefeituras', 'Prefeituras', null], ['governos', 'Governos', null]]
+  const visiveis = grupos
+    .map((g) => (filtro === 'ativo' || filtro === 'implantando' || filtro === 'suspenso' ? { ...g, clientes: g.clientes.filter((c) => c.status === filtro) } : g))
+    .filter((g) => g.clientes.length && (filtro === 'todos' || filtro === 'ativo' || filtro === 'implantando' || filtro === 'suspenso' || tipoGrupo(g) === filtro))
+  const cab = (
+    <div className="cl-cab">
+      <div className="cl-cab-txt">
+        <small>{plural(grupos.length, 'grupo', 'grupos')} · {plural(clientes.length, 'cliente', 'clientes')}</small>
+        <h2>Clientes <i>{clientes.length}</i></h2>
+      </div>
+      {novoCliente && <button type="button" className="primario cl-novo" aria-label="Novo cliente" title="Novo cliente" onClick={novoCliente}><Mais /></button>}
+    </div>
+  )
+  const buscaEl = (
+    <label className="cl-busca">
+      <Lupa />
+      <input type="search" placeholder={cockpit ? 'Buscar prefeitura, governo, secretaria' : 'Buscar cliente ou secretaria'} aria-label="Buscar cliente ou secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />
+    </label>
+  )
+  const chips = !b && (
+    <div className="cl-chips" role="group" aria-label="Filtrar clientes">
+      {filtros.map(([f, t, q]) => <button key={f} type="button" className={'chip' + (filtro === f ? ' on' : '')} aria-pressed={filtro === f} onClick={() => setFiltro(f)}>{t}{q !== null && <i>{q}</i>}</button>)}
+    </div>
+  )
   return (
-    <>
-      <input className="tg-busca grande" placeholder="Buscar em tudo: prefeitura, governo, secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />
+    <div className={'cl cl-' + ap}>
+      <div className="cl-topo">{cab}{buscaEl}{chips}</div>
       {b ? (
-        <div className="tg-cartoes">
-          {achados.map((c) => <button key={c.id} className="tg-cartao" onClick={() => abrirCliente(c.id)}><b>{c.nome}</b><small>{grupoDe(c)} · {c.status}</small></button>)}
+        <div className="cl-lista">
+          {achados.map((c) => <button key={c.id} type="button" className="cl-achado" onClick={() => abrirCliente(c.id)}><i className={'tg-bola ' + (BOLA[c.status] ?? '')} /><span><b>{c.nome}</b><small>{grupoDe(c)} · {NOME_ST[c.status] ?? c.status}</small></span><Seta /></button>)}
           {!achados.length && <p className="dica">Nada com esse nome.</p>}
         </div>
+      ) : cockpit ? (
+        <div className="cl-tab" role="table" aria-label="Clientes">
+          <div className="cl-tab-cab" role="row"><span role="columnheader">Cliente</span><span role="columnheader" title="Pessoas">Pess.</span><span role="columnheader" title="Online">On</span><span role="columnheader" title="Chamados">Ch.</span></div>
+          {visiveis.map((g) => {
+            const ab = Boolean(aberto[g.nome]), imp = g.clientes.filter((c) => c.status === 'implantando').length
+            const lim = todas[g.nome] ? g.clientes : g.clientes.slice(0, 6)
+            return (
+              <div key={g.nome} className={'cl-tab-g' + (ab ? ' aberto' : '')} role="rowgroup">
+                <button type="button" className="cl-tab-grupo" aria-expanded={ab} onClick={() => setAberto((o) => ({ ...o, [g.nome]: !ab }))}>
+                  <Seta /><b>{g.nome}</b>{imp > 0 && <em className="cl-pill">{imp} impl.</em>}<span className="cl-q">{g.clientes.length}</span>
+                </button>
+                {ab && <>
+                  {lim.map((c) => { const x = r[c.id]; const ok = x !== undefined; return (
+                    <button key={c.id} type="button" role="row" className="cl-tab-sec" onClick={() => abrirCliente(c.id)}>
+                      <span role="cell"><i className={'tg-bola ' + (BOLA[c.status] ?? '')} />{c.nome}</span>
+                      <span role="cell">{n(x?.pessoas ?? 0, ok)}</span><span role="cell" className="on">{n(x?.online ?? 0, ok)}</span><span role="cell" className={x?.chamados ? 'ch' : ''}>{n(x?.chamados ?? 0, ok)}</span>
+                    </button>) })}
+                  {g.clientes.length > 6 && !todas[g.nome] && <button type="button" className="cl-tab-mais" onClick={() => setTodas((o) => ({ ...o, [g.nome]: true }))}>+ {plural(g.clientes.length - 6, 'secretaria', 'secretarias')}</button>}
+                  <button type="button" className="cl-tab-mais" onClick={() => abrirGrupo(g.nome)}>Abrir {g.nome}</button>
+                </>}
+              </div>
+            )
+          })}
+          {!visiveis.length && <p className="dica">Nenhum cliente nessa situação.</p>}
+        </div>
       ) : (
-        <div className="tg-cartoes">
-          {grupos.map((g) => (
-            <button key={g.nome} className="tg-cartao" onClick={() => abrirGrupo(g.nome)}>
-              <b>{g.nome}</b>
-              <small>{g.clientes.length} {g.clientes.length === 1 ? 'secretaria' : 'secretarias'} · {g.clientes.filter((c) => c.status === 'ativo').length} ativas</small>
-              {g.clientes.some((c) => c.status !== 'ativo') && <small className="al">{g.clientes.filter((c) => c.status === 'implantando').length} implantando · {g.clientes.filter((c) => c.status === 'suspenso').length} suspensas</small>}
-            </button>
-          ))}
+        <div className="cl-grupos">
+          {visiveis.map((g) => {
+            const s = somar(g.clientes, r)
+            const at = g.clientes.filter((c) => c.status === 'ativo').length, imp = g.clientes.filter((c) => c.status === 'implantando').length, sus = g.clientes.filter((c) => c.status === 'suspenso').length
+            const nsec = plural(g.clientes.length, 'secretaria', 'secretarias')
+            return (
+              <button key={g.nome} type="button" className="cl-g" onClick={() => abrirGrupo(g.nome)}>
+                <span className="cl-g-cab">
+                  <span className="cl-mono" aria-hidden="true">{siglaDe(g.nome)}</span>
+                  <span className="cl-g-nome"><b>{g.nome}</b><small>{ap === 'marca' ? nsec + (imp ? ` · ${imp} implantando` : '') : `${nsec} · ${n(s.pessoas, s.ok)} pessoas · ${n(s.online, s.ok)} online`}</small></span>
+                  <Seta />
+                </span>
+                {ap === 'marca' ? (
+                  <span className="cl-tres">
+                    <span><b>{n(s.pessoas, s.ok)}</b><small>Pessoas</small></span>
+                    <span><b>{n(s.online, s.ok)}</b><small>Online</small></span>
+                    <span className={s.chamados ? 'ch' : ''}><b>{n(s.chamados, s.ok)}</b><small>Chamados</small></span>
+                  </span>
+                ) : (
+                  <>
+                    <span className="cl-barra" aria-hidden="true">{at > 0 && <i className="ok" style={{ flexGrow: at }} />}{imp > 0 && <i className="imp" style={{ flexGrow: imp }} />}{sus > 0 && <i className="sus" style={{ flexGrow: sus }} />}</span>
+                    <span className="cl-g-pe"><span>{at} {at === 1 ? 'ativa' : 'ativas'}{imp > 0 && <em className="imp">{imp} implantando</em>}{sus > 0 && <em className="sus">{sus} {sus === 1 ? 'suspensa' : 'suspensas'}</em>}</span>{s.chamados > 0 && <em className="ch">{plural(s.chamados, 'chamado', 'chamados')}</em>}</span>
+                  </>
+                )}
+              </button>
+            )
+          })}
+          {!visiveis.length && <p className="dica">Nenhum cliente nesse filtro.</p>}
         </div>
       )}
-    </>
+    </div>
   )
 }
 export function CartoesSecretarias({ clientes, abrirCliente, novaSecretaria }: { clientes: Cliente[]; abrirCliente: (id: string) => void; novaSecretaria?: () => void }) {
+  const ap = useAparenciaTG()
   const { r } = useResumos(clientes)
   const [busca, setBusca] = useState('')
   const l = clientes.filter((c) => casa(c, normal(busca)))
-  const v = (n?: number) => (n === undefined ? '…' : n)
+  const s = somar(clientes, r)
+  const v = (q?: number) => (q === undefined ? '…' : q)
   return (
-    <>
-      {clientes.length > 6 && <input className="tg-busca" placeholder="Buscar secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} />}
-      <div className="tg-cartoes">
+    <div className={'cl cl-sec cl-' + ap}>
+      <div className="cl-sec-cab">
+        <p className="cl-sec-res"><b>{plural(clientes.length, 'secretaria', 'secretarias')}</b> · {n(s.pessoas, s.ok)} pessoas · {n(s.online, s.ok)} online · {n(s.chamados, s.ok)} chamados</p>
+        {novaSecretaria && <button type="button" className="cl-nova" onClick={novaSecretaria}><Mais />Nova secretaria</button>}
+      </div>
+      {clientes.length > 6 && <label className="cl-busca"><Lupa /><input type="search" placeholder="Buscar secretaria" aria-label="Buscar secretaria" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>}
+      <div className="cl-secs">
         {l.map((c) => {
           const x = r[c.id] ?? undefined
           return (
-            <button key={c.id} className="tg-cartao" onClick={() => abrirCliente(c.id)}>
-              <b><i className={'tg-bola ' + (BOLA[c.status] ?? '')} /> {c.nome}</b>
-              <small><b>{v(x?.pessoas)}</b> pessoas · <span className="ok">{v(x?.online)} online</span></small>
-              <small><span className={x?.chamados ? 'ru' : ''}>{v(x?.chamados)} chamados</span> · <span className={x?.atrasados ? 'al' : ''}>{v(x?.atrasados)} atrasos</span></small>
+            <button key={c.id} type="button" className="cl-s" onClick={() => abrirCliente(c.id)}>
+              <span className="cl-s-cab"><i className={'tg-bola ' + (BOLA[c.status] ?? '')} /><b>{c.nome}</b>
+                {c.status !== 'ativo' ? <em className={'cl-tag ' + (c.status === 'suspenso' ? 'sus' : 'imp')}>{NOME_ST[c.status] ?? c.status}</em> : x?.atrasados ? <em className="cl-tag sus">{plural(x.atrasados, 'atraso', 'atrasos')}</em> : null}
+              </span>
+              <span className="cl-tres">
+                <span><b>{v(x?.pessoas)}</b><small>Pessoas</small></span>
+                <span className="on"><b>{v(x?.online)}</b><small>Online</small></span>
+                <span className={x?.chamados ? 'ch' : ''}><b>{v(x?.chamados)}</b><small>Chamados</small></span>
+              </span>
             </button>
           )
         })}
-        {novaSecretaria && <button className="tg-cartao tg-cartao-novo" onClick={novaSecretaria}><b>＋ Nova secretaria</b><small>manual, pelo assistente, por PDF ou foto</small></button>}
+        {busca && !l.length && <p className="dica">Nada com esse nome.</p>}
       </div>
-    </>
+      {novaSecretaria && <p className="dica cl-nova-dica">Nova secretaria: manual, pelo assistente, por PDF ou foto.</p>}
+    </div>
   )
 }

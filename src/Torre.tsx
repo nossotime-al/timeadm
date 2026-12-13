@@ -10,6 +10,8 @@ import {
 import './torre.css'
 import { Seletor, lembrarRecente } from './Seletor'
 import { AvisosCliente } from './Avisos'
+import { Ic, type NomeIcone } from './icones'
+import { useAparencia } from './Aparencia'
 
 /*
  * Time ADM · Modelo 3 "Torre de controle" (escolhido pelo dono em 29/11).
@@ -227,7 +229,7 @@ export function Torre({ clientes, ajustes, novoCliente, novaSecretaria, foco, se
           ) : (
             <section className="torre-area">
               {!['pessoas', 'ajustes'].includes(area) && (
-                <div className="chips">{LINHAS.filter(([k]) => !['pessoas', 'ajustes'].includes(k)).map(([k, ic, t]) => <button key={k} className={'chip' + (area === k ? ' on' : '')} onClick={() => abrir(k)}>{ic} {t}</button>)}</div>
+                <div className="chips">{LINHAS.filter(([k]) => !['pessoas', 'ajustes'].includes(k)).map(([k, , t]) => <button key={k} className={'chip' + (area === k ? ' on' : '')} onClick={() => abrir(k)}>{t}</button>)}</div>
               )}
               {conteudo(area)}
             </section>
@@ -250,33 +252,109 @@ export function Torre({ clientes, ajustes, novoCliente, novaSecretaria, foco, se
         </>
       ) : area ? (
         <section className="torre-area">
-          <button className="quieto voltar" onClick={() => setArea(null)}>‹ {cli.nome}</button>
+          <div className="ar-volta"><button className="ar-voltar" aria-label={`Voltar para ${cli.nome}`} onClick={() => setArea(null)}><Ic n="back" t={20} /></button><span>{cli.nome}</span></div>
           {conteudo(area)}
         </section>
       ) : (
-        <>
-          {cab}
-          <div className="tiles">
-            <Tile n={dados ? pessoas.filter((p) => p.ativo).length : null} t="Pessoas" s={`🟢 ${online} online agora`} onClick={() => abrir('pessoas')} />
-            {nt && <Tile n={dados ? cmdAbertos.length : null} cor="amarelo" t="Comandos abertos" s={`${cmdAtrasados.length} atrasados`} onClick={() => abrir('comandos')} />}
-            {cli.modulos.chamados && <Tile n={dados ? chAbertos.length : null} cor="vermelho" t="Chamados escolas" s={`${chUrg.length} urgentes`} onClick={() => abrir('chamados')} />}
-            {cli.modulos.inspecao && <Tile n={dados ? inspMes : null} t="Inspeções" s="no mês" onClick={() => abrir('inspecoes')} />}
-            {nt && <Tile n={dados ? reuSemana : null} t="Reuniões" s="nesta semana" onClick={() => abrir('reunioes')} />}
-            {nt && <Tile n={dados ? dados.nt?.conversas.ativasHoje ?? 0 : null} t="Conversas hoje" s="só números" onClick={() => abrir('conversas')} />}
-            {(cli.modulos.inspecao || cli.modulos.chamados) && <Tile n={dados ? dados.unidades.filter((u) => !u.arquivada).length : null} t="Escolas / unidades" s={`${(dados?.pendencias ?? []).filter((x) => x.status === 'aberto').length} reincidências pendentes`} onClick={() => abrir('escolas')} />}
-            {nt && <Tile n={dados ? agendaProx : null} t="Agenda" s="próximos 7 dias" onClick={() => abrir('agenda')} />}
-            {nt && <button className="t w" onClick={() => abrir('estrutura')}><span><small>🧭 Setores · Meus blocos · Pedidos de outras secretarias</small><b>{dados ? `${dados.nt?.setores.length ?? 0} setores · ${dados.nt?.blocos.length ?? 0} blocos · ${dados.nt?.pedidos.length ?? 0} pedidos` : '…'}</b></span><i>›</i></button>}
-            {nt && <button className="t w" onClick={() => abrir('avisos')}><span><small>📣 Avisos fixados</small><b>Enviar aviso que fica na tela até a pessoa fechar</b></span><i>›</i></button>}
-            <button className="t w" onClick={() => abrir('mais')}>
-              <span><small>📦 Espaço · ✉️ Convites · 🗑️ Lixeira</small><b>{dados ? `${lixo} na lixeira` : '…'}</b></span><i>›</i>
-            </button>
-            <button className="t w" onClick={() => abrir('ajustes')}>
-              <span><small>⚙️ Ajustes</small><b>Convidar · Logo · Módulos</b></span><i>›</i>
-            </button>
-          </div>
-        </>
+        <PainelCliente cli={cli} dados={dados} online={online} pessoasAtivas={pessoas.filter((p) => p.ativo).length} nt={nt}
+          n={{ cmd: cmdAbertos.length, cmdAtr: cmdAtrasados.length, ch: chAbertos.length, chUrg: chUrg.length, insp: inspMes, reu: reuSemana, agenda: agendaProx, lixo }}
+          abrir={abrir} abrirAjustes={abrirAjustes} recarregar={() => void carregar()} novoCliente={novoCliente} novaSecretaria={novaSecretaria && cli.modelo !== 'secretaria' ? () => novaSecretaria(cli) : undefined} />
       )}
-      <p className="torre-lgpd">🔒 Senhas e textos de conversa nunca aparecem. Cada área que você abre fica no Registro.</p>
+      <p className="torre-lgpd"><Ic n="lock" t={14} /> Senhas e textos de conversa nunca aparecem. Cada área que você abre fica no Registro.</p>
+    </div>
+  )
+}
+
+/* dono 13/12: Painel do cliente nas três aparências (Aurora: cartão com Convidar e Entrar como ADM, números e áreas em lista;
+ * Cockpit: ativo no topo, Convidar e os dois apps, 4 números e as áreas com contagem; Marca: faixa com o nome, botão dourado, números e áreas em blocos). */
+const siglaCli = (nome: string) => { const p = nome.replace(/\(.*?\)/g, ' ').split(/\s+/).filter((x) => x && !/^(de|da|do|das|dos|e)$/i.test(x)); return ((p[0]?.[0] ?? '') + (p[1]?.[0] ?? p[0]?.[1] ?? '')).toUpperCase() }
+type NumsPainel = { cmd: number; cmdAtr: number; ch: number; chUrg: number; insp: number; reu: number; agenda: number; lixo: number }
+function PainelCliente({ cli, dados, online, pessoasAtivas, nt, n, abrir, abrirAjustes, recarregar, novoCliente, novaSecretaria }: { cli: Cliente; dados: Dados | null; online: number; pessoasAtivas: number; nt: boolean; n: NumsPainel; abrir: (a: Area) => void; abrirAjustes: (m: string) => void; recarregar: () => void; novoCliente: () => void; novaSecretaria?: () => void }) {
+  const ap = useAparencia()
+  const [apps, setApps] = useState(false)
+  const v = (x: number | string) => (dados ? x : '…')
+  const tc = cli.modulos.inspecao || cli.modulos.chamados
+  const mods = MODULOS_NOMES.filter(([k]) => cli.modulos[k]).map(([, t]) => t).join(' · ') || 'Nenhum módulo ligado'
+  const st = cli.status === 'ativo' ? 'Ativo' : cli.status === 'suspenso' ? 'Suspenso' : 'Implantando'
+  const linkTC = `${SITE_OPERACAO}?orgao=${encodeURIComponent(cli.id)}`
+  const linkNT = `${SITE_NOSSOTIME}?inst=${encodeURIComponent(instituicaoDe(cli))}&org=${encodeURIComponent(cli.id)}`
+  const reinc = (dados?.pendencias ?? []).filter((x) => x.status === 'aberto').length
+  const nums: { k: Area; t: string; v: number | string; s: string; cor?: 'vm' | 'am' | 'ok' }[] = [
+    { k: 'pessoas', t: 'Pessoas', v: v(pessoasAtivas), s: `${online} online`, cor: 'ok' },
+    ...(nt ? [{ k: 'comandos' as Area, t: 'Comandos', v: v(n.cmd), s: n.cmdAtr ? `${n.cmdAtr} ${n.cmdAtr === 1 ? 'atrasado' : 'atrasados'}` : 'nenhum atrasado', cor: n.cmdAtr ? 'am' as const : undefined }] : []),
+    ...(cli.modulos.chamados ? [{ k: 'chamados' as Area, t: 'Chamados', v: v(n.ch), s: n.chUrg ? `${n.chUrg} ${n.chUrg === 1 ? 'urgente' : 'urgentes'}` : 'nenhum urgente', cor: n.chUrg ? 'vm' as const : undefined }] : []),
+    ...(cli.modulos.inspecao ? [{ k: 'inspecoes' as Area, t: 'Inspeções', v: v(n.insp), s: 'no mês' }] : []),
+  ]
+  const areas: { k: Area; ic: NomeIcone; t: string; s: string; v?: number | string; alerta?: boolean }[] = [
+    ...(tc ? [{ k: 'escolas' as Area, ic: 'school' as NomeIcone, t: 'Escolas e unidades', s: reinc ? `${reinc} ${reinc === 1 ? 'reincidência' : 'reincidências'}` : 'inspeções, chamados e reincidências', v: v(dados ? dados.unidades.filter((u) => !u.arquivada).length : 0), alerta: reinc > 0 }] : []),
+    ...(nt ? [
+      { k: 'reunioes' as Area, ic: 'cal' as NomeIcone, t: 'Reuniões e atas', s: 'na semana', v: v(n.reu) },
+      { k: 'agenda' as Area, ic: 'clock' as NomeIcone, t: 'Agenda', s: 'próximos 7 dias', v: v(n.agenda) },
+      { k: 'estrutura' as Area, ic: 'layers' as NomeIcone, t: 'Setores, blocos e pedidos', s: dados ? `${dados.nt?.blocos.length ?? 0} blocos · ${dados.nt?.pedidos.length ?? 0} pedidos` : 'setores, blocos e pedidos', v: v(dados?.nt?.setores.length ?? 0) },
+      { k: 'conversas' as Area, ic: 'chat' as NomeIcone, t: 'Conversas', s: 'hoje · só números', v: v(dados?.nt?.conversas.ativasHoje ?? 0) },
+      { k: 'avisos' as Area, ic: 'bell' as NomeIcone, t: 'Avisos fixados', s: 'ficam na tela até a pessoa fechar' },
+    ] : []),
+    { k: 'mais', ic: 'box', t: 'Espaço, convites e lixeira', s: 'na lixeira', v: v(n.lixo) },
+    { k: 'ajustes', ic: 'gear', t: 'Ajustes', s: 'convidar, logo, módulos, suspender' },
+  ]
+  const entrar = (
+    <>
+      {tc && <a className={'btn pc-app' + (ap === 'cockpit' ? '' : ' pc-app-l')} href={linkTC} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Time em Campo')}>{ap !== 'cockpit' && <Ic n="ext" t={17} />}Time em Campo</a>}
+      {nt && <a className={'btn pc-app' + (ap === 'cockpit' ? '' : ' pc-app-l')} href={linkNT} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Nosso Time')}>{ap !== 'cockpit' && <Ic n="ext" t={17} />}Nosso Time</a>}
+    </>
+  )
+  return (
+    <div className={'pc pc-' + ap}>
+      <section className="pc-cab" aria-label={cli.nome}>
+        <div className="pc-cab-topo">
+          {cli.prefeitura && <small className="pc-grupo">{cli.prefeitura}</small>}
+          <span className="pc-cab-acoes">
+            <button type="button" className="quieto pc-ic" title="Atualizar números" aria-label="Atualizar números" onClick={recarregar}><Ic n="refresh" t={19} /></button>
+            <button type="button" className="quieto pc-ic" title="Ajustes do cliente" aria-label="Ajustes do cliente" onClick={() => abrir('ajustes')}><Ic n="gear" t={19} /></button>
+          </span>
+        </div>
+        <div className="pc-id">
+          {cli.logo_url ? <img className="pc-mono pc-logo" src={cli.logo_url} alt={'Brasão ' + cli.nome} /> : <span className="pc-mono" aria-hidden="true">{siglaCli(cli.nome)}</span>}
+          <div className="pc-id-txt">
+            <h2>{cli.nome}</h2>
+            <p><em className={'pc-st pc-st-' + cli.status}>{st}</em><span>{mods}</span></p>
+          </div>
+        </div>
+        <div className="pc-botoes">
+          <button type="button" className="primario pc-convidar" onClick={() => abrirAjustes('convite')}><Ic n="mailplus" t={19} />Convidar</button>
+          {ap === 'cockpit' ? entrar : (tc || nt) && (
+            <span className="pc-entrar">
+              <button type="button" className="pc-entrar-b" aria-expanded={apps} onClick={() => setApps((x) => !x)}><Ic n="ext" t={18} />Entrar como ADM</button>
+              {apps && <span className="pc-entrar-l" role="group" aria-label="Entrar nas telas do cliente">{entrar}</span>}
+            </span>
+          )}
+        </div>
+      </section>
+      <div className={'pc-nums q' + nums.length}>
+        {nums.map((x) => (
+          <button key={x.k} type="button" className="pc-n" onClick={() => abrir(x.k)}>
+            <small className="pc-n-t">{x.t}</small><b>{x.v}</b><span className={'pc-n-s' + (x.cor ? ' ' + x.cor : '')}>{x.s}</span>
+          </button>
+        ))}
+      </div>
+      <section className="pc-areas" aria-label="Áreas do cliente">
+        <div className="pc-areas-cab"><h3>Áreas do cliente</h3><small>{areas.length} áreas</small></div>
+        <div className="pc-areas-l">
+          {areas.map((a) => (
+            <button key={a.k} type="button" className="pc-a" onClick={() => abrir(a.k)}>
+              <span className="pc-a-ic"><Ic n={a.ic} t={19} /></span>
+              <span className="pc-a-txt"><b>{a.t}</b><small className={a.alerta ? 'al' : ''}>{a.s}</small></span>
+              {a.v !== undefined ? <em className="pc-a-v">{a.v}</em> : null}
+              <Ic n="chev" t={16} className="pc-a-seta" />
+            </button>
+          ))}
+        </div>
+      </section>
+      <div className="pc-mais">
+        <button type="button" className="quieto" onClick={() => abrirAjustes('editar')}><Ic n="edit" t={17} />Editar cliente</button>
+        {novaSecretaria && <button type="button" className="quieto" onClick={novaSecretaria}><Ic n="plus" t={17} />Nova secretaria</button>}
+        <button type="button" className="quieto" onClick={novoCliente}><Ic n="plus" t={17} />Novo cliente</button>
+      </div>
     </div>
   )
 }
@@ -286,7 +364,7 @@ function Tile({ n, t, s, cor, onClick }: { n: number | null; t: string; s: strin
 }
 
 function Filtros<T extends string>({ op, v, set }: { op: [T, string][]; v: T; set: (x: T) => void }) {
-  return <div className="chips">{op.map(([k, t]) => <button key={k} className={'chip' + (v === k ? ' on' : '')} onClick={() => set(k)}>{t}</button>)}</div>
+  return <div className="chips filtros" role="group">{op.map(([k, t]) => <button key={k} aria-pressed={v === k} className={'chip' + (v === k ? ' on' : '')} onClick={() => set(k)}>{t}</button>)}</div>
 }
 
 /** B2-15: liberar para esta pessoa ver a tela de um chefe (só para acompanhar; nada sai em nome do chefe). */
@@ -578,42 +656,60 @@ function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente;
 
 export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli: Cliente; pessoas: Pessoa[]; recarregar: () => Promise<void>; clientes: Cliente[]; semTitulo?: boolean }) {
   const [f, setF] = useState<'todos' | 'online' | 'adm' | 'off'>('todos')
-  // Dono 08/12: "Editar" e "Apagar" à vista em cada pessoa (antes só apareciam depois de abrir a pessoa).
+  // Dono 08/12: Editar, Promover e Apagar em cada pessoa. Dono 13/12 (aparências): as ações ficam no menu ⋯ de cada pessoa.
   const [aberto, setAberto] = useState<{ uid: string; modo: Modo; n: number } | null>(null)
-  const abrirEm = (uid: string, modo: Modo) => setAberto((a) => a?.uid === uid && a.modo === modo ? null : { uid, modo, n: (a?.n ?? 0) + 1 })
+  const [menu, setMenu] = useState('')
+  const [busca, setBusca] = useState('')
+  const abrirEm = (uid: string, modo: Modo) => { setMenu(''); setAberto((a) => a?.uid === uid && a.modo === modo ? null : { uid, modo, n: (a?.n ?? 0) + 1 }) }
   const [aviso, setAviso] = useState(''); const [erro, setErro] = useState('')
-  const l = pessoas.filter((p) => f === 'todos' ? true : f === 'online' ? estaOnline(p.p) : f === 'adm' ? p.papeis.some((x) => /ADM/.test(x)) : !p.ativo)
+  useEffect(() => {
+    if (!menu) return
+    const fora = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('.pe-menu-caixa')) setMenu('') }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu('') }
+    document.addEventListener('click', fora); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('click', fora); document.removeEventListener('keydown', esc) }
+  }, [menu])
+  const b = normal(busca)
+  const ehAdm = (p: Pessoa) => p.papeis.some((x) => /ADM/.test(x))
+  const l = pessoas.filter((p) => (f === 'todos' ? true : f === 'online' ? estaOnline(p.p) : f === 'adm' ? ehAdm(p) : !p.ativo) && (!b || normal(`${p.nome} ${p.email ?? ''}`).includes(b)))
+  const ini = (nome: string) => nome.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
   return (
-    <>
-      {!semTitulo && <h2>👥 Pessoas</h2>}
-      <Filtros v={f} set={setF} op={[['todos', `Todos ${pessoas.length}`], ['online', `🟢 Online ${pessoas.filter((p) => estaOnline(p.p)).length}`], ['adm', 'ADM'], ['off', 'Desativados']]} />
+    <div className="pe">
+      {!semTitulo && <div className="pe-cab"><h2>Pessoas <i>{pessoas.length}</i></h2><small>{cli.nome}</small></div>}
+      <label className="cl-busca pe-busca"><Ic n="search" t={18} /><input type="search" placeholder="Nome ou e-mail" aria-label="Buscar pessoa por nome ou e-mail" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+      <Filtros v={f} set={setF} op={[['todos', `Todos ${pessoas.length}`], ['online', `Online ${pessoas.filter((p) => estaOnline(p.p)).length}`], ['adm', `ADM ${pessoas.filter(ehAdm).length}`], ['off', `Desativados ${pessoas.filter((p) => !p.ativo).length}`]]} />
       {aviso && <p className="ok-txt" onClick={() => setAviso('')}>{aviso}</p>}
       {erro && <p className="erro">{erro}</p>}
       {!l.length && <p className="dica">Ninguém aqui.</p>}
-      <div className="lista">
+      {l.length > 0 && <div className="lista pe-lista">
         {l.map((p) => (
           <details key={p.uid} className="pessoa" open={aberto?.uid === p.uid}>
             <summary onClick={(e) => { e.preventDefault(); abrirEm(p.uid, '') }}>
-              <span className="av">{p.nome.split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase()}<i className={estaOnline(p.p) ? 'on' : ''} /></span>
-              <span className="pn"><b>{p.nome}</b><small>{p.papeis.join(' / ')}</small></span>
-              {<span className="acoes-pessoa">
-                <button className="mini" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'editar') }}>Editar</button>
-                {p.nt && <button className="mini" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'promover') }}>Promover</button>}
-                <button className="mini suspender" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'apagar') }}>Apagar</button>
-              </span>}
+              <span className="av">{ini(p.nome)}<i className={estaOnline(p.p) ? 'on' : ''} /></span>
+              <span className="pn"><b>{p.nome}</b><small>{p.papeis.join(' · ')}</small></span>
               <span className="pr">{!p.ativo ? <em className="tag ru">desativado</em> : estaOnline(p.p) ? <em className="tag ok">online</em> : <small>{haQuanto(p.p?.visto_em)}</small>}</span>
+              <span className="pe-menu-caixa">
+                <button type="button" className="quieto pe-menu-b" aria-label={'Ações de ' + p.nome} aria-haspopup="menu" aria-expanded={menu === p.uid} onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMenu((m) => m === p.uid ? '' : p.uid) }}><Ic n="more" t={20} /></button>
+                {menu === p.uid && (
+                  <span className="pe-menu" role="menu" aria-label={'Ações de ' + p.nome}>
+                    <button type="button" role="menuitem" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'editar') }}><Ic n="edit" t={18} />Editar</button>
+                    {p.nt && <button type="button" role="menuitem" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'promover') }}><Ic n="arrow" t={18} />Promover</button>}
+                    <button type="button" role="menuitem" className="perigo" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'apagar') }}><Ic n="trash" t={18} />Apagar</button>
+                  </span>
+                )}
+              </span>
             </summary>
             <div className="linha">
               {p.email && <small className="dica">{p.email}</small>}
-              {p.email && <button onClick={async () => { try { await redefinirSenha(p.email!); setAviso(`Link de nova senha enviado para ${p.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}>🔑 Redefinir senha</button>}
-              {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await pedirSenha(`${p.op!.ativo ? 'Desativar' : 'Reativar'} ${p.nome} no Time em Campo.`); await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)) } }}>{p.op.ativo ? '⏸️ Desativar no Time em Campo' : '▶️ Reativar no Time em Campo'}</button>}
+              {p.email && <button onClick={async () => { try { await redefinirSenha(p.email!); setAviso(`Link de nova senha enviado para ${p.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}><Ic n="key" t={17} />Redefinir senha</button>}
+              {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await pedirSenha(`${p.op!.ativo ? 'Desativar' : 'Reativar'} ${p.nome} no Time em Campo.`); await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)) } }}>{p.op.ativo ? 'Desativar no Time em Campo' : 'Reativar no Time em Campo'}</button>}
             </div>
             {aberto?.uid === p.uid && <EditarPessoa key={aberto.n} cli={cli} p={p} clientes={clientes} modoInicial={aberto.modo} pronto={async (t) => { setAviso(t); setAberto(null); await recarregar() }} />}
           </details>
         ))}
-      </div>
+      </div>}
       <p className="dica">Online = app aberto nos últimos 5 minutos.</p>
-    </>
+    </div>
   )
 }
 
@@ -621,6 +717,18 @@ const NOME_FORMATO = (i: ItemNT) => i.formato === 'obra' ? 'Obra' : i.formato ==
 const NOME_REG: Record<string, string> = { comentario: '💬 Comentário', progresso: '📈 Progresso', validacao: '✔️ Validação', parte: '🧩 Parte concluída', fechamento: '✅ Concluído', rejeicao: '⛔ Rejeitado', cobranca: '📣 Cobrança', apoio: '🤝 Apoio', reaberto: '🔄 Reaberto', cancelamento: '🚫 Cancelado', edicao: '✏️ Edição', repasse: '➡️ Repasse', monitorar: '👁️ Monitorar', inicio: '▶️ Iniciou', recusa_apoio: '🙅 Recusou apoio' }
 const STATUS_NT: Record<string, string> = { aberto: 'Aberto', andamento: 'Fazendo', resolvido: 'Resolvido', rejeitado: 'Rejeitado', cancelado: 'Cancelado' }
 const Anexos = ({ l }: { l?: { url: string; nome: string }[] }) => l?.length ? <span className="anexos">{l.map((x, k) => <a key={k} href={x.url} target="_blank" rel="noopener noreferrer">📎 {x.nome || 'anexo'}</a>)}</span> : null
+
+/* dono 13/12 (lote 3): cabeçalho, faixa de números e linhas das listas do cliente nas três aparências */
+function Cab({ ic, t, app }: { ic: NomeIcone; t: string; app?: string }) {
+  return <div className="ar-cab"><span className="ar-cab-ic" aria-hidden="true"><Ic n={ic} t={20} /></span><div className="ar-cab-txt">{app && <p className="ar-cap">{app}</p>}<h2>{t}</h2></div></div>
+}
+function Nums({ l }: { l: { t: string; v: number | string; s?: string; cor?: 'vermelho' | 'laranja' | 'verde'; on?: boolean; ir?: () => void }[] }) {
+  return <div className="ar-nums">{l.map((x) => {
+    const corpo = <><small>{x.t}</small><b className={x.cor}>{x.v}</b>{x.s && <em>{x.s}</em>}</>
+    return x.ir ? <button key={x.t} className={'ar-n' + (x.on ? ' on' : '')} aria-pressed={x.on} onClick={x.ir}>{corpo}</button> : <div key={x.t} className="ar-n">{corpo}</div>
+  })}</div>
+}
+const Barra = ({ pct }: { pct: number }) => <span className="ar-barra" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${pct}% feito`}><span className="ar-trilho"><i style={{ width: pct + '%' }} /></span><b>{pct}%</b></span>
 
 function ListaComandos({ itens }: { itens: ItemNT[] }) {
   const [f, setF] = useState<'abertos' | 'radar' | 'resolvidos' | 'todos'>('abertos')
@@ -631,27 +739,31 @@ function ListaComandos({ itens }: { itens: ItemNT[] }) {
   const cobr = (i: ItemNT) => i.registros.filter((r) => r.tipo === 'cobranca').length
   return (
     <>
-      <h2>📌 Comandos, chamados, monitoramento e obras · Nosso Time</h2>
-      <Filtros v={f} set={setF} op={[['abertos', `Abertos ${itens.filter((i) => ABERTO(i.status)).length}`], ['radar', `🚨 Radar (atrasados) ${itens.filter(atras).length}`], ['resolvidos', 'Fechados'], ['todos', 'Todos']]} />
+      <Cab ic="cmd" t="Comandos" app="Nosso Time · comandos, chamados, monitoramento e obras" />
+      <Nums l={[{ t: 'Abertos', v: itens.filter((i) => ABERTO(i.status)).length, on: f === 'abertos', ir: () => setF('abertos') }, { t: 'Atrasados', v: itens.filter(atras).length, s: 'no radar', cor: itens.some(atras) ? 'vermelho' : undefined, on: f === 'radar', ir: () => setF('radar') }, { t: 'Fechados', v: itens.filter((i) => !ABERTO(i.status)).length, cor: 'verde', on: f === 'resolvidos', ir: () => setF('resolvidos') }]} />
+      <Filtros v={f} set={setF} op={[['abertos', `Abertos ${itens.filter((i) => ABERTO(i.status)).length}`], ['radar', `Radar ${itens.filter(atras).length}`], ['resolvidos', 'Fechados'], ['todos', `Todos ${itens.length}`]]} />
       <Filtros v={fm} set={setFm} op={[['', 'Todos os tipos'], ['Comando', 'Comando'], ['Chamado', 'Chamado'], ['Monitoramento', 'Monitoramento'], ['Obra', 'Obras']]} />
       {!l.length && <p className="dica">Nada aqui.</p>}
       <div className="lista">{l.slice(0, 150).map((i) => {
         const pct = percentualNT(i)
         return (
-          <details key={i.id} className="li"><summary><b>{i.nivel && <em className={'tag ' + (PRIO[i.nivel] ?? 'ci')}>{i.nivel === 'media' ? 'Média' : i.nivel}</em>} {i.titulo}</b>
-            <small>{NOME_FORMATO(i)} · {STATUS_NT[i.status] ?? i.status}{i.formato && i.formato !== 'simples' ? ` · ${pct}%` : ''}{i.prazo ? ` · prazo ${quando(i.prazo)}` : ''}{atras(i) ? ' · ⚠️ atrasado' : ''}{cobr(i) ? ` · 📣 ${cobr(i)} cobranças` : ''}</small>
-            {i.formato && i.formato !== 'simples' && <span className="barra"><i style={{ width: pct + '%' }} /></span>}</summary>
+          <details key={i.id} className={'li ar-li' + (atras(i) ? ' atr' : '') + (!ABERTO(i.status) ? ' fim' : '')}><summary><span className={'li-ic ' + (PRIO[i.nivel ?? ''] ?? 'ci')} aria-hidden="true"><Ic n={!ABERTO(i.status) ? 'check' : 'task'} t={18} /></span>
+            <span className="li-txt"><b>{i.titulo}</b>
+            <small>{NOME_FORMATO(i)} · {STATUS_NT[i.status] ?? i.status}{i.prazo ? ` · prazo ${quando(i.prazo)}` : ''}</small>
+            {(atras(i) || cobr(i) > 0) && <em className="li-atr">{atras(i) ? 'atrasado' : ''}{atras(i) && cobr(i) ? ' · ' : ''}{cobr(i) ? `${cobr(i)} ${cobr(i) === 1 ? 'cobrança' : 'cobranças'}` : ''}</em>}
+            {i.formato && i.formato !== 'simples' && <Barra pct={pct} />}</span>
+            {i.nivel && <em className={'tag ' + (PRIO[i.nivel] ?? 'ci')}>{i.nivel === 'media' ? 'Média' : i.nivel}</em>}</summary>
             <div className="det">
               {i.descricao && <p>{i.descricao}</p>}
-              <small>Criado por <b>{i.criador_assinatura || i.criador_nome || '—'}</b> em {quando(i.criado_em)}{i.local ? ` · 📍 ${i.local}` : ''}</small>
+              <small>Criado por <b>{i.criador_assinatura || i.criador_nome || '—'}</b> em {quando(i.criado_em)}{i.local ? ` · ${i.local}` : ''}</small>
               {i.responsavel_nome && <small>Responsável: <b>{i.responsavel_nome}</b></small>}
               {i.participantes.length > 0 && <small>Pessoas: {i.participantes.map((p) => `${p.nome} (${p.papel === 'apoio' ? 'apoio' : 'destino'}${p.concluiu ? ', concluiu' : p.aceito === false ? ', recusou' : ''})`).join(' · ')}</small>}
-              {i.monitores.length > 0 && <small>👁️ Monitorando: {i.monitores.join(', ')}</small>}
-              {i.iniciado_em && <small>▶️ Iniciado por {i.iniciado_nome} em {quando(i.iniciado_em)}</small>}
-              {i.ultima_cobranca && <small>📣 Última cobrança: {quando(i.ultima_cobranca)}</small>}
-              {i.fechamento && <p className="caixa ok">✅ {i.fechamento.nome} · {quando(i.fechamento.em)}<br />{i.fechamento.texto}<Anexos l={i.fechamento.anexos ? Object.values(i.fechamento.anexos) : undefined} /></p>}
-              {i.rejeicao && <p className="caixa ru">⛔ {i.rejeicao.nome} · {quando(i.rejeicao.em)}<br />{i.rejeicao.texto}</p>}
-              {i.cancelamento && <p className="caixa ru">🚫 {i.cancelamento.nome} · {quando(i.cancelamento.em)}<br />{i.cancelamento.texto}</p>}
+              {i.monitores.length > 0 && <small>Monitorando: {i.monitores.join(', ')}</small>}
+              {i.iniciado_em && <small>Iniciado por {i.iniciado_nome} em {quando(i.iniciado_em)}</small>}
+              {i.ultima_cobranca && <small>Última cobrança: {quando(i.ultima_cobranca)}</small>}
+              {i.fechamento && <p className="caixa ok">Fechado · {i.fechamento.nome} · {quando(i.fechamento.em)}<br />{i.fechamento.texto}<Anexos l={i.fechamento.anexos ? Object.values(i.fechamento.anexos) : undefined} /></p>}
+              {i.rejeicao && <p className="caixa ru">Rejeitado · {i.rejeicao.nome} · {quando(i.rejeicao.em)}<br />{i.rejeicao.texto}</p>}
+              {i.cancelamento && <p className="caixa ru">Cancelado · {i.cancelamento.nome} · {quando(i.cancelamento.em)}<br />{i.cancelamento.texto}</p>}
               {i.registros.length > 0 && <div className="hist"><b>Histórico ({i.registros.length})</b>{i.registros.map((g, k) => (
                 <div key={k}><small>{quando(g.em)} · {NOME_REG[g.tipo] ?? g.tipo} · {g.nome}{g.pct != null ? ` · ${g.pct}%` : ''}</small>{g.texto && <span>{g.texto}</span>}<Anexos l={g.anexos} /></div>
               ))}</div>}
@@ -675,28 +787,27 @@ function ListaChamados({ chamados }: { chamados: ChamadoOp[] }) {
   const resolvidos = chamados.filter((c) => c.status === 'resolvido' && c.resolvido_em)
   const media = resolvidos.length ? Math.round(resolvidos.reduce((t, c) => t + (c.resolvido_em! - c.aberto_em), 0) / resolvidos.length / 36e5) : 0
   const cartao = (c: ChamadoOp) => (
-    <details key={c.id} className="li"><summary><b><em className={'tag ' + (PRIO[c.prioridade] ?? 'ci')}>{c.prioridade}</em> {c.categoria_problema} · {c.ambiente}</b>
-      <small>{c.unidade_nome} · {c.responsavel_nome ? `com ${c.responsavel_nome}` : 'sem responsável'} · {c.status === 'resolvido' ? `resolvido ${quando(c.resolvido_em)}` : `prazo ${quando(c.prazo)}`}{ABERTO(c.status) && c.prazo < Date.now() ? ' · ⚠️ atrasado' : ''}{c.reincidente ? ` · 🔁 ${c.reincidencias.length + 1}ª vez` : ''}</small></summary>
+    <details key={c.id} className={'li ar-li' + (ABERTO(c.status) && c.prazo < Date.now() ? ' atr' : '') + (c.status === 'resolvido' ? ' fim' : '')}><summary><span className={'li-ic ' + (c.status === 'resolvido' ? 'ok' : PRIO[c.prioridade] ?? 'ci')} aria-hidden="true"><Ic n={c.status === 'resolvido' ? 'check' : 'tool'} t={18} /></span>
+      <span className="li-txt"><b>{c.categoria_problema} · {c.ambiente}</b>
+      <small>{c.unidade_nome} · {c.responsavel_nome ? `com ${c.responsavel_nome}` : 'sem responsável'} · {c.status === 'resolvido' ? `resolvido ${quando(c.resolvido_em)}` : c.status === 'andamento' ? 'fazendo' : `prazo ${quando(c.prazo)}`}</small>
+      {((ABERTO(c.status) && c.prazo < Date.now()) || c.reincidente) && <em className="li-atr">{ABERTO(c.status) && c.prazo < Date.now() ? 'atrasado' : ''}{ABERTO(c.status) && c.prazo < Date.now() && c.reincidente ? ' · ' : ''}{c.reincidente ? `${c.reincidencias.length + 1}ª vez` : ''}</em>}</span>
+      {c.status !== 'resolvido' && <em className={'tag ' + (PRIO[c.prioridade] ?? 'ci')}>{c.prioridade}</em>}</summary>
       <div className="det">
         <p>{c.descricao || 'Sem descrição.'}</p>
         <small>Aberto por {c.aberto_por_nome || '—'} em {quando(c.aberto_em)}{c.situacao_ambiente ? ` · ambiente ${c.situacao_ambiente}` : ''}{c.inspecao_id ? ' · veio de uma inspeção' : ''}</small>
-        {c.iniciado_em && <small>▶️ Começou em {quando(c.iniciado_em)}</small>}
+        {c.iniciado_em && <small>Começou em {quando(c.iniciado_em)}</small>}
         <div className="fotos"><Foto f={c.foto_antes} t="Antes" /><Foto f={c.foto_depois} t="Depois" /></div>
-        {c.relato && <p className="caixa ok">✅ {c.resolvido_por_nome} · {quando(c.resolvido_em)}<br />{c.relato}</p>}
-        {c.reincidencias.length > 0 && <div className="hist"><b>🔁 Reincidências ({c.reincidencias.length})</b>{c.reincidencias.map((x, k) => <div key={k}><small>{quando(x.em)} · {x.nome}</small>{x.descricao && <span>{x.descricao}</span>}{x.foto && <Foto f={x.foto} t="Foto" />}</div>)}</div>}
+        {c.relato && <p className="caixa ok">{c.resolvido_por_nome} · {quando(c.resolvido_em)}<br />{c.relato}</p>}
+        {c.reincidencias.length > 0 && <div className="hist"><b>Reincidências ({c.reincidencias.length})</b>{c.reincidencias.map((x, k) => <div key={k}><small>{quando(x.em)} · {x.nome}</small>{x.descricao && <span>{x.descricao}</span>}{x.foto && <Foto f={x.foto} t="Foto" />}</div>)}</div>}
         {c.historico.length > 0 && <div className="hist"><b>Histórico ({c.historico.length})</b>{c.historico.map((g, k) => <div key={k}><small>{quando(g.em)} · {g.acao} · {g.nome}</small>{g.texto && <span>{g.texto}</span>}</div>)}</div>}
       </div>
     </details>
   )
   return (
     <>
-      <h2>🛠️ Chamados das escolas · Time em Campo</h2>
-      <div className="tiles tres">
-        <button className={'t' + (f === 'atras' ? ' on' : '')} onClick={() => setF('atras')}><b className="vermelho">{abertos.filter((c) => c.prazo < Date.now()).length}</b><span>Atrasados</span></button>
-        <button className={'t' + (f === 'reinc' ? ' on' : '')} onClick={() => setF('reinc')}><b>{chamados.filter((c) => c.reincidente).length}</b><span>Reincidentes</span></button>
-        <button className={'t' + (f === 'resolvido' ? ' on' : '')} onClick={() => setF('resolvido')}><b>{media ? `${media} h` : '—'}</b><span>Tempo médio p/ resolver</span></button>
-      </div>
-      <Filtros v={f} set={setF} op={[['aberto', `Abertos ${n('aberto')}`], ['andamento', `Fazendo ${n('andamento')}`], ['resolvido', `Resolvidos ${n('resolvido')}`], ['fila', '👷 Fila de resolução'], ['reinc', '🔁 Reincidentes']]} />
+      <Cab ic="tool" t="Chamados das escolas" app="Time em Campo" />
+      <Nums l={[{ t: 'Atrasados', v: abertos.filter((c) => c.prazo < Date.now()).length, cor: 'vermelho', on: f === 'atras', ir: () => setF('atras') }, { t: 'Reincidentes', v: chamados.filter((c) => c.reincidente).length, cor: 'laranja', on: f === 'reinc', ir: () => setF('reinc') }, { t: 'Tempo médio', v: media ? `${media} h` : '—', s: 'para resolver', on: f === 'resolvido', ir: () => setF('resolvido') }]} />
+      <Filtros v={f} set={setF} op={[['aberto', `Abertos ${n('aberto')}`], ['andamento', `Fazendo ${n('andamento')}`], ['resolvido', `Resolvidos ${n('resolvido')}`], ['fila', 'Fila'], ['reinc', 'Reincidentes']]} />
       {f === 'resolvido' && media > 0 && <p className="dica">Tempo médio = da abertura até a foto "depois", nos {resolvidos.length} chamados resolvidos.</p>}
       {f === 'fila' ? (
         [...fila].sort((a, b) => b[1].length - a[1].length).map(([quem, cs]) => (
@@ -713,20 +824,23 @@ function ListaChamados({ chamados }: { chamados: ChamadoOp[] }) {
 function ListaInspecoes({ l }: { l: InspecaoOp[] }) {
   const [f, setF] = useState<'completed' | 'draft'>('completed')
   const v = l.filter((i) => i.status === f)
-  const SIT: Record<string, string> = { Bom: '🟢', Regular: '🟡', 'Péssimo': '🔴' }
+  const SIT: Record<string, string> = { Bom: 'ok', Regular: 'al', 'Péssimo': 'ru' }
   return (
     <>
-      <h2>📋 Inspeções · Time em Campo</h2>
+      <Cab ic="check" t="Inspeções" app="Time em Campo" />
+      <Nums l={[{ t: 'Concluídas', v: l.filter((i) => i.status === 'completed').length, cor: 'verde', on: f === 'completed', ir: () => setF('completed') }, { t: 'Rascunhos', v: l.filter((i) => i.status === 'draft').length, on: f === 'draft', ir: () => setF('draft') }, { t: 'Com problema', v: l.filter((i) => i.pessimos).length, cor: l.some((i) => i.pessimos) ? 'vermelho' : undefined }]} />
       <Filtros v={f} set={setF} op={[['completed', `Concluídas ${l.filter((i) => i.status === 'completed').length}`], ['draft', `Rascunhos ${l.filter((i) => i.status === 'draft').length}`]]} />
       {!v.length && <p className="dica">Nada aqui.</p>}
       <div className="lista">{v.slice(0, 150).map((i) => (
-        <details key={i.id} className="li"><summary><b>{i.unidade}</b>
-          <small>{i.dia.split('-').reverse().join('/')} · {i.inspetor} · {i.ambientes} ambientes{i.regulares ? ` · 🟡 ${i.regulares}` : ''}{i.pessimos ? ` · 🔴 ${i.pessimos}` : ''}{i.fotos.length ? ` · 📷 ${i.fotos.length}` : ''}</small></summary>
+        <details key={i.id} className="li ar-li"><summary><span className={'li-ic ' + (i.pessimos ? 'ru' : i.regulares ? 'al' : i.status === 'completed' ? 'ok' : 'ci')} aria-hidden="true"><Ic n={i.status === 'completed' ? 'check' : 'edit'} t={18} /></span>
+          <span className="li-txt"><b>{i.unidade}</b>
+          <small>{i.dia.split('-').reverse().join('/')} · {i.inspetor} · {i.ambientes} ambientes{i.fotos.length ? ` · ${i.fotos.length} fotos` : ''}</small></span>
+          {(i.pessimos > 0 || i.regulares > 0) && <span className="li-sits">{i.regulares > 0 && <em className="tag al">{i.regulares} reg.</em>}{i.pessimos > 0 && <em className="tag ru">{i.pessimos} péss.</em>}</span>}</summary>
           <div className="det">
-            {i.pdf && <a className="botao" href={i.pdf} target="_blank" rel="noopener noreferrer">📄 Abrir relatório em PDF</a>}
+            {i.pdf && <a className="botao" href={i.pdf} target="_blank" rel="noopener noreferrer"><Ic n="doc" t={18} /> Abrir relatório em PDF</a>}
             {i.resumo?.nivel && <small>Resultado: <b>{i.resumo.nivel}</b>{i.resumo.problemas != null ? ` · ${i.resumo.problemas} problemas` : ''}</small>}
             {i.rooms.map((r) => (
-              <div key={r.id} className="amb"><b>{SIT[r.situacao ?? ''] ?? '⚪'} {r.name}{r.situacao ? ` · ${r.situacao}` : ''}{r.categoria_problema ? ` · ${r.categoria_problema}` : ''}</b>
+              <div key={r.id} className="amb"><b><i className={'ponto ' + (SIT[r.situacao ?? ''] ?? 'ci')} aria-hidden="true" /> {r.name}{r.situacao ? ` · ${r.situacao}` : ''}{r.categoria_problema ? ` · ${r.categoria_problema}` : ''}</b>
                 {r.descricao && <span>{r.descricao}</span>}
                 {(r.findings ?? []).map((o, k) => <small key={k}>• {o.item}: {o.issue}{o.action ? ` → ${o.action}` : ''}{o.priority ? ` (${o.priority})` : ''}</small>)}
                 {i.fotos.some((f2) => f2.room === r.id) && <div className="fotos">{i.fotos.filter((f2) => f2.room === r.id).map((f2) => <Foto key={f2.id} f={{ url: f2.drive! }} t={f2.caption || r.name} />)}</div>}
@@ -749,21 +863,23 @@ function Escolas({ dados }: { dados: Dados }) {
   const l = dados.unidades.filter((u) => !q || normal(`${u.nome} ${u.bairro ?? ''}`).includes(q))
   return (
     <>
-      <h2>🏫 Escolas / unidades</h2>
-      <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar escola ou bairro" />
+      <Cab ic="school" t="Escolas e unidades" app={`${dados.unidades.length} unidades`} />
+      <label className="ar-busca"><Ic n="search" t={18} /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar escola ou bairro" aria-label="Buscar escola ou bairro" /></label>
       {!l.length && <p className="dica">Nenhuma unidade.</p>}
       <div className="lista">{l.slice(0, 200).map((u) => {
         const ins = dados.inspecoes.filter((i) => String(i.unit_id) === u.id)
         const ch = dados.chamados.filter((c) => String(c.unidade_id) === u.id)
         const pe = pend.filter((p) => String(p.unidade_id) === u.id)
         return (
-          <details key={u.id} className="li"><summary><b>{u.nome}{u.arquivada ? ' · arquivada' : ''}</b>
-            <small>{u.bairro ? `${u.bairro} · ` : ''}{ins.length} inspeções · {ch.filter((c) => ABERTO(c.status)).length} chamados abertos{pe.length ? ` · 🔁 ${pe.length} reincidências pendentes` : ''}</small></summary>
+          <details key={u.id} className={'li ar-li' + (u.arquivada ? ' fim' : '')}><summary><span className={'li-ic ' + (pe.length ? 'al' : 'ci')} aria-hidden="true"><Ic n="school" t={18} /></span>
+            <span className="li-txt"><b>{u.nome}{u.arquivada ? ' · arquivada' : ''}</b>
+            <small>{u.bairro ? `${u.bairro} · ` : ''}{ins.length} inspeções · {ch.filter((c) => ABERTO(c.status)).length} chamados abertos</small>
+            {pe.length > 0 && <em className="li-atr al">{pe.length} {pe.length === 1 ? 'reincidência pendente' : 'reincidências pendentes'}</em>}</span></summary>
             <div className="det">
-              {u.endereco && <small>📍 {u.endereco}{u.tipo ? ` · ${u.tipo}` : ''}</small>}
+              {u.endereco && <small>Endereço: {u.endereco}{u.tipo ? ` · ${u.tipo}` : ''}</small>}
               {ins[0] && <small>Última inspeção: {ins[0].dia.split('-').reverse().join('/')} por {ins[0].inspetor}</small>}
-              {pe.map((p) => <small key={p.id}>🔁 {p.ambiente} · {p.categoria_problema} · desde {quando(p.desde)}</small>)}
-              {ch.slice(0, 10).map((c) => <small key={c.id}>🛠️ {c.categoria_problema} · {c.ambiente} · {c.status === 'resolvido' ? 'resolvido' : c.status === 'andamento' ? 'fazendo' : 'aberto'}</small>)}
+              {pe.map((p) => <small key={p.id}>Reincidência · {p.ambiente} · {p.categoria_problema} · desde {quando(p.desde)}</small>)}
+              {ch.slice(0, 10).map((c) => <small key={c.id}>Chamado · {c.categoria_problema} · {c.ambiente} · {c.status === 'resolvido' ? 'resolvido' : c.status === 'andamento' ? 'fazendo' : 'aberto'}</small>)}
             </div>
           </details>
         )
@@ -776,16 +892,17 @@ function ListaReunioes({ l }: { l: ReuniaoNT[] }) {
   const ST: Record<string, string> = { convidado: 'convidado', pedido: 'pediu para participar', ciente: 'ciente', aceito: 'aceitou', recusado: 'recusou', participando: 'participando' }
   return (
     <>
-      <h2>📅 Reuniões e atas · Nosso Time</h2>
+      <Cab ic="users" t="Reuniões e atas" app="Nosso Time" />
+      <Nums l={[{ t: 'Marcadas', v: l.filter((r) => r.status !== 'encerrada').length }, { t: 'Com ata', v: l.filter((r) => r.ata).length, cor: 'verde' }, { t: 'Sem ata', v: l.filter((r) => r.status === 'encerrada' && !r.ata).length, cor: l.some((r) => r.status === 'encerrada' && !r.ata) ? 'laranja' : undefined }]} />
       {!l.length && <p className="dica">Nenhuma reunião ainda.</p>}
       <div className="lista">{l.slice(0, 150).map((r) => (
-        <details key={r.id} className="li"><summary><b>{r.criador_tipo === 'secretario' ? '🟥' : '🟨'} {r.assunto || '(sem assunto)'}</b><small>{quando(r.quando)} · {r.status} · {r.participantes} convidados{r.ata ? ' · 📝 com ata' : ''}</small></summary>
+        <details key={r.id} className={'li ar-li' + (r.status === 'encerrada' ? ' fim' : '')}><summary><span className={'li-ic ' + (r.criador_tipo === 'secretario' ? 'ru' : 'al')} aria-hidden="true"><Ic n="users" t={18} /></span><span className="li-txt"><b>{r.assunto || '(sem assunto)'}</b><small>{quando(r.quando)} · {r.status} · {r.participantes} convidados</small></span>{r.ata ? <em className="tag ok">ata</em> : r.status === 'encerrada' ? <em className="tag al">sem ata</em> : null}</summary>
           <div className="det">
-            <small>Marcada por {r.criador_nome || '—'}{r.local ? ` · 📍 ${r.local}` : ''}</small>
-            {r.link && <a href={r.link} target="_blank" rel="noopener noreferrer">🔗 Link da reunião</a>}
+            <small>Marcada por {r.criador_nome || '—'}{r.local ? ` · ${r.local}` : ''}</small>
+            {r.link && <a href={r.link} target="_blank" rel="noopener noreferrer"><Ic n="link" t={16} /> Link da reunião</a>}
             {r.pauta && <p>{r.pauta}</p>}
             {r.convidados.length > 0 && <div className="hist"><b>Convidados</b>{r.convidados.map((c, k) => <div key={k}><small>{c.nome} · {ST[c.status] ?? c.status}</small>{c.justificativa && <span>{c.justificativa}</span>}</div>)}</div>}
-            {r.ata ? <p className="caixa ok">📝 Ata · {quando(r.ata.em)}<br />{r.ata.texto}{r.ata.link && <><br /><a href={r.ata.link} target="_blank" rel="noopener noreferrer">🔗 anexo da ata</a></>}</p> : r.status === 'encerrada' && <p className="caixa ru">Encerrada sem ata.</p>}
+            {r.ata ? <p className="caixa ok">Ata · {quando(r.ata.em)}<br />{r.ata.texto}{r.ata.link && <><br /><a href={r.ata.link} target="_blank" rel="noopener noreferrer">anexo da ata</a></>}</p> : r.status === 'encerrada' && <p className="caixa ru">Encerrada sem ata.</p>}
           </div>
         </details>
       ))}</div>
@@ -799,10 +916,10 @@ function ListaAgenda({ l }: { l: AgendaNT[] }) {
   const v = f === 'prox' ? l.filter((x) => x.quando >= agora - 36e5).reverse() : l.filter((x) => x.quando < agora - 36e5)
   return (
     <>
-      <h2>🗓️ Agenda · Nosso Time</h2>
-      <Filtros v={f} set={setF} op={[['prox', 'Próximos'], ['passado', 'Passados']]} />
+      <Cab ic="cal" t="Agenda" app="Nosso Time" />
+      <Filtros v={f} set={setF} op={[['prox', `Próximos ${l.filter((x) => x.quando >= agora - 36e5).length}`], ['passado', 'Passados']]} />
       {!v.length && <p className="dica">Nada na agenda.</p>}
-      <div className="lista">{v.slice(0, 150).map((x) => <details key={x.id} className="li"><summary><b>{x.titulo}</b><small>{quando(x.quando)}{x.local ? ` · 📍 ${x.local}` : ''}{x.tipo ? ` · ${x.tipo}` : ''}</small></summary><div className="det">{x.obs && <p>{x.obs}</p>}<small>Por {x.por_nome || '—'}</small></div></details>)}</div>
+      <div className="lista">{v.slice(0, 150).map((x) => <details key={x.id} className={'li ar-li ag' + (f === 'passado' ? ' fim' : '')}><summary><span className="li-dia" aria-hidden="true"><b>{new Date(x.quando).toLocaleDateString('pt-BR', { day: '2-digit', timeZone: 'America/Maceio' })}</b><small>{new Date(x.quando).toLocaleDateString('pt-BR', { month: 'short', timeZone: 'America/Maceio' }).replace('.', '')}</small></span><span className="li-txt"><b>{x.titulo}</b><small>{quando(x.quando)}{x.local ? ` · ${x.local}` : ''}{x.tipo ? ` · ${x.tipo}` : ''}</small></span></summary><div className="det">{x.obs && <p>{x.obs}</p>}<small>Por {x.por_nome || '—'}</small></div></details>)}</div>
     </>
   )
 }
@@ -811,11 +928,12 @@ function Estrutura({ nt }: { nt: Dados['nt'] }) {
   if (!nt) return <p className="dica">Carregando…</p>
   return (
     <>
-      <h2>🧭 Setores</h2>
+      <Cab ic="layers" t="Setores, blocos e pedidos" app="Nosso Time" />
+      <h3 className="ar-sub">Setores · {nt.setores.length}</h3>
       {!nt.setores.length ? <p className="dica">Nenhum setor criado.</p> : <div className="chips">{nt.setores.map((x) => <span key={x} className="chip">{x}</span>)}</div>}
-      <h2>🧱 Meus blocos (painel do cliente)</h2>
-      {!nt.blocos.length ? <p className="dica">Nenhum bloco.</p> : <div className="lista">{nt.blocos.map((b) => <div key={b.id} className="li"><b>{b.tipo === 'video' ? '📹' : b.tipo === 'pagina' ? '🖥️' : '🔗'} {b.titulo}</b><small>{b.quem === 'nucleo' ? 'só o Núcleo' : 'todos'} · <a href={b.url} target="_blank" rel="noopener noreferrer">abrir</a></small></div>)}</div>}
-      <h2>📨 Pedidos de outras secretarias</h2>
+      <h3 className="ar-sub">Blocos do painel do cliente · {nt.blocos.length}</h3>
+      {!nt.blocos.length ? <p className="dica">Nenhum bloco.</p> : <div className="lista">{nt.blocos.map((b) => <div key={b.id} className="li"><b>{b.titulo} <em className="tag ci">{b.tipo === 'video' ? 'vídeo' : b.tipo === 'pagina' ? 'página' : 'link'}</em></b><small>{b.quem === 'nucleo' ? 'só o Núcleo' : 'todos'} · <a href={b.url} target="_blank" rel="noopener noreferrer">abrir</a></small></div>)}</div>}
+      <h3 className="ar-sub">Pedidos de outras secretarias · {nt.pedidos.length}</h3>
       {!nt.pedidos.length ? <p className="dica">Nenhum pedido recebido.</p> : <div className="lista">{nt.pedidos.map((x) => <details key={x.id} className="li"><summary><b>{x.titulo}</b><small>de {x.de_nome || '—'} · {x.status} · {quando(x.criado_em)}</small></summary><div className="det">{x.descricao && <p>{x.descricao}</p>}<small>Por {x.criador_nome}{x.prazo ? ` · prazo ${quando(x.prazo)}` : ''}</small>{x.resposta && <p className="caixa">{x.resposta}</p>}</div></details>)}</div>}
     </>
   )
@@ -827,15 +945,11 @@ function Conversas({ c }: { c?: NonNullable<Dados['nt']>['conversas'] }) {
   const l = (c?.lista ?? []).filter((x) => f === 'todas' || x.em >= hoje.getTime())
   return (
     <>
-      <h2>💬 Conversas</h2>
+      <Cab ic="chat" t="Conversas" app="Só números · o conteúdo é privado" />
       {!c?.disponivel && <p className="dica">Os números aparecem a partir das próximas mensagens (o contador começou em 29/11).</p>}
-      <div className="tiles">
-        <button className={'t' + (f === 'hoje' ? ' on' : '')} onClick={() => setF('hoje')}><b>{c?.ativasHoje ?? 0}</b><span>Conversas hoje</span></button>
-        <button className={'t' + (f === 'todas' ? ' on' : '')} onClick={() => setF('todas')}><b>{c?.pares ?? 0}</b><span>Duplas que já conversaram</span></button>
-        <button className="t w" onClick={() => setF('todas')}><span><small>Mensagens contadas</small><b>{c?.mensagens ?? 0}</b></span><i>›</i></button>
-      </div>
+      <Nums l={[{ t: 'Hoje', v: c?.ativasHoje ?? 0, s: 'conversas', on: f === 'hoje', ir: () => setF('hoje') }, { t: 'Duplas', v: c?.pares ?? 0, s: 'já conversaram', on: f === 'todas', ir: () => setF('todas') }, { t: 'Mensagens', v: c?.mensagens ?? 0, s: 'contadas' }]} />
       {!l.length ? <p className="dica">Nenhuma conversa {f === 'hoje' ? 'hoje' : 'ainda'}.</p> : (
-        <div className="lista">{l.slice(0, 200).map((x, k) => <div key={k} className="li"><b>Conversa {k + 1} · {x.qtd} {x.qtd === 1 ? 'mensagem' : 'mensagens'}</b><small>Última mensagem {quando(x.em)}</small></div>)}</div>
+        <div className="lista">{l.slice(0, 200).map((x, k) => <div key={k} className="li ar-li"><span className="li-ic ci" aria-hidden="true"><Ic n="lock" t={18} /></span><span className="li-txt"><b>Conversa {k + 1}</b><small>Última mensagem {quando(x.em)}</small></span><em className="tag ci">{x.qtd} {x.qtd === 1 ? 'mensagem' : 'mensagens'}</em></div>)}</div>
       )}
       <p className="dica">O texto, os áudios, os anexos e os nomes de quem conversa são privados (LGPD). Aqui aparecem só os números.</p>
     </>
@@ -855,7 +969,8 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
   return (
     <>
       {erro && <p className="erro">{erro}</p>}
-      <h2>📦 Espaço usado</h2>
+      <Cab ic="box" t="Espaço, convites e lixeira" />
+      <h3 className="ar-sub">Espaço usado</h3>
       {esp ? (
         <>
           <div className="tiles">
@@ -871,7 +986,7 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
           {contando >= 0 ? `Contando… ${contando} arquivos` : 'Calcular espaço usado'}
         </button>
       )}
-      <h2>✉️ Convites valendo</h2>
+      <h3 className="ar-sub">Convites valendo</h3>
       {convites === null ? <p className="dica">Carregando…</p> : !valendo.length ? <p className="dica">Nenhum convite valendo agora.</p> : (
         <div className="lista">{valendo.map((c) => (
           <div key={c.app + c.hash} className="li row"><span><b>{c.app === 'nt' ? 'Nosso Time' : 'Time em Campo'} · {c.master ? 'ADM master' : c.adm || c.role === 'adm_operacao' ? 'ADM' : c.modulos ? rotuloModulos(c.modulos) : NOME_NT[c.role] ?? NOME_OP[c.role] ?? c.role}{c.nome_sugerido ? ` · ${c.nome_sugerido}` : ''}</b><small>vale até {quando(c.expira_em)}</small></span>
@@ -881,7 +996,7 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
       {convites && convites.some((c) => ['vencido', 'revogado'].includes(situacaoConvite(c))) && (
         <button className="quieto" onClick={async () => { for (const c of convites.filter((x) => ['vencido', 'revogado'].includes(situacaoConvite(x)))) await apagarConvite(cli, c); await carregarCv() }}>Limpar convites vencidos e revogados</button>
       )}
-      <h2>🗑️ Lixeira (30 dias)</h2>
+      <h3 className="ar-sub">Lixeira (30 dias)</h3>
       {!lixo.length ? <p className="dica">A lixeira está vazia.</p> : (
         <div className="lista">{lixo.map((x) => <div key={x.app + x.id} className="li"><b>{x.titulo}</b><small>{x.app} · excluído {quando(x.excluido_em)}{'excluido_nome' in x && x.excluido_nome ? ` por ${x.excluido_nome}` : ''}</small></div>)}</div>
       )}
@@ -891,7 +1006,7 @@ function Mais({ cli, dados }: { cli: Cliente; dados: Dados }) {
 }
 
 /* ------------------------------------------------------------------ Ao vivo: tudo o que acontece em todos os clientes */
-type Evento = { em: number; ic: string; t: string; d: string; cli: string; area: Area; semHora?: boolean }
+type Evento = { em: number; ic: NomeIcone; cor?: 'ru' | 'ok' | 'al'; t: string; d: string; cli: string; area: Area; semHora?: boolean }
 export function AoVivo({ clientes, abrir, compacto, so }: { clientes: Cliente[]; abrir: (cli: string, area: Area) => void; compacto?: boolean; so?: string }) {
   const [sel0, setSel] = useState('')
   const sel = so ?? sel0
@@ -906,16 +1021,16 @@ export function AoVivo({ clientes, abrir, compacto, so }: { clientes: Cliente[];
       const nome = c.nome
       on += Object.values(d.presenca).filter(estaOnline).length
       for (const x of d.chamados) {
-        todos.push({ em: x.aberto_em, ic: '🛠️', t: `Chamado ${String(x.prioridade).toLowerCase()} aberto`, d: `${x.unidade_nome} · ${x.categoria_problema}${x.aberto_por_nome ? ` · por ${x.aberto_por_nome}` : ''}`, cli: c.id, area: 'chamados' })
-        if (x.resolvido_em) todos.push({ em: x.resolvido_em, ic: '✅', t: 'Chamado resolvido com foto', d: `${x.unidade_nome} · ${x.categoria_problema}`, cli: c.id, area: 'chamados' })
+        todos.push({ em: x.aberto_em, ic: 'tool', cor: PRIO[x.prioridade] === 'ru' ? 'ru' : 'al', t: `Chamado ${String(x.prioridade).toLowerCase()} aberto`, d: `${x.unidade_nome} · ${x.categoria_problema}${x.aberto_por_nome ? ` · por ${x.aberto_por_nome}` : ''}`, cli: c.id, area: 'chamados' })
+        if (x.resolvido_em) todos.push({ em: x.resolvido_em, ic: 'check', cor: 'ok', t: 'Chamado resolvido com foto', d: `${x.unidade_nome} · ${x.categoria_problema}`, cli: c.id, area: 'chamados' })
       }
-      for (const i of d.inspecoes) if (i.status === 'completed' && i.dia) todos.push({ em: new Date(i.dia + 'T12:00:00-03:00').getTime(), ic: '📋', t: 'Inspeção concluída', d: `${i.unidade} · ${i.inspetor}${i.pessimos ? ` · ${i.pessimos} péssimos` : ''}`, cli: c.id, area: 'inspecoes', semHora: true })
-      for (const u of d.usuarios) if (u.criado_em) todos.push({ em: u.criado_em, ic: '👤', t: 'Pessoa entrou por convite', d: `${NOME_OP[u.role] ?? u.role} · ${u.nome || u.email}`, cli: c.id, area: 'pessoas' })
-      for (const m of d.membros) if (m.criado_em) todos.push({ em: m.criado_em, ic: '👤', t: 'Pessoa entrou no Nosso Time', d: `${NOME_NT[m.tipo] ?? m.tipo} · ${m.nome}`, cli: c.id, area: 'pessoas' })
-      for (const i of d.nt?.itens ?? []) todos.push({ em: i.criado_em, ic: '📌', t: 'Comando/chamado novo', d: i.titulo, cli: c.id, area: 'comandos' })
-      for (const r of d.nt?.reunioes ?? []) todos.push({ em: r.quando, ic: '📅', t: 'Reunião', d: `${r.assunto} · ${r.participantes} participantes`, cli: c.id, area: 'reunioes' })
+      for (const i of d.inspecoes) if (i.status === 'completed' && i.dia) todos.push({ em: new Date(i.dia + 'T12:00:00-03:00').getTime(), ic: 'shield', cor: i.pessimos ? 'al' : 'ok', t: 'Inspeção concluída', d: `${i.unidade} · ${i.inspetor}${i.pessimos ? ` · ${i.pessimos} péssimos` : ''}`, cli: c.id, area: 'inspecoes', semHora: true })
+      for (const u of d.usuarios) if (u.criado_em) todos.push({ em: u.criado_em, ic: 'users', t: 'Pessoa entrou por convite', d: `${NOME_OP[u.role] ?? u.role} · ${u.nome || u.email}`, cli: c.id, area: 'pessoas' })
+      for (const m of d.membros) if (m.criado_em) todos.push({ em: m.criado_em, ic: 'users', t: 'Pessoa entrou no Nosso Time', d: `${NOME_NT[m.tipo] ?? m.tipo} · ${m.nome}`, cli: c.id, area: 'pessoas' })
+      for (const i of d.nt?.itens ?? []) todos.push({ em: i.criado_em, ic: 'task', t: 'Comando/chamado novo', d: i.titulo, cli: c.id, area: 'comandos' })
+      for (const r of d.nt?.reunioes ?? []) todos.push({ em: r.quando, ic: 'cal', t: 'Reunião', d: `${r.assunto} · ${r.participantes} participantes`, cli: c.id, area: 'reunioes' })
       const cv = d.nt?.conversas
-      if (cv?.ativasHoje) todos.push({ em: Date.now(), ic: '💬', t: `${cv.ativasHoje} conversas hoje`, d: 'texto não aparece', cli: c.id, area: 'conversas' })
+      if (cv?.ativasHoje) todos.push({ em: Date.now(), ic: 'chat', t: `${cv.ativasHoje} conversas hoje`, d: 'texto não aparece', cli: c.id, area: 'conversas' })
       void nome
     }))
     setOnline(on)
@@ -923,22 +1038,30 @@ export function AoVivo({ clientes, abrir, compacto, so }: { clientes: Cliente[];
   }
   useEffect(() => { void carregar() }, [clientes.length, so])
   const nomes = useMemo(() => Object.fromEntries(clientes.map((c) => [c.id, c.nome])), [clientes])
-  const l = (ev ?? []).filter((e) => !sel || e.cli === sel).slice(0, compacto ? 12 : 80)
+  const [tipo, setTipo] = useState<'' | 'chamados' | 'inspecoes' | 'pessoas' | 'nt'>('')
+  const deTipo = (e: Evento) => !tipo || (tipo === 'nt' ? ['comandos', 'reunioes', 'conversas'].includes(e.area) : e.area === tipo)
+  const doCli = (ev ?? []).filter((e) => !sel || e.cli === sel)
+  const l = doCli.filter(deTipo).slice(0, compacto ? 12 : 80)
   let dia = ''
   return (
     <div className={'torre' + (compacto ? ' compacto' : '')}>
       {!compacto && <Seletor clientes={clientes} atual={sel} escolher={setSel} todos="Todos os clientes" />}
-      <div className="torre-cab"><span className="torre-brasao">📡</span><div><b>Ao vivo</b><small>Últimos 3 dias · 🟢 {online} pessoas online agora</small></div><button className="quieto" onClick={() => void carregar()}>↻</button></div>
+      <div className="torre-cab av-cab"><div className="av-cab-txt"><small className="ar-cap">Últimos 3 dias</small><b>Ao vivo</b></div><button className="ar-voltar av-atualizar" aria-label="Atualizar ao vivo" onClick={() => void carregar()}><Ic n="refresh" t={20} /></button></div>
+      <div className="av-online" role="status"><i aria-hidden="true" /><b>{online}</b><span>{online === 1 ? 'pessoa online agora' : 'pessoas online agora'}</span></div>
+      {!compacto && <Filtros v={tipo} set={setTipo} op={[['', 'Todos'], ['chamados', `Chamados ${doCli.filter((e) => e.area === 'chamados').length}`], ['inspecoes', `Inspeções ${doCli.filter((e) => e.area === 'inspecoes').length}`], ['pessoas', `Pessoas ${doCli.filter((e) => e.area === 'pessoas').length}`], ['nt', 'Nosso Time']]} />}
       {ev === null && <p className="dica">Carregando…</p>}
-      {ev && !l.length && <p className="dica">Nada aconteceu nos últimos 3 dias.</p>}
-      <div className="feed">
+      {ev && !l.length && <p className="dica">{tipo ? 'Nada deste tipo nos últimos 3 dias.' : 'Nada aconteceu nos últimos 3 dias.'}</p>}
+      <div className="feed av-feed">
         {l.map((e, k) => {
-          const d = new Date(e.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: '2-digit', month: '2-digit' })
+          const d0 = new Date(e.em).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: '2-digit', month: '2-digit' })
+          const hojeS = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: '2-digit', month: '2-digit' })
+          const ontemS = new Date(Date.now() - 864e5).toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: '2-digit', month: '2-digit' })
+          const d = d0 === hojeS ? 'Hoje' : d0 === ontemS ? 'Ontem' : d0
           const cab = d !== dia ? (dia = d) : ''
           return (
             <div key={k}>
-              {cab && <p className="secao">{cab}</p>}
-              <div className="it" role="button" onClick={() => abrir(e.cli, e.area)}><span className="h">{e.semHora ? '' : hora(e.em)}</span><div><b>{e.ic} {e.t}</b><small>{!sel && `${nomes[e.cli]} · `}{e.d}</small></div></div>
+              {cab && <p className="secao av-dia">{cab}</p>}
+              <button className={'it av-it ' + (e.cor ?? 'ci')} onClick={() => abrir(e.cli, e.area)}><span className="h">{e.semHora ? '' : hora(e.em)}</span><span className="av-ic" aria-hidden="true"><Ic n={e.ic} t={16} /></span><span className="av-txt"><b>{e.t}</b><small>{e.d}</small>{!sel && <em>{nomes[e.cli]}</em>}</span></button>
             </div>
           )
         })}
@@ -956,17 +1079,18 @@ export function Registro({ abrir }: { abrir: (cli: string, area: Area | null) =>
   useEffect(() => { void carregarRegistro().then(setL).catch((x) => setErro(traduzirErro(x))) }, [])
   return (
     <div className="torre">
-      <div className="torre-cab"><span className="torre-brasao">📜</span><div><b>Registro de acessos</b><small>Cada área de cliente que o ADM abriu (LGPD)</small></div></div>
+      <Cab ic="shield" t="Registro de acessos" app="LGPD · cada área de cliente que o ADM abriu" />
+      {l && l.length > 0 && <Nums l={[{ t: 'Hoje', v: l.filter((a) => a.em >= new Date().setHours(0, 0, 0, 0)).length }, { t: '7 dias', v: l.filter((a) => a.em >= Date.now() - 7 * 864e5).length }, { t: 'Clientes', v: new Set(l.map((a) => a.cliente)).size }]} />}
       {erro && <p className="erro">{erro}</p>}
       {l === null && !erro && <p className="dica">Carregando…</p>}
       {l && !l.length && <p className="dica">Nenhum acesso registrado ainda.</p>}
       <div className="lista">{(l ?? []).map((a) => (
-        <details key={a.id} className="li"><summary><b>{a.cliente_nome} · {NOME_AREA[a.area] ?? a.area}</b><small>{quando(a.em)} · {a.por}</small></summary>
+        <details key={a.id} className="li ar-li"><summary><span className="li-ic ci" aria-hidden="true"><Ic n="eye" t={18} /></span><span className="li-txt"><b>{NOME_AREA[a.area] ?? a.area}</b><small>{a.cliente_nome}</small><small>{quando(a.em)} · {a.por}</small></span></summary>
           <div className="det">
             <small>Cliente: <b>{a.cliente_nome}</b> · Área: <b>{NOME_AREA[a.area] ?? a.area}</b></small>
             <small>Dia e hora: <b>{new Date(a.em).toLocaleString('pt-BR', { timeZone: 'America/Maceio', dateStyle: 'full', timeStyle: 'medium' })}</b></small>
             <small>Quem abriu: <b>{a.por}</b></small>
-            <button className="primario" onClick={() => abrir(a.cliente, a.area === 'espaco' ? 'mais' : AREAS.includes(a.area as Area) ? a.area as Area : null)}>Abrir esta área do cliente ›</button>
+            <button className="primario" onClick={() => abrir(a.cliente, a.area === 'espaco' ? 'mais' : AREAS.includes(a.area as Area) ? a.area as Area : null)}>Abrir esta área do cliente <Ic n="chev" t={16} /></button>
           </div>
         </details>
       ))}</div>

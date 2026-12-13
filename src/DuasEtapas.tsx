@@ -1,10 +1,10 @@
 /*
- * Tela do código das 2 etapas (SMS). 3 modelos aprovados pelo dono em 29/11: A Cartão (padrão), B Noite, C Briefing.
+ * Tela do código das 2 etapas (SMS), na aparência escolhida (dono, 13/12: Aurora, Cockpit ou Marca).
  * Serve para entrar (login) e para ligar as 2 etapas em Configurações.
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { traduzirErro } from './lib'
-import { lerModelo2E, MODELOS_2E, guardarModelo2E, type Modelo2E } from './segundaEtapa'
+import { Ic } from './icones'
 
 type Props = {
   marca?: ReactNode
@@ -16,7 +16,6 @@ type Props = {
 }
 
 export function TelaCodigo({ marca, destino, enviar, confirmar, voltar, rotulo = 'Entrar' }: Props) {
-  const [modelo, setModelo] = useState<Modelo2E>(lerModelo2E)
   const [vid, setVid] = useState('')
   const [cod, setCod] = useState('')
   const [erro, setErro] = useState('')
@@ -38,65 +37,35 @@ export function TelaCodigo({ marca, destino, enviar, confirmar, voltar, rotulo =
     try { await confirmar(vid, c) } catch (e) { setErro(traduzirErro(e)); setCod('') } finally { setOcupado(false) }
   }
   const digitar = (v: string) => { const c = v.replace(/\D/g, '').slice(0, 6); setCod(c); if (c.length === 6) void ok(c) }
-  const tecla = (k: string) => digitar(k === '⌫' ? cod.slice(0, -1) : cod + k)
+  const relogio = `${Math.floor(espera / 60)}:${String(espera % 60).padStart(2, '0')}`
 
-  const caixas = (
-    <label className="e2-caixas" onClick={() => campo.current?.focus()}>
-      {Array.from({ length: 6 }, (_, i) => <b key={i} className={i === cod.length ? 'on' : ''}>{cod[i] ?? ''}</b>)}
-      <input ref={campo} className="e2-campo" inputMode="numeric" autoComplete="one-time-code" aria-label="Código de 6 números"
-        value={cod} onChange={(e) => digitar(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void ok() }} autoFocus />
-    </label>
-  )
-  const reenviar = (
-    <button type="button" className="e2-link" disabled={espera > 0 || ocupado} onClick={() => void mandar()}>
-      {espera > 0 ? `Não chegou? Mandar de novo (em ${espera}s)` : 'Mandar de novo'}
-    </button>
-  )
-  const botao = <button type="button" className="primario e2-botao" disabled={ocupado || cod.length !== 6} onClick={() => void ok()}>{ocupado ? 'Aguarde…' : rotulo}</button>
-  const msg = erro && <p className="erro e2-erro" role="alert">{erro}</p>
-  const trocar = (
-    <div className="e2-modelos" aria-label="Modelo desta tela">
-      {MODELOS_2E.map((m) => <button type="button" key={m.id} className={modelo === m.id ? 'on' : ''} title={m.dica} onClick={() => { setModelo(m.id); guardarModelo2E(m.id) }}>{m.nome}</button>)}
-    </div>
-  )
-  const texto = <p>Mandamos um código de 6 números por SMS para <b>{destino}</b>.</p>
-
-  if (modelo === 'B') return (
-    <section className="e2 e2-b">
-      {marca}
-      <h2>Digite o código</h2>
-      <p>Chegou por SMS em <b>{destino}</b>. Vale por poucos minutos.</p>
-      {caixas}{msg}
-      <div className="e2-teclado">
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0'].map((k) => <button type="button" key={k} onClick={() => tecla(k)} aria-label={k === '⌫' ? 'Apagar' : k}>{k}</button>)}
-        <button type="button" onClick={() => void ok()} aria-label="Confirmar" disabled={cod.length !== 6}>✓</button>
-      </div>
-      {reenviar}
-      <button type="button" className="e2-link" onClick={voltar}>Voltar</button>
-      {trocar}
-    </section>
-  )
-  if (modelo === 'C') return (
-    <section className="e2 e2-c">
-      <header>{marca}<div className="e2-passos"><span>1 · Senha ✓</span><span><b>2 · Código</b></span></div></header>
-      <div className="e2-corpo">
-        <h2>Segunda etapa</h2>
-        <p>Para proteger os dados, confirme o código que mandamos por SMS para <b>{destino}</b>.</p>
-        {caixas}{msg}{botao}
-        <div className="e2-rodape">{reenviar}<button type="button" className="e2-link" onClick={voltar}>Voltar</button></div>
-        <small>O código é pedido só quando você entra de novo neste aparelho.</small>
-        {trocar}
-      </div>
-    </section>
-  )
+  // Dono 13/12: a tela do código segue a aparência escolhida (Aurora, Cockpit ou Marca); os 3 modelos antigos saíram.
   return (
-    <section className="cartao entrada e2 e2-a">
-      {marca}
-      <div className="e2-icone" aria-hidden="true">🔐</div>
-      <h2>Confirme que é você</h2>
-      {texto}{caixas}{msg}{botao}{reenviar}
-      <button type="button" className="e2-link" onClick={voltar}>Voltar</button>
-      {trocar}
+    <section className="e2n">
+      <div className="e2n-topo">
+        <button type="button" className="e2n-voltar" aria-label="Voltar" onClick={voltar}><Ic n="back" t={20} /></button>
+        {marca && <div className="e2n-marca">{marca}</div>}
+        <ol className="e2n-passos" aria-label="Etapas para entrar">
+          <li className="feito"><span aria-hidden="true"><Ic n="check" t={14} l={2.6} /></span>Senha</li>
+          <li className="traco" aria-hidden="true" />
+          <li aria-current="step"><span aria-hidden="true">2</span>Código</li>
+        </ol>
+        <h2>Confirme que é você</h2>
+        <p>Mandamos um código de 6 números por SMS para <b>{destino}</b>.</p>
+      </div>
+      <div className="e2n-cartao">
+        <label className="e2-caixas" onClick={() => campo.current?.focus()}>
+          {Array.from({ length: 6 }, (_, i) => <b key={i} className={(i === cod.length ? 'on' : '') + (cod[i] ? ' cheio' : '')}>{cod[i] ?? ''}</b>)}
+          <input ref={campo} className="e2-campo" inputMode="numeric" autoComplete="one-time-code" aria-label="Código de 6 números"
+            value={cod} onChange={(e) => digitar(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void ok() }} autoFocus />
+        </label>
+        {erro && <p className="erro e2-erro" role="alert">{erro}</p>}
+        <button type="button" className="primario e2-botao" disabled={ocupado || cod.length !== 6} onClick={() => void ok()}>{ocupado ? 'Aguarde…' : rotulo}</button>
+        <button type="button" className="e2-link" disabled={espera > 0 || ocupado} onClick={() => void mandar()}>
+          {espera > 0 ? <>Não chegou? Mandar de novo em <b>{relogio}</b></> : 'Mandar de novo'}
+        </button>
+      </div>
+      <p className="e2n-dica">O teclado de números abre sozinho. O código também é colado direto do SMS.</p>
     </section>
   )
 }

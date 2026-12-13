@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { onValue, push, ref, set, update } from 'firebase/database'
 import { db } from './lib'
+import { Ic } from './icones'
 
 type Chamado = {
   de: string; de_nome: string; app: string; orgao: string; assunto: string
@@ -35,7 +36,7 @@ export function BotaoSuporte() {
   return (
     <>
       <button className="quieto btn-suporte" title="Suporte" aria-label={`Suporte${esperam ? `, ${esperam} esperando resposta` : ''}`} onClick={() => setAberto(true)}>
-        💬<span className="rotulo-suporte"> Suporte</span>{esperam > 0 && <b className="suporte-contador">{esperam}</b>}
+        <Ic n="chat" /><span className="rotulo-suporte"> Suporte</span>{esperam > 0 && <b className="suporte-contador">{esperam}</b>}
       </button>
       {aberto && <PainelSuporte linhas={linhas} fechar={() => setAberto(false)} />}
     </>

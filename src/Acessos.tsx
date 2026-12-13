@@ -1,3 +1,4 @@
+import { Ic } from './icones'
 import { useEffect, useMemo, useState } from 'react'
 import { cancelou, pedirSenha } from './PedirSenha'
 import { EscolherFormularios, useFormularios } from './Formularios'
@@ -63,7 +64,7 @@ export function Acessos({ clientes }: { clientes: Cliente[] }) {
   const pessoa = gente?.find((x) => x.uid === uid) ?? null
   return (
     <div className="acessos">
-      <h2>Acessos por pessoa</h2>
+      <div className="ar-cab"><span className="ar-cab-ic" aria-hidden="true"><Ic n="acess" t={20} /></span><div className="ar-cab-txt"><p className="ar-cap">{g.nome}</p><h2>Acessos por pessoa</h2></div></div>
       <p className="dica">Dê a qualquer pessoa os formulários e vistorias de qualquer secretaria ou gabinete. O que ela preencher vai para os dados da secretaria da linha.</p>
       <div className="ac-topo">
         <label className="campo"><span className="rot">Prefeitura ou governo</span>
@@ -72,7 +73,7 @@ export function Acessos({ clientes }: { clientes: Cliente[] }) {
           </select>
         </label>
         <label className="campo ac-busca"><span className="rot">Pessoa</span>
-          <input value={busca} placeholder="Buscar pelo nome ou e-mail" onChange={(e) => { setBusca(e.target.value); setUid('') }} />
+          <input aria-label="Buscar pessoa pelo nome ou e-mail" value={busca} placeholder="Buscar pelo nome ou e-mail" onChange={(e) => { setBusca(e.target.value); setUid('') }} />
         </label>
       </div>
       {!pessoa && (gente === null ? <p className="dica">Carregando pessoas…</p> : (
@@ -160,7 +161,7 @@ function Grade({ g, pessoa, trocar, pronto }: { g: Cliente[]; pessoa: Gente; tro
       <div className="ac-cab">
         <span className="ac-av g">{pessoa.nome.split(/\s+/).slice(0, 2).map((y) => y[0]).join('').toUpperCase()}</span>
         <span className="ac-pn"><b>{pessoa.nome}</b><small>{pessoa.email ?? ''}{principal ? ` · principal no Time em Campo: ${g.find((c) => c.id === principal)?.nome ?? principal}` : ''}</small></span>
-        <button type="button" className="quieto" onClick={trocar}>Trocar pessoa</button>
+        <button type="button" className="quieto ac-trocar" onClick={trocar}>Trocar pessoa</button>
       </div>
       <div className="ac-tab" role="table">
         <div className="ac-tr ac-th" role="row"><span>Secretaria / gabinete</span><span>Nosso Time</span><span>Inspeção</span><span>Chamados</span><span>Formulários e vistorias</span></div>
@@ -169,9 +170,10 @@ function Grade({ g, pessoa, trocar, pronto }: { g: Cliente[]; pessoa: Gente; tro
             aberto={aberto === c.id} abrir={() => setAberto(aberto === c.id ? '' : c.id)} mudar={(l) => mudar(c.id, l)} />
         ))}
       </div>
-      <div className="ac-pe">
-        <p className="ac-nota">O que {pessoa.nome.split(' ')[0]} preencher vai para a secretaria da linha. No Time em Campo ela troca de secretaria no botão Trocar.</p>
-        <button className="primario" disabled={ocupado || !mudou.length || principal === null} onClick={() => void salvar()}>{ocupado ? 'Salvando…' : mudou.length ? `Salvar com senha (${mudou.length})` : 'Salvar com senha'}</button>
+ <p className="ac-nota">O que {pessoa.nome.split(' ')[0]} preencher vai para a secretaria da linha. No Time em Campo ela troca de secretaria no botão Trocar.</p>
+      <div className="ac-pe aj-salvar">
+        <span><b>{mudou.length ? `${mudou.length} ${mudou.length === 1 ? 'secretaria mudou' : 'secretarias mudaram'}` : 'Nada mudou'}</b><small>nada muda até salvar</small></span>
+        <button className="primario" disabled={ocupado || !mudou.length || principal === null} onClick={() => void salvar()}><Ic n="lock" t={18} />{ocupado ? 'Salvando…' : 'Salvar com senha'}</button>
       </div>
       {aviso && <p className="ok-txt">{aviso}</p>}
       {erro && <p className="erro">{erro}</p>}
@@ -188,12 +190,12 @@ function LinhaGrade({ c, l, p, principal, mudou, aberto, abrir, mudar }: {
   const podeNt = Boolean(c.modulos.nosso_time || p?.nt)
   const nForms = forms.filter((f) => l.forms[f.id]).length
   const Caixa = ({ k, rot, pode }: { k: 'nt' | 'insp' | 'cham'; rot: string; pode: boolean }) => pode
-    ? <label className="ac-cx"><input type="checkbox" checked={l[k]} onChange={(e) => mudar({ [k]: e.target.checked })} /><em>{rot}</em></label>
+    ? <label className="ac-cx"><input type="checkbox" aria-label={`${rot} em ${c.nome}`} checked={l[k]} onChange={(e) => mudar({ [k]: e.target.checked })} /><em>{rot}</em></label>
     : <span className="ac-nada"><em>{rot}</em>—</span>
   return (
     <>
       <div className={'ac-tr' + (mudou ? ' mudou' : '')} role="row">
-        <span className="ac-nome"><b>{c.nome}</b>{principal && <em className="tag ok">Principal</em>}{p?.nt && <small>{NOME_NT[p.nt.tipo] ?? p.nt.tipo}</small>}</span>
+        <span className="ac-nome"><b>{c.nome}</b>{principal && <em className="tag ok">Principal</em>}{mudou && <em className="tag al">Mudou</em>}{p?.nt && <small>{NOME_NT[p.nt.tipo] ?? p.nt.tipo}</small>}</span>
         <Caixa k="nt" rot="Nosso Time" pode={podeNt} />
         {admOp ? <><span className="ac-nada"><em>Inspeção</em>ADM</span><span className="ac-nada"><em>Chamados</em>ADM</span><span className="ac-nada"><em>Formulários</em>todos</span></> : <>
           <Caixa k="insp" rot="Inspeção" pode={podeOp && Boolean(c.modulos.inspecao || p?.op)} />
