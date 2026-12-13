@@ -2,7 +2,7 @@ import { cancelou, pedirSenha } from './PedirSenha'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EscolherFormularios } from './Formularios'
 import {
-  DONO, auth, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
+  DONO, auth, ehDono, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
   apagarMembroNT, apagarPessoaOp, liberarEmailSeSemAcesso, membrosNT, promoverPessoa, darAcessoNT, editarDadosPessoa, moverPessoa, mesmaInstituicao, trocarEmailLogin, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
   chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela, marcarAntessala, chefeDe,
@@ -12,6 +12,8 @@ import { Seletor, lembrarRecente } from './Seletor'
 import { AvisosCliente } from './Avisos'
 import { Ic, type NomeIcone } from './icones'
 import { useAparencia } from './Aparencia'
+import { EntrarComo } from './EntrarComo'
+import { carregarEntradas, type EntradaRegistro } from './entrarComo'
 
 /*
  * Time ADM · Modelo 3 "Torre de controle" (escolhido pelo dono em 29/11).
@@ -27,7 +29,7 @@ const haQuanto = (ms?: number) => {
 }
 export const ABERTO = (s: string) => s === 'aberto' || s === 'andamento'
 const NOME_OP: Record<string, string> = { adm_operacao: 'ADM', inspetor: 'Inspetor(a)', operador_chamados: 'Operador(a) de chamados' }
-type Modo = '' | 'editar' | 'apagar' | 'promover'
+type Modo = '' | 'editar' | 'apagar' | 'promover' | 'entrar'
 export const NOME_NT: Record<string, string> = { prefeito: 'Prefeito(a)', vice_prefeito: 'Vice-prefeito(a)', gabinete_prefeito: 'Gabinete do Prefeito', secretario: 'Secretário(a)', gabinete: 'Gabinete do Secretário', assessoria: 'Gabinete do Secretário', setor: 'Servidor(a)' }
 const PRIO: Record<string, string> = { urgente: 'ru', Urgente: 'ru', regular: 'al', Regular: 'al', media: 'al', Média: 'al' }
 
@@ -659,6 +661,8 @@ export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli
   // Dono 08/12: Editar, Promover e Apagar em cada pessoa. Dono 13/12 (aparências): as ações ficam no menu ⋯ de cada pessoa.
   const [aberto, setAberto] = useState<{ uid: string; modo: Modo; n: number } | null>(null)
   const [menu, setMenu] = useState('')
+  // Dono 13/12: "Entrar como" a pessoa (abre o app numa aba nova já como ela). Só o dono vê.
+  const souDono = ehDono(auth.currentUser)
   const [busca, setBusca] = useState('')
   const abrirEm = (uid: string, modo: Modo) => { setMenu(''); setAberto((a) => a?.uid === uid && a.modo === modo ? null : { uid, modo, n: (a?.n ?? 0) + 1 }) }
   const [aviso, setAviso] = useState(''); const [erro, setErro] = useState('')
@@ -694,6 +698,7 @@ export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli
                   <span className="pe-menu" role="menu" aria-label={'Ações de ' + p.nome}>
                     <button type="button" role="menuitem" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'editar') }}><Ic n="edit" t={18} />Editar</button>
                     {p.nt && <button type="button" role="menuitem" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'promover') }}><Ic n="arrow" t={18} />Promover</button>}
+                    {souDono && p.email !== DONO && (p.nt || p.op) && <button type="button" role="menuitem" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'entrar') }}><Ic n="eye" t={18} />Entrar como</button>}
                     <button type="button" role="menuitem" className="perigo" onClick={(e) => { e.preventDefault(); e.stopPropagation(); abrirEm(p.uid, 'apagar') }}><Ic n="trash" t={18} />Apagar</button>
                   </span>
                 )}
@@ -704,7 +709,8 @@ export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli
               {p.email && <button onClick={async () => { try { await redefinirSenha(p.email!); setAviso(`Link de nova senha enviado para ${p.email}.`) } catch (x) { setErro(traduzirErro(x)) } }}><Ic n="key" t={17} />Redefinir senha</button>}
               {p.op && p.email !== DONO && <button className={p.op.ativo ? 'suspender' : 'reativar'} onClick={async () => { try { await pedirSenha(`${p.op!.ativo ? 'Desativar' : 'Reativar'} ${p.nome} no Time em Campo.`); await mudarAtivo(cli.id, p.uid, !p.op!.ativo); await recarregar() } catch (x) { if (!cancelou(x)) setErro(traduzirErro(x)) } }}>{p.op.ativo ? 'Desativar no Time em Campo' : 'Reativar no Time em Campo'}</button>}
             </div>
-            {aberto?.uid === p.uid && <EditarPessoa key={aberto.n} cli={cli} p={p} clientes={clientes} modoInicial={aberto.modo} pronto={async (t) => { setAviso(t); setAberto(null); await recarregar() }} />}
+            {aberto?.uid === p.uid && aberto.modo === 'entrar' && <EntrarComo key={aberto.n} cli={cli} p={p} cargoNt={(t) => NOME_NT[t] ?? t} cargoOp={(r) => NOME_OP[r] ?? r} fechar={() => setAberto(null)} />}
+            {aberto?.uid === p.uid && aberto.modo !== 'entrar' && <EditarPessoa key={aberto.n} cli={cli} p={p} clientes={clientes} modoInicial={aberto.modo} pronto={async (t) => { setAviso(t); setAberto(null); await recarregar() }} />}
           </details>
         ))}
       </div>}
@@ -1094,6 +1100,36 @@ export function Registro({ abrir }: { abrir: (cli: string, area: Area | null) =>
           </div>
         </details>
       ))}</div>
+      <EntradasComo />
     </div>
+  )
+}
+
+/** Dono 13/12: registro de cada "Entrar como" (quem, como quem, em qual app, quando entrou e saiu). Guardado 24 meses. */
+function EntradasComo() {
+  const [l, setL] = useState<EntradaRegistro[] | null>(null)
+  const [erro, setErro] = useState('')
+  useEffect(() => { void carregarEntradas().then(setL).catch((x) => setErro(traduzirErro(x))) }, [])
+  const app = (x: EntradaRegistro) => (x.app === 'nt' ? 'Nosso Time' : 'Time em Campo')
+  const fim = (x: EntradaRegistro) => x.fim ? `saiu ${quando(x.fim)}` : x.ate > Date.now() ? 'aberta agora' : `fechou sozinha ${quando(x.ate)}`
+  const longa = (ms: number) => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Maceio', dateStyle: 'full', timeStyle: 'medium' })
+  return (
+    <>
+      <Cab ic="users" t="Entradas como outra pessoa" app="Cada vez que o dono entrou como um cliente ou usuário" />
+      {erro && <p className="erro">{erro}</p>}
+      {l === null && !erro && <p className="dica">Carregando…</p>}
+      {l && !l.length && <p className="dica">Nenhuma entrada como outra pessoa ainda.</p>}
+      <div className="lista">{(l ?? []).map((x) => (
+        <details key={x.id} className="li ar-li"><summary><span className="li-ic ci" aria-hidden="true"><Ic n="eye" t={18} /></span><span className="li-txt"><b>{x.alvo_nome || x.alvo_email || 'Pessoa'}</b><small>{app(x)} · {x.org}</small><small>{quando(x.em)} · {fim(x)}</small></span></summary>
+          <div className="det">
+            <small>Entrou como: <b>{x.alvo_nome}</b>{x.alvo_email ? ` (${x.alvo_email})` : ''}{x.papel ? ` · ${NOME_NT[x.papel] ?? NOME_OP[x.papel] ?? x.papel}` : ''}</small>
+            <small>App e secretaria: <b>{app(x)} · {x.org}</b></small>
+            <small>Entrou: <b>{longa(x.em)}</b></small>
+            <small>{x.fim ? 'Saiu' : 'Prazo'}: <b>{longa(x.fim ?? x.ate)}</b></small>
+            <small>Avisos de segurança desse período (novo ADM, pessoa apagada, exclusões) dizem que foi durante a sua entrada.</small>
+          </div>
+        </details>
+      ))}</div>
+    </>
   )
 }

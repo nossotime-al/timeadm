@@ -1,0 +1,25 @@
+/* Painel "Entrar como" (13/12). Usa as cores da aparência escolhida (Aurora, Cockpit ou Marca). */
+.ec{display:flex;flex-direction:column;gap:.75rem;margin-top:.5rem;padding:1rem;border-radius:var(--raio,16px);border:1px solid color-mix(in srgb,#ec4899 28%,var(--linha,#e2e8f0));background:linear-gradient(135deg,color-mix(in srgb,#f59e0b 7%,transparent),color-mix(in srgb,#ec4899 6%,transparent) 55%,color-mix(in srgb,#8b5cf6 7%,transparent))}
+.ec-cab{display:flex;align-items:center;gap:.75rem}
+.ec-cab b{display:block;color:var(--tinta);font-size:1rem}
+.ec-cab small{color:var(--suave)}
+.ec-ic{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#f59e0b,#ec4899 60%,#8b5cf6);box-shadow:0 8px 20px -8px #ec4899}
+.ec-apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.5rem}
+.ec-app{position:relative;display:flex;flex-direction:column;gap:2px;padding:.75rem .9rem;border-radius:14px;border:1.5px solid var(--linha);background:var(--cartao-cheio,#fff);cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .12s;min-height:56px}
+.ec-app input{position:absolute;opacity:0;pointer-events:none}
+.ec-app:hover{border-color:color-mix(in srgb,#ec4899 45%,var(--linha))}
+.ec-app:active{transform:scale(.985)}
+.ec-app.on{border-color:#ec4899;box-shadow:0 0 0 3px color-mix(in srgb,#ec4899 18%,transparent)}
+.ec-app:has(input:focus-visible){outline:2px solid #ec4899;outline-offset:2px}
+.ec-app-n{font-weight:700;color:var(--tinta)}
+.ec-app-c{font-size:.82rem;color:var(--suave)}
+.ec-um{margin:0;color:var(--tinta)}
+.ec-aviso{margin:0;padding:.6rem .8rem;border-radius:12px;background:color-mix(in srgb,#f59e0b 14%,transparent);color:var(--tinta);font-size:.9rem}
+.ec-pin{display:flex;flex-direction:column;gap:.4rem}
+.ec-bts{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.ec-ir{display:inline-flex!important;align-items:center;gap:.5rem;background:linear-gradient(135deg,#f59e0b,#ec4899 60%,#8b5cf6)!important;border-color:transparent!important;color:#fff!important;min-height:46px}
+.ec-ir:disabled{filter:saturate(.35);opacity:.7}
+[data-tema=cockpit] .ec{background:linear-gradient(135deg,rgba(245,158,11,.10),rgba(236,72,153,.10) 55%,rgba(139,92,246,.12))}
+[data-tema=cockpit] .ec-app{background:#0f2750}
+@media (max-width:520px){.ec-bts>*{flex:1 1 100%}}
+@media (prefers-reduced-motion:reduce){.ec-app{transition:none}}
