@@ -13,6 +13,8 @@ Estas regras valem para toda rodada, toda tela, todo botão e todo vigia, inclus
 - Em cada toque confere: erro no app, tela que quebrou, "Abrir/Ver" ou cartão que não abriu nada,
   toque que não fez nada, e o que **não conseguiu tocar**. Tudo isso vai para o WhatsApp do dono.
 - O relatório de cada rodada lista o que ficou sem tocar e por quê.
+- O aviso "Nova versão disponível" (dono, 13/12: "Pode fazer"): o robô toca nele como em tudo, mas não avisa como falha,
+  porque ele só aparece quando o site é publicado no meio da rodada. Vai para a lista do que ficou sem tocar, com o motivo.
 
 ## 2. Só no cliente de teste do robô
 

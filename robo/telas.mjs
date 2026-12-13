@@ -161,7 +161,7 @@ async function listarTocaveis(page, raiz) {
       const tipo = e.tagName.toLowerCase() + (e.getAttribute('role') ? ':' + e.getAttribute('role') : '') + (e.type && e.tagName === 'INPUT' ? ':' + e.type : '')
       const base2 = `${tipo}|${nome}`
       const n = (vistos.get(base2) || 0) + 1; vistos.set(base2, n)
-      out.push({ chave: `${base2}|${n}`, nome, tipo, href: e.getAttribute('href') || '', ativo: e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-current') === 'page' || e.getAttribute('aria-pressed') === 'true' || /(^|\s)(on|ativo|ativa|active|selected|atual|sel)(\s|$)/.test(e.className && e.className.baseVal === undefined ? e.className : ''), fixo: fixo(e), linha: !['BUTTON', 'A', 'INPUT', 'SELECT', 'LABEL', 'SUMMARY'].includes(e.tagName) })
+      out.push({ chave: `${base2}|${n}`, nome, tipo, href: e.getAttribute('href') || '', ativo: e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-current') === 'page' || e.getAttribute('aria-pressed') === 'true' || /(^|\s)(on|ativo|ativa|active|selected|atual|sel)(\s|$)/.test(e.className && e.className.baseVal === undefined ? e.className : ''), fixo: fixo(e), aviso: e.matches('.aviso-versao'), linha: !['BUTTON', 'A', 'INPUT', 'SELECT', 'LABEL', 'SUMMARY'].includes(e.tagName) })
     }
     return out
   }, { sel: SEL_TOCAVEL, raiz })
@@ -305,6 +305,9 @@ async function varrerTudo(page, ctx, s, c, erros) {
           if (a2) await estado(page)
           await (a2 ? a2.click({ timeout: 4000 }) : Promise.reject(e)).catch((e2) => {
             tocou = false
+            // 13/12 (dono: "Pode fazer"): o aviso "Nova versão disponível" só aparece quando o site é publicado no meio
+            // da rodada; ele some e o app recarrega ao tocar. Toca igual, mas não conta como falha.
+            if (el.aviso) { naoTocou.push(`${s.app} · ${c.perfil} · ${onde}: aviso de nova versão apareceu no meio da rodada (publicação nova), não é falha`); return }
             const pc = porCima(e2)
             falha(s, c, onde, 'NAO-DA-PARA-TOCAR', pc ? 'coberto por ' + pc : limpar(e2.message.split('\n')[0]))
           })
@@ -315,7 +318,7 @@ async function varrerTudo(page, ctx, s, c, erros) {
       if (await page.getByText('A tela não abriu direito').count().catch(() => 0)) falha(s, c, onde, 'TELA-QUEBROU', 'a tela caiu na proteção depois do toque')
       for (const e of erros.splice(0)) falha(s, c, onde, e.codigo, e.detalhe)
       passos.push(`${s.app} · ${c.perfil} · ${onde}`)
-      if (!tocou || !depois) continue
+      if (!tocou || !depois || el.aviso) continue // o aviso de nova versão recarrega o app: não há o que conferir
       const mudouEndereco = depois.hash !== antes.hash || depois.url !== antes.url
       const abriuJanela = depois.dlg > antes.dlg
       // 11/12: compartilhar pelo WhatsApp, imprimir ou baixar abre fora do app (o robô não deixa sair nada)
