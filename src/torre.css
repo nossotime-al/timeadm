@@ -4,8 +4,7 @@
 .torre-chips{display:flex;gap:.45rem;overflow-x:auto;scrollbar-width:none;margin:0 -1rem;padding:0 1rem .1rem}
 .torre-chips::-webkit-scrollbar{display:none}
 .torre-chips .chip{white-space:nowrap;flex:none}
-:root:not([data-tema]) .torre-chips .chip.on,[data-tema=claro] .torre-chips .chip.on{background:#D9A637;border-color:#D9A637;color:#0A2540}
-[data-tema=noite] .torre-chips .chip.on{background:#D9A637;color:#0A2540;box-shadow:none}
+:root:not([data-tema]) .torre-chips .chip.on{background:#D9A637;border-color:#D9A637;color:#0A2540}
 .torre-cab{display:flex;align-items:center;gap:.7rem}
 .torre-cab img,.torre-brasao{width:44px;height:44px;border-radius:12px;object-fit:contain;background:var(--cartao,#fff);border:1px solid var(--linha);flex:none;display:grid;place-items:center;font-size:1.3rem;padding:3px}
 .torre-cab div{display:flex;flex-direction:column;min-width:0;flex:1}
@@ -196,7 +195,6 @@ nav.lateral .tg-abrir-lista{justify-content:center;font-weight:650;gap:.5rem;whi
 .tg-busca-arv:focus-within{border-color:#4FB3F2}
 .tg-jan-fundo{position:fixed;inset:0;z-index:60;background:rgba(2,8,20,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 2rem}
 .tg-jan{width:min(1100px,100%);max-height:92vh;display:flex;flex-direction:column;gap:.9rem;background:var(--fundo,#fff);color:var(--tinta);border:1px solid var(--linha);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.45);padding:1.2rem 1.3rem;overflow:hidden}
-[data-tema=noite] .tg-jan{background:#0b1d3d}
 .tg-jan-cab{display:flex;align-items:center;gap:.8rem}
 .tg-jan-cab b{font-size:1.2rem}
 .tg-jan-x{margin-left:auto;background:none!important;border:0!important;padding:.3rem;min-height:0;color:var(--suave);cursor:pointer}
@@ -251,7 +249,6 @@ nav.lateral .tg-sec-acoes button.primario{background:#1F4FD1;border-color:#1F4FD
 .cmd-campo{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:1rem;color:inherit;min-height:44px;outline:none}
 .cmd-atalho{font:600 .72rem ui-monospace,monospace;opacity:.6;border:1px solid currentColor;border-radius:6px;padding:.15rem .4rem}
 .cmd-lista{list-style:none;margin:.4rem 0 0;padding:.35rem;position:absolute;left:0;right:0;background:var(--cartao,#fff);border:1px solid var(--linha);border-radius:14px;box-shadow:0 18px 40px rgba(10,37,64,.25);max-height:60vh;overflow:auto}
-[data-tema=noite] .cmd-lista{background:#0c2147}
 .cmd-item{display:flex;flex-direction:column;align-items:flex-start;gap:.1rem;width:100%;text-align:left;border:0;background:transparent;border-radius:10px;padding:.6rem .75rem;min-height:44px;font:inherit;color:inherit;cursor:pointer}
 .cmd-item small{opacity:.65}
 .cmd-item.on{background:rgba(91,224,255,.16)}
@@ -260,7 +257,6 @@ nav.lateral .tg-sec-acoes button.primario{background:#1F4FD1;border-color:#1F4FD
 
 /* Clientes por fase (Comando inteligente, etapa 2) */
 .fases{margin:0 0 1.2rem;border:1px solid var(--linha);border-radius:18px;background:var(--cartao,#fff);overflow:hidden}
-[data-tema=noite] .fases{background:rgba(255,255,255,.04)}
 .fases>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem .7rem;padding:.85rem 1rem;font-weight:700;min-height:44px}
 .fases>summary::-webkit-details-marker{display:none}
 .fases>summary:after{content:'▾';margin-left:auto;opacity:.6;transition:transform .2s}
@@ -273,7 +269,6 @@ nav.lateral .tg-sec-acoes button.primario{background:#1F4FD1;border-color:#1F4FD
 .fase h3 b{margin-left:auto;color:var(--fase);font-size:1.1rem}
 .fase ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem;max-height:340px;overflow:auto}
 .fase li button{width:100%;text-align:left;display:flex;flex-direction:column;gap:.1rem;border:1px solid var(--linha);border-radius:10px;background:var(--cartao,#fff);padding:.55rem .7rem;min-height:44px;font:inherit;color:inherit;cursor:pointer}
-[data-tema=noite] .fase li button{background:rgba(6,18,40,.6)}
 .fase li button:hover{border-color:var(--fase)}
 .fase li small{opacity:.6;font-size:.78rem}
 .fase-vazio{margin:0;opacity:.6;font-size:.85rem}
@@ -355,7 +350,6 @@ button.bt{cursor:pointer;transition:transform .15s} button.bt:hover{transform:tr
 .orb-acoes button{text-align:left;border:1px solid rgba(160,190,255,.18);background:rgba(255,255,255,.04);color:inherit;border-radius:12px;padding:.55rem .7rem;min-height:44px;font:inherit;cursor:pointer}
 .orb-abrir{width:100%}
 .orb-leg{font-size:.8rem;opacity:.75;margin:.6rem 0 0}.orb-leg span{margin-right:.6rem}
-[data-tema=cartao] .orb-det{background:#fff;color:#0a2540}
 @media (max-width:900px){.orb-corpo{grid-template-columns:1fr}.orb-ceu{max-width:520px}}
 @media (max-width:480px){.orb-pl{max-width:72px}.orb-pl span{font-size:.62rem}.orb-kpis .bt-acao{margin-left:0;width:100%}}
 /* correções vistas no teste (02/12) */

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { cancelou, pedirSenha } from './PedirSenha'
 import { get, push, ref, update } from 'firebase/database'
 import { auth, db, instituicaoDe, traduzirErro, type Cliente } from './lib'
+import { Ic } from './icones'
 
 /*
  * Avisos fixados (pedido do dono, 30/11): o Time ADM também envia avisos.
@@ -50,20 +51,24 @@ export function AvisosCliente({ cli, clientes }: { cli: Cliente; clientes: Clien
   return (
     <div className="avisos-adm">
       {msg && <p className="ok">{msg}</p>}{erro && <p className="erro">{erro}</p>}
-      <button className="primario largo" onClick={() => setNovo(true)}>＋ Novo aviso para {cli.nome}</button>
+      <div className="ar-cab"><span className="ar-cab-ic" aria-hidden="true"><Ic n="bell" t={20} /></span><div className="ar-cab-txt"><p className="ar-cap">Nosso Time · ficam na tela até a pessoa fechar</p><h2>Avisos fixados</h2></div></div>
+      <div className="ar-nums"><div className="ar-n"><small>No ar</small><b className="verde">{lista ? noAr.length : '…'}</b></div><div className="ar-n"><small>Retirados</small><b>{lista ? fora.length : '…'}</b></div><div className="ar-n"><small>Leitura</small><b>{lista && noAr.length ? Math.round(100 * noAr.reduce((t, l) => t + l.fecharam, 0) / Math.max(1, noAr.reduce((t, l) => t + l.total, 0))) + '%' : '—'}</b><em>fecharam</em></div></div>
+      <button className="primario largo ar-novo" onClick={() => setNovo(true)}><Ic n="plus" t={18} l={2.2} />Novo aviso para {cli.nome}</button>
       <p className="dica">O aviso fica na tela de cada pessoa do Nosso Time ao abrir o app, até ela fechar. Quem tem alertas ligados recebe também no celular.</p>
       {lista === null ? <p className="dica">Carregando…</p> : <>
-        <h3>No ar · {noAr.length}</h3>
+        <h3 className="ar-sub">No ar · {noAr.length}</h3>
         {!noAr.length && <p className="dica">Nenhum aviso no ar neste cliente.</p>}
         {noAr.map((l) => (
-          <div key={l.id} className="aviso-linha">
-            <div><b>{l.a.urgente ? '🔴 ' : ''}{l.a.titulo}</b><small>{l.a.por_cargo} · {l.a.por_nome} · {quando(l.a.em)} · {l.a.para_nome}</small>
-              <small>Fechado por {l.fecharam} de {l.total} {l.total === 1 ? 'pessoa' : 'pessoas'}</small></div>
+          <div key={l.id} className="aviso-linha ar-li">
+            <span className={'li-ic ' + (l.a.urgente ? 'ru' : 'ci')} aria-hidden="true"><Ic n="bell" t={18} /></span>
+            <div className="li-txt"><b>{l.a.titulo}{l.a.urgente && <em className="tag ru">Urgente</em>}</b><small>{l.a.por_cargo} · {l.a.por_nome} · {quando(l.a.em)} · {l.a.para_nome}</small>
+              <small>Fechado por {l.fecharam} de {l.total} {l.total === 1 ? 'pessoa' : 'pessoas'}</small>
+              <span className="ar-barra" role="progressbar" aria-valuenow={l.total ? Math.round(100 * l.fecharam / l.total) : 0} aria-valuemin={0} aria-valuemax={100} aria-label="Quantos fecharam"><span className="ar-trilho"><i style={{ width: (l.total ? Math.round(100 * l.fecharam / l.total) : 0) + '%' }} /></span><b>{l.total ? Math.round(100 * l.fecharam / l.total) : 0}%</b></span></div>
             <button className="quieto" onClick={() => void retirar(l)}>Retirar</button>
           </div>
         ))}
-        {fora.length > 0 && <h3>Retirados · {fora.length}</h3>}
-        {fora.slice(0, 20).map((l) => <div key={l.id} className="aviso-linha apagado"><div><b>{l.a.titulo}</b><small>Retirado em {quando(l.a.retirado_em!)} · fechado por {l.fecharam} de {l.total}</small></div></div>)}
+        {fora.length > 0 && <h3 className="ar-sub">Retirados · {fora.length}</h3>}
+        {fora.slice(0, 20).map((l) => <div key={l.id} className="aviso-linha apagado ar-li fim"><span className="li-ic ci" aria-hidden="true"><Ic n="check" t={18} /></span><div className="li-txt"><b>{l.a.titulo}</b><small>Retirado em {quando(l.a.retirado_em!)} · fechado por {l.fecharam} de {l.total}</small></div></div>)}
       </>}
     </div>
   )
@@ -94,14 +99,14 @@ function NovoAviso({ cli, irmaos, voltar }: { cli: Cliente; irmaos: Cliente[]; v
   }
   return (
     <form className="avisos-adm" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
-      <button type="button" className="quieto voltar" onClick={() => voltar(false)}>‹ Voltar</button>
-      <h3>Novo aviso</h3>
+      <div className="ar-volta"><button type="button" className="ar-voltar" aria-label="Voltar para os avisos" onClick={() => voltar(false)}><Ic n="back" t={20} /></button><span>{cli.nome}</span></div>
+      <div className="ar-cab"><span className="ar-cab-ic" aria-hidden="true"><Ic n="bell" t={20} /></span><div className="ar-cab-txt"><p className="ar-cap">Pede a sua senha de 6 dígitos para enviar</p><h2>Novo aviso</h2></div></div>
       {erro && <p className="erro">{erro}</p>}
       <label>Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={140} required /></label>
       <label>Mensagem<textarea value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={4000} rows={4} /></label>
-      {outros.length > 0 && <label className="marcar"><input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Mandar para todos os órgãos de {cli.prefeitura || 'mesma instituição'} ({irmaos.length})</label>}
-      <label className="marcar"><input type="checkbox" checked={urgente} onChange={(e) => setUrgente(e.target.checked)} /> Urgente</label>
-      <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : 'Enviar aviso'}</button>
+      {outros.length > 0 && <label className="marcar interruptor"><input type="checkbox" role="switch" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Mandar para todos os órgãos de {cli.prefeitura || 'mesma instituição'} ({irmaos.length})</label>}
+      <label className="marcar interruptor"><input type="checkbox" role="switch" checked={urgente} onChange={(e) => setUrgente(e.target.checked)} /> Urgente</label>
+      <button className="primario largo" disabled={ocupado}>{ocupado ? 'Enviando…' : <><Ic n="bell" t={18} /> Enviar aviso</>}</button>
     </form>
   )
 }

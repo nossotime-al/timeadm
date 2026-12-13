@@ -1,3 +1,4 @@
+import { Ic } from './icones'
 import { useEffect, useMemo, useState } from 'react'
 import { inspecaoParaPdf, inspecoesDoCliente, motivoDoErro, renovarLogin, type InspecaoOp } from './lib'
 import type { Cliente } from './lib'
@@ -125,7 +126,7 @@ export function Relatorios({ clientes }: { clientes: Cliente[] }) {
 
   return (
     <section className="relatorios">
-      <h2>Relatórios</h2>
+      <div className="ar-cab"><span className="ar-cab-ic" aria-hidden="true"><Ic n="doc" t={20} /></span><div className="ar-cab-txt"><p className="ar-cap">Inspeções em PDF</p><h2>Relatórios</h2></div></div>
       <p className="dica">Escolha o cliente. Cada inspeção vira um PDF separado, no mesmo modelo do Time em Campo, com as fotos.</p>
       <select value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Cliente">
         <option value="">Escolha um cliente…</option>
@@ -139,11 +140,11 @@ export function Relatorios({ clientes }: { clientes: Cliente[] }) {
       )}
       {cli && !erro && (
         <>
-          <div className="rel-periodo" role="group" aria-label="Período">
-            {PERIODOS.map((x) => <button key={x.p} className={periodo === x.p ? 'on' : ''} onClick={() => setPeriodo(x.p)}>{x.t}</button>)}
+          <div className="rel-periodo chips filtros" role="group" aria-label="Período">
+            {PERIODOS.map((x) => <button key={x.p} aria-pressed={periodo === x.p} className={'chip' + (periodo === x.p ? ' on' : '')} onClick={() => setPeriodo(x.p)}>{x.t}</button>)}
           </div>
           <div className="acoes-rel">
-            <button onClick={() => void baixarTudo()} disabled={!filtradas.length}>Baixar tudo ({filtradas.length} PDF)</button>
+            <button className="primario" onClick={() => void baixarTudo()} disabled={!filtradas.length}><Ic n="doc" t={18} />Baixar tudo ({filtradas.length} PDF)</button>
             <button onClick={baixarResumo} disabled={!filtradas.length}>Baixar resumo</button>
             <button onClick={() => window.print()}>Imprimir lista</button>
           </div>
@@ -153,7 +154,7 @@ export function Relatorios({ clientes }: { clientes: Cliente[] }) {
           {pronto && !!lista.length && !filtradas.length && <p className="dica">Nenhuma inspeção neste período. Escolha um período maior.</p>}
           {grupos.map(([unidade, itens]) => (
             <div key={unidade} className="rel-grupo">
-              <h3>{unidade} <small>{itens.length} inspeç{itens.length === 1 ? 'ão' : 'ões'}</small></h3>
+              <h3><span className="li-ic ci" aria-hidden="true"><Ic n="school" t={16} /></span>{unidade} <small>{itens.length} inspeç{itens.length === 1 ? 'ão' : 'ões'}</small></h3>
               <ul>
                 {itens.map((i) => (
                   <li key={i.id}>

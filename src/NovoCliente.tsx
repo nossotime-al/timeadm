@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Ic } from './icones'
 import { AREAS, ProntoEPrevia, type AreaId } from './AreaSecretaria'
 import { chamar, fotoLeve, gravar, paraB64, type Anexo, type Gravacao } from './Assistente'
 import { cancelou, pedirSenha } from './PedirSenha'
@@ -114,14 +115,14 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { 
   }
 
   return (
-    <section className="painel form novo-cliente">
-      <div className="linha"><h2>{inst ? `Nova secretaria ${/^(prefeitura|governo)/i.test(inst.prefeitura ?? '') ? (/^governo/i.test(inst.prefeitura ?? '') ? 'no' : 'na') + ' ' + inst.prefeitura : 'em ' + (inst.prefeitura || marcaDe(inst))}` : 'Novo cliente'}</h2><button className="quieto" onClick={() => fechar()}>✕</button></div>
+    <section className="painel form novo-cliente nc">
+      <div className="nc-cab"><button className="ar-voltar" aria-label="Fechar novo cliente" onClick={() => fechar()}><Ic n="back" t={20} /></button><div className="ar-cab-txt"><p className="ar-cap">{inst ? 'Clientes · nova secretaria' : grupo ? `${modelo === 'governo' ? 'Governo' : 'Prefeitura'} · ${marcadas.length} ${marcadas.length === 1 ? 'secretaria' : 'secretarias'}` : 'Clientes'}</p><h2>{inst ? `Nova secretaria ${/^(prefeitura|governo)/i.test(inst.prefeitura ?? '') ? (/^governo/i.test(inst.prefeitura ?? '') ? 'no' : 'na') + ' ' + inst.prefeitura : 'em ' + (inst.prefeitura || marcaDe(inst))}` : 'Novo cliente'}</h2></div></div>
       {inst && <p className="dica">A secretaria entra {inst.modelo === 'governo' ? 'no governo' : 'na prefeitura'} que já existe ({daInst.length} {daInst.length === 1 ? 'órgão' : 'órgãos'}: {daInst.map((c) => c.nome).join(', ')}). Logo e nome da marca vêm de lá.</p>}
       {ehDono(auth.currentUser) && <CriarComAssistente preencher={preencher} emInst={Boolean(inst)} />}
       {!inst && <>
-      <p className="rot">Modelo</p>
-      <div className="chips">{MODELOS.filter((x) => x.ativo).map((x) => (
-        <button key={x.id} className={'chip' + (modelo === x.id ? ' on' : '')} onClick={() => trocarModelo(x.id)}>{x.nome}</button>
+      <p className="rot nc-rot"><span className="cv-num">01</span>Instituição</p>
+      <div className="chips filtros nc-modelo" role="group" aria-label="Modelo">{MODELOS.filter((x) => x.ativo).map((x) => (
+        <button key={x.id} aria-pressed={modelo === x.id} className={'chip' + (modelo === x.id ? ' on' : '')} onClick={() => trocarModelo(x.id)}>{x.nome}</button>
       ))}</div>
       {grupo && (
         <>
@@ -135,7 +136,7 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { 
       <input value={marca} onChange={(e) => setMarca(e.target.value)} placeholder={grupo ? `Ex.: ${nomeDaMarca(prefeitura) || 'Arapiraca'}` : 'Ex.: Arapiraca'} />
       </>}
 
-      <p className="rot">{inst ? 'Secretarias novas (nome e área; a área pode ser "Outra área")' : grupo ? 'Secretarias que nascem agora (marque quantas quiser)' : 'Cliente'}</p>
+      <p className="rot nc-rot">{!inst && <span className="cv-num">02</span>}{grupo && !inst ? `Secretarias · ${marcadas.length} de ${linhas.length}` : ''}{grupo && !inst ? <small> marque quantas quiser</small> : inst ? 'Secretarias novas (nome e área; a área pode ser "Outra área")' : grupo ? 'Secretarias que nascem agora (marque quantas quiser)' : 'Cliente'}</p>
       <div className="nc-linhas">
         {linhas.map((x) => {
           const ja = existentes.has(x.nome.trim().toLowerCase())
@@ -149,7 +150,7 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { 
                   {AREAS.map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
                 </select>
                 <button className="quieto" onClick={() => mudar(x.k, { aberta: !x.aberta })}>{x.aberta ? 'Fechar' : 'Ambientes e setores'}</button>
-                {((grupo && !inst) || linhas.length > 1) && <button className="quieto" aria-label={'Tirar ' + x.nome} onClick={() => setLinhas((l) => l.filter((y) => y.k !== x.k))}>✕</button>}
+                {((grupo && !inst) || linhas.length > 1) && <button className="quieto nc-tirar" aria-label={'Tirar ' + x.nome} onClick={() => setLinhas((l) => l.filter((y) => y.k !== x.k))}><Ic n="x" t={18} /></button>}
               </div>
               {ja && <p className="erro">Já existe nesta {modelo === 'governo' ? 'instituição' : 'prefeitura'}.</p>}
               <small className="dica">{padrao.sub}{x.ambientes ? ` · ${x.ambientes.length} ambientes (editados)` : ''}{x.setores.length ? ` · ${x.setores.filter((s) => s.ativo).length} de ${x.setores.length} setores ativos` : ''}</small>
@@ -162,19 +163,20 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { 
             </div>
           )
         })}
-        {grupo && <button className="quieto" onClick={() => setLinhas((l) => [...l, linhaVazia()])}>+ {inst ? 'Mais uma secretaria' : 'Outra secretaria'}</button>}
+        {grupo && <button className="quieto nc-mais" onClick={() => setLinhas((l) => [...l, linhaVazia()])}><Ic n="plus" t={18} />{inst ? 'Mais uma secretaria' : 'Outra secretaria'}</button>}
         {grupo && <p className="dica">{jaTemGabinete ? `O Gabinete do ${modelo === 'governo' ? 'Governador' : 'Prefeito'} desta ${modelo === 'governo' ? 'instituição' : 'prefeitura'} já existe.` : `O Gabinete do ${modelo === 'governo' ? 'Governador' : 'Prefeito'} nasce junto, sozinho.`} Tudo pode ser editado ou apagado depois.</p>}
       </div>
 
       {!inst && <>
-      <p className="rot">Brasão / logo oficial</p>
-      <label className="botao">{logo ? logo.name : 'Escolher imagem'}<input hidden type="file" accept="image/*" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} /></label>
+      <p className="rot nc-rot"><span className="cv-num">03</span>Brasão / logo oficial</p>
+      <label className="botao nc-logo"><Ic n="palette" t={18} />{logo ? logo.name : 'Escolher imagem'}<input hidden type="file" accept="image/*" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} /></label>
       </>}
       {erro && <p className="erro">{erro}</p>}
       {passo && <p className="ok-txt">{passo}</p>}
+      <div className="aj-salvar nc-criar"><span><b>{grupo ? `${marcadas.length} ${marcadas.length === 1 ? 'secretaria' : 'secretarias'}${jaTemGabinete ? '' : ' + Gabinete'}` : 'Cliente novo'}</b><small>pede a sua senha de 6 dígitos</small></span>
       <button className="primario" disabled={ocupado || !marcadas.length} onClick={() => void criar()}>
-        {ocupado ? 'Criando…' : grupo ? `Criar ${marcadas.length || ''} ${marcadas.length === 1 ? 'secretaria' : 'secretarias'}${jaTemGabinete ? '' : ' + Gabinete'}` : 'Criar cliente'}
-      </button>
+        <Ic n="lock" t={18} />{ocupado ? 'Criando…' : grupo ? `Criar ${marcadas.length || ''} ${marcadas.length === 1 ? 'secretaria' : 'secretarias'}${jaTemGabinete ? '' : ' + Gabinete'}` : 'Criar cliente'}
+      </button></div>
     </section>
   )
 }
@@ -191,7 +193,7 @@ function Setores({ l, mudar }: { l: { nome: string; ativo: boolean }[]; mudar: (
         <label key={i} className="interruptor">
           <input type="checkbox" checked={s.ativo} onChange={(e) => mudar(l.map((x, j) => (j === i ? { ...x, ativo: e.target.checked } : x)))} />
           <input value={s.nome} onChange={(e) => mudar(l.map((x, j) => (j === i ? { ...x, nome: e.target.value } : x)))} />
-          <button type="button" className="quieto" aria-label={'Tirar ' + s.nome} onClick={() => mudar(l.filter((_, j) => j !== i))}>✕</button>
+          <button type="button" className="quieto" aria-label={'Tirar ' + s.nome} onClick={() => mudar(l.filter((_, j) => j !== i))}><Ic n="x" t={16} /></button>
         </label>
       ))}
       <div className="ar-somar"><input value={novo} onChange={(e) => setNovo(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); somar() } }} placeholder="Novo setor" /><button type="button" onClick={somar}>Adicionar</button></div>

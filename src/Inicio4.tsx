@@ -1,27 +1,25 @@
 import { useEffect, useState } from 'react'
+import type { Aparencia } from './Aparencia'
+import { Ic as Icone } from './icones'
 import { get, ref } from 'firebase/database'
 import { useResumos } from './TelaGrande'
 import { db, instituicaoDe, type Cliente } from './lib'
 import './inicio4.css'
 
 /*
- * B3-19 (dono 07/12, Modelo A "4 cartões limpos"): o início do Time ADM numa tela só, fácil de ler.
- * 4 cartões grandes (Clientes, Pessoas e convites, Ao vivo, IA e gastos), a lista "Precisa de você" e os atalhos.
- * Substitui os três jeitos antigos de ver o início (Comando, Bento e Órbita).
+ * Início do Time ADM nas três aparências (dono, 13/12). Os dados e as ações são os mesmos de antes (B3-19):
+ * os 4 números (Clientes, Pessoas, Chamados, IA no mês), "Precisa de você" e os atalhos.
+ *  Aurora: saudação, "Precisa de você" num cartão de vidro e os números em cartões.
+ *  Cockpit: números densos em primeiro plano e a fila de atenção com etiquetas.
+ *  Marca: faixa azul com "N coisas precisam de você hoje"; no celular, uma de cada vez.
  */
 export type Atalho = 'novo' | 'clientes' | 'pessoas' | 'aovivo' | 'ia' | 'relatorios' | 'registro'
 const mesAtual = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }).slice(0, 7)
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
-const IC: Record<string, string> = {
-  clientes: 'M4 21V5.5A1.5 1.5 0 0 1 5.5 4h7A1.5 1.5 0 0 1 14 5.5V21M14 9h4.5A1.5 1.5 0 0 1 20 10.5V21M3 21h18M7.5 8h3M7.5 12h3M7.5 16h3',
-  pessoas: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.6-3.4 3.2-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 4.5a3.3 3.3 0 0 1 0 6.4M18.5 14.6c1.7.8 2.8 2.6 3 5.4',
-  aovivo: 'M3 12h4l2.5-6 4 12 2.5-6H21',
-  ia: 'M8 8h8v8H8zM10 3v3M14 3v3M10 18v3M14 18v3M3 10h3M3 14h3M18 10h3M18 14h3',
-}
-const Ic = ({ k }: { k: string }) => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={IC[k]} /></svg>
 type Gasto = { reais: number; limite: number; orgs: Record<string, number> }
 
-export function Inicio4({ clientes, abrir, ir, dono }: { clientes: Cliente[]; abrir: (id: string, modo?: string) => void; ir: (a: Atalho) => void; dono: boolean }) {
+export function Inicio4({ clientes, abrir, ir, dono, nome = '', ap = 'marca' }: { clientes: Cliente[]; abrir: (id: string, modo?: string) => void; ir: (a: Atalho) => void; dono: boolean; nome?: string; ap?: Aparencia }) {
+  const [vez, setVez] = useState(0)
   const { r } = useResumos(clientes)
   const [gastos, setGastos] = useState<Record<string, Gasto>>({})
   useEffect(() => {
@@ -47,55 +45,96 @@ export function Inicio4({ clientes, abrir, ir, dono }: { clientes: Cliente[]; ab
   const maior = porOrg[0] && porOrg[0][1] > 0 ? clientes.find((c) => c.id === porOrg[0][0])?.nome : ''
 
   // "Precisa de você": o que pede ação agora, do mais grave ao mais leve
-  type Linha = { k: string; t: string; acao: string; cor: '' | 'am' | 'vm'; fazer: () => void }
+  type Linha = { k: string; quem: string; det: string; acao: string; cor: '' | 'am' | 'vm'; fazer: () => void }
   const linhas: Linha[] = []
   for (const [i, g] of Object.entries(gastos)) {
     if (g.limite > 0 && g.reais / g.limite >= 0.8) {
       const c = clientes.find((x) => instituicaoDe(x) === i)
-      if (c) linhas.push({ k: 'ia' + i, t: `${c.prefeitura || c.nome} · IA em ${Math.round((g.reais / g.limite) * 100)}% do limite`, acao: 'ver limite', cor: 'vm', fazer: () => abrir(c.id, 'editar') })
+      if (c) linhas.push({ k: 'ia' + i, quem: c.prefeitura || c.nome, det: `IA em ${Math.round((g.reais / g.limite) * 100)}% do limite do mês`, acao: 'Ver limite', cor: 'vm', fazer: () => abrir(c.id, 'editar') })
     }
   }
   for (const c of clientes) {
     const x = r[c.id]
-    if (x && x.urgentes > 0) linhas.push({ k: 'u' + c.id, t: `${c.nome} · ${x.urgentes} ${x.urgentes === 1 ? 'chamado urgente' : 'chamados urgentes'}`, acao: 'abrir', cor: 'vm', fazer: () => abrir(c.id) })
+    if (x && x.urgentes > 0) linhas.push({ k: 'u' + c.id, quem: c.nome, det: `${x.urgentes} ${x.urgentes === 1 ? 'chamado urgente' : 'chamados urgentes'}`, acao: 'Abrir', cor: 'vm', fazer: () => abrir(c.id) })
   }
   for (const c of clientes) {
     const x = r[c.id]
-    if (c.status === 'implantando') linhas.push({ k: 'i' + c.id, t: `${c.nome} · implantando${x && x.pessoas === 0 ? ', ninguém entrou ainda' : ''}`, acao: x && x.pessoas === 0 ? 'convidar' : 'abrir', cor: 'am', fazer: () => abrir(c.id, x && x.pessoas === 0 ? 'convite' : undefined) })
-    else if (c.status === 'ativo' && x && x.pessoas === 0) linhas.push({ k: 'p' + c.id, t: `${c.nome} · ativo sem ninguém dentro`, acao: 'convidar', cor: 'am', fazer: () => abrir(c.id, 'convite') })
-    if (x && x.atrasados >= 5) linhas.push({ k: 'a' + c.id, t: `${c.nome} · ${x.atrasados} comandos atrasados`, acao: 'abrir', cor: '', fazer: () => abrir(c.id) })
+    if (c.status === 'implantando') linhas.push({ k: 'i' + c.id, quem: c.nome, det: `Implantando${x && x.pessoas === 0 ? ', ninguém entrou ainda' : ''}`, acao: x && x.pessoas === 0 ? 'Convidar' : 'Abrir', cor: 'am', fazer: () => abrir(c.id, x && x.pessoas === 0 ? 'convite' : undefined) })
+    else if (c.status === 'ativo' && x && x.pessoas === 0) linhas.push({ k: 'p' + c.id, quem: c.nome, det: 'Ativo sem ninguém dentro', acao: 'Convidar', cor: 'am', fazer: () => abrir(c.id, 'convite') })
+    if (x && x.atrasados >= 5) linhas.push({ k: 'a' + c.id, quem: c.nome, det: `${x.atrasados} comandos atrasados`, acao: 'Abrir', cor: '', fazer: () => abrir(c.id) })
   }
-  for (const c of clientes.filter((x) => x.status === 'suspenso')) linhas.push({ k: 's' + c.id, t: `${c.nome} · suspenso`, acao: 'ver', cor: '', fazer: () => abrir(c.id, 'modulos') })
+  for (const c of clientes.filter((x) => x.status === 'suspenso')) linhas.push({ k: 's' + c.id, quem: c.nome, det: 'Suspenso', acao: 'Ver', cor: '', fazer: () => abrir(c.id, 'modulos') })
 
   const n = (v: number) => (carregando && v === 0 ? '…' : v.toLocaleString('pt-BR'))
+  const agora = new Date()
+  const hora = Number(agora.toLocaleString('pt-BR', { timeZone: 'America/Maceio', hour: '2-digit', hour12: false }))
+  const ola = (hora < 5 ? 'Boa noite' : hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite') + (nome ? `, ${nome}` : '')
+  const dia = agora.toLocaleDateString('pt-BR', { timeZone: 'America/Maceio', weekday: 'long', day: 'numeric', month: 'long' })
+  const ROTULO = { vm: 'Urgente', am: 'Atenção', '': 'Aviso' } as const
+  const total = linhas.length
+  const atual = Math.min(vez, Math.max(total - 1, 0))
+  const urg = soma('urgentes')
+  const nums: { k: Atalho; t: string; v: string; s: string; alerta?: boolean; ic: 'building' | 'users' | 'pulse' | 'chip' }[] = [
+    { k: 'clientes', ic: 'building', t: 'Clientes', v: clientes.length.toLocaleString('pt-BR'), s: `${insts.size - governos > 0 ? `${insts.size - governos} ${insts.size - governos === 1 ? 'prefeitura' : 'prefeituras'} · ` : ''}${governos ? `${governos} ${governos === 1 ? 'governo' : 'governos'} · ` : ''}${ativos} ativos${implantando ? ` · ${implantando} implantando` : ''}` },
+    { k: 'pessoas', ic: 'users', t: 'Pessoas', v: n(soma('pessoas')), s: `${n(soma('online'))} online agora` },
+    { k: 'aovivo', ic: 'pulse', t: 'Chamados', v: n(soma('chamados')), s: `${n(urg)} ${urg === 1 ? 'urgente' : 'urgentes'} · ${n(soma('inspMes'))} inspeções no mês`, alerta: urg > 0 },
+    { k: dono ? 'ia' : 'relatorios', ic: 'chip', t: 'IA no mês', v: reais(totalIa), s: maior ? `maior gasto: ${maior}` : 'gasto dos apps' },
+  ]
+  const titulo = ap === 'cockpit'
+    ? <><p className="i4-cap">{dia}</p><h1 className="i4-h1">Visão geral</h1></>
+    : ap === 'aurora'
+      ? <><p className="i4-dia">{dia}</p><h1 className="i4-h1">{ola}</h1></>
+      : <><p className="i4-dia">{ola}.</p><h1 className="i4-h1">{total ? <><em>{total} {total === 1 ? 'coisa' : 'coisas'}</em> {total === 1 ? 'precisa' : 'precisam'} de você hoje</> : carregando ? 'Conferindo os clientes…' : 'Nada precisa de você agora'}</h1></>
+  const numeros = (
+    <div className="i4-nums">
+      {nums.map((x) => (
+        <button key={x.t} type="button" className={'i4-n' + (x.alerta ? ' alerta' : '')} onClick={() => ir(x.k)}>
+          <span className="i4-n-ic"><Icone n={x.ic} t={20} /></span>
+          <span className="i4-n-t">{x.t}</span>
+          <b className="i4-n-v">{x.v}</b>
+          <small className="i4-n-s">{x.s}</small>
+        </button>
+      ))}
+    </div>
+  )
+  const lista = (
+    <section className={'i4-precisa' + (total > 1 ? ' varios' : '')} aria-label="Precisa de você">
+      <div className="i4-precisa-cab">
+        <h2>{ap === 'cockpit' ? 'Fila de atenção' : 'Precisa de você'}{total ? <i>{total}</i> : null}</h2>
+        {total > 1 && <span className="i4-passo" aria-live="polite"><span className="i4-conta">{atual + 1} de {total}</span><span className="i4-pontos" aria-hidden="true">{linhas.slice(0, 6).map((l, k) => <i key={l.k} className={k === atual ? 'on' : ''} />)}</span></span>}
+      </div>
+      {carregando && !total && <p className="dica">Conferindo os clientes…</p>}
+      {!carregando && !total && <p className="dica">Nada pendente agora.</p>}
+      <div className="i4-itens">
+        {linhas.slice(0, 8).map((l, k) => (
+          <button key={l.k} type="button" className={'i4-p' + (k === atual ? ' on' : '')} onClick={l.fazer}>
+            <span className={'i4-tag ' + (l.cor || 'av')}>{ROTULO[l.cor]}</span>
+            <span className="i4-p-txt"><b>{l.quem}</b><span>{l.det}</span></span>
+            <em className="i4-p-acao">{l.acao}<Icone n="arrow" t={16} l={2.2} /></em>
+          </button>
+        ))}
+      </div>
+      {total > 1 && <button type="button" className="i4-prox" onClick={() => setVez((atual + 1) % total)}>Próximo</button>}
+      {total > 8 && <p className="dica i4-mais">E mais {total - 8}. Veja em Clientes.</p>}
+    </section>
+  )
   return (
-    <div className="i4">
-      <div className="i4-cartoes">
-        <button className="i4-c" onClick={() => ir('clientes')}><span className="i4-ic i4-clientes"><Ic k="clientes" /></span><h3>Clientes</h3><b>{clientes.length}</b>
-          <small>{insts.size - governos > 0 ? `${insts.size - governos} ${insts.size - governos === 1 ? 'prefeitura' : 'prefeituras'} · ` : ''}{governos ? `${governos} ${governos === 1 ? 'governo' : 'governos'} · ` : ''}{ativos} ativos{implantando ? ` · ${implantando} implantando` : ''}</small></button>
-        <button className="i4-c" onClick={() => ir('pessoas')}><span className="i4-ic i4-pessoas"><Ic k="pessoas" /></span><h3>Pessoas e convites</h3><b>{n(soma('pessoas'))}</b><small>{n(soma('online'))} online agora</small></button>
-        <button className="i4-c" onClick={() => ir('aovivo')}><span className="i4-ic i4-aovivo"><Ic k="aovivo" /></span><h3>Ao vivo</h3><b>{n(soma('chamados'))}</b><small>chamados abertos · {n(soma('urgentes'))} urgentes · {n(soma('inspMes'))} inspeções no mês</small></button>
-        <button className="i4-c" onClick={() => ir(dono ? 'ia' : 'relatorios')}><span className="i4-ic i4-ia"><Ic k="ia" /></span><h3>IA e gastos</h3><b>{reais(totalIa)}</b><small>no mês{maior ? ` · maior: ${maior}` : ''}</small></button>
-      </div>
-      <div className="i4-baixo">
-        <section className="i4-caixa">
-          <h4>Precisa de você{linhas.length ? <i>{linhas.length}</i> : null}</h4>
-          {carregando && !linhas.length && <p className="dica">Conferindo os clientes…</p>}
-          {!carregando && !linhas.length && <p className="dica">Nada pendente agora.</p>}
-          {linhas.slice(0, 8).map((l) => <button key={l.k} className="i4-l" onClick={l.fazer}><span>{l.t}</span><em className={l.cor}>{l.acao}</em></button>)}
-          {linhas.length > 8 && <p className="dica">E mais {linhas.length - 8}. Veja em Clientes.</p>}
-        </section>
-        <section className="i4-caixa">
-          <h4>Atalhos</h4>
-          <div className="i4-atalhos">
-            <button onClick={() => ir('novo')}>Novo cliente</button>
-            <button onClick={() => ir('pessoas')}>Convidar pessoa</button>
-            <button onClick={() => ir('relatorios')}>Relatórios</button>
-            <button onClick={() => ir('registro')}>Registro e lixeira</button>
-          </div>
-          <p className="dica">Ler documento, Setores, Formulários e Fábrica ficam dentro de cada cliente.</p>
-        </section>
-      </div>
+    <div className={'i4 i4-' + ap}>
+      <header className="i4-ola">
+        <div className="i4-ola-txt">{titulo}</div>
+        {ap === 'marca' && numeros}
+        {ap === 'aurora' && <div className="i4-ola-acoes"><button type="button" onClick={() => ir('pessoas')}><Icone n="mailplus" t={18} />Convidar</button><button type="button" className="primario" onClick={() => ir('novo')}><Icone n="plus" t={18} l={2.2} />Novo cliente</button></div>}
+      </header>
+      {ap === 'marca' ? <>{lista}{numeros}</> : <>{numeros}{lista}</>}
+      <section className="i4-atalhos-caixa" aria-label="Atalhos">
+        <div className="i4-atalhos">
+          <button type="button" onClick={() => ir('novo')}><span className="i4-at-ic"><Icone n="building" t={20} /></span><span><b>Novo cliente</b><small>Prefeitura, governo ou avulso</small></span></button>
+          <button type="button" onClick={() => ir('pessoas')}><span className="i4-at-ic"><Icone n="mailplus" t={20} /></span><span><b>Convidar pessoa</b><small>Link com secretarias e vistorias</small></span></button>
+          <button type="button" onClick={() => ir('relatorios')}><span className="i4-at-ic"><Icone n="chart" t={20} /></span><span><b>Relatórios</b><small>Por cliente e por mês</small></span></button>
+          <button type="button" onClick={() => ir('registro')}><span className="i4-at-ic"><Icone n="doc" t={20} /></span><span><b>Registro e lixeira</b><small>O que foi feito e apagado</small></span></button>
+        </div>
+        <p className="dica">Ler documento, Setores, Formulários e Fábrica ficam dentro de cada cliente.</p>
+      </section>
     </div>
   )
 }

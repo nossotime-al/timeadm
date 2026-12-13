@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Ic } from './icones'
 
 /*
  * Botão 🔄 Atualizar e aviso de versão nova.
@@ -152,7 +153,7 @@ export function BotaoAtualizar({ className = '' }: { className?: string }) {
   return (
     <>
       <button type="button" className={'btn-atualizar ' + className} title="Atualizar o app" aria-label="Atualizar o app" onClick={iniciar}>
-        <span className={ativo ? 'gira' : ''}>🔄</span>
+        <span className={ativo ? 'gira' : ''} style={{ display: 'inline-grid' }}><Ic n="refresh" /></span>
       </button>
       <Tela />
     </>
