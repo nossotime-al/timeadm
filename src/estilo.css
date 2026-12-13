@@ -348,3 +348,9 @@ header .titulo b{white-space:nowrap}
 .ld-tabela td { padding: 2px 4px; border-top: 1px solid var(--linha, #e3e8ee); }
 .ld-tabela td input:not([type="checkbox"]) { width: 100%; min-width: 90px; padding: .3rem .4rem; }
 .ld-tabela tr.off { opacity: .45; }
+/* contador de gastos das chamadas (13/12) */
+.gc{margin-top:1rem}
+.gc-barra{height:10px;border-radius:999px;background:color-mix(in srgb,var(--suave) 22%,transparent);overflow:hidden;margin:.4rem 0}
+.gc-barra i{display:block;height:100%;border-radius:inherit;background:#16a34a;transition:width .4s ease}
+.gc-barra i.quase{background:#d99a1e}.gc-barra i.cheio{background:#e5484d}
+@media (prefers-reduced-motion:reduce){.gc-barra i{transition:none}}

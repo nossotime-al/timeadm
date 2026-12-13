@@ -5,8 +5,11 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { onValue, push, ref, set, update } from 'firebase/database'
-import { db } from './lib'
+import { auth, db } from './lib'
 import { Ic } from './icones'
+import { BotoesLigar, CamadaChamada } from './chamada/Chamada'
+import { ligarChamadas } from './chamada/app'
+import './chamada/chamada.css'
 
 type Chamado = {
   de: string; de_nome: string; app: string; orgao: string; assunto: string
@@ -33,8 +36,11 @@ export function BotaoSuporte() {
     setLinhas(Object.entries(v).map(([uid, c]) => ({ ...c, uid })))
   }), [])
   const esperam = useMemo(() => (linhas ?? []).filter(precisa).length, [linhas])
+  // dono 13/12: as chamadas do suporte tocam para a equipe do Time ADM em qualquer tela; quem atende primeiro fica com ela
+  useEffect(() => ligarChamadas(auth.currentUser?.displayName?.trim() || 'Time ADM'), [])
   return (
     <>
+      <CamadaChamada equipeAdm />
       <button className="quieto btn-suporte" title="Suporte" aria-label={`Suporte${esperam ? `, ${esperam} esperando resposta` : ''}`} onClick={() => setAberto(true)}>
         <Ic n="chat" /><span className="rotulo-suporte"> Suporte</span>{esperam > 0 && <b className="suporte-contador">{esperam}</b>}
       </button>
@@ -60,6 +66,8 @@ function PainelSuporte({ linhas, fechar }: { linhas: Linha[] | null; fechar: () 
       <aside className="suporte-painel adm" role="dialog" aria-label="Suporte" onClick={(e) => e.stopPropagation()}>
         <div className="suporte-topo">
           {uid ? <button className="quieto" onClick={() => setUid(null)}>‹ Lista</button> : <b>💬 Suporte</b>}
+          {/* dono 13/12: ligar para o cliente por voz ou vídeo e pedir para ver a tela dele */}
+          {uid && atual && <BotoesLigar className="ch-no-topo" destino={{ origem: 'suporte', para: uid, nome: atual.de_nome || 'Cliente' }} />}
           <button className="quieto" aria-label="Fechar" onClick={fechar}>✕</button>
         </div>
         {!uid && linhas === null && <p className="dica">Carregando…</p>}

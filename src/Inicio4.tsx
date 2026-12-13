@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Aparencia } from './Aparencia'
 import { Ic as Icone } from './icones'
-import { get, ref } from 'firebase/database'
+import { get, onValue, ref } from 'firebase/database'
 import { useResumos } from './TelaGrande'
 import { db, instituicaoDe, type Cliente } from './lib'
 import './inicio4.css'
@@ -33,6 +33,15 @@ export function Inicio4({ clientes, abrir, ir, dono, nome = '', ap = 'marca' }: 
     return () => { vivo = false }
   }, [clientes.map((c) => c.id).join(',')])
 
+  // servidor das chamadas (Cloudflare): avisa aqui quando passa de 80% do teto do mês
+  const [usoCh, setUsoCh] = useState<{ b: number; teto: number } | null>(null)
+  useEffect(() => {
+    if (!dono) return
+    let b = 0, teto = 1000
+    const f1 = onValue(ref(db, `chamadas_uso_total/${mesAtual()}/b`), (x) => { b = Number(x.val()) || 0; setUsoCh({ b, teto }) }, () => undefined)
+    const f2 = onValue(ref(db, 'chamadas_config/limite_gb'), (x) => { teto = typeof x.val() === 'number' ? (x.val() as number) : 1000; setUsoCh({ b, teto }) }, () => undefined)
+    return () => { f1(); f2() }
+  }, [dono])
   const soma = (k: 'pessoas' | 'online' | 'chamados' | 'urgentes' | 'inspMes' | 'atrasados') => Object.values(r).reduce((t, x) => t + (x?.[k] ?? 0), 0)
   const carregando = clientes.some((c) => !(c.id in r))
   const grupo = (c: Cliente) => (c.prefeitura || c.nome).trim().toLowerCase()
@@ -52,6 +61,10 @@ export function Inicio4({ clientes, abrir, ir, dono, nome = '', ap = 'marca' }: 
       const c = clientes.find((x) => instituicaoDe(x) === i)
       if (c) linhas.push({ k: 'ia' + i, quem: c.prefeitura || c.nome, det: `IA em ${Math.round((g.reais / g.limite) * 100)}% do limite do mês`, acao: 'Ver limite', cor: 'vm', fazer: () => abrir(c.id, 'editar') })
     }
+  }
+  if (usoCh && usoCh.teto > 0 && usoCh.b / 1e9 / usoCh.teto >= 0.8) {
+    const pct = Math.round((usoCh.b / 1e9 / usoCh.teto) * 100)
+    linhas.push({ k: 'chamadas', quem: 'Chamadas de voz e vídeo', det: pct >= 100 ? 'Servidor da Cloudflare no teto do mês: só ligação direta' : `Servidor da Cloudflare em ${pct}% do teto do mês`, acao: 'Ver gasto', cor: pct >= 100 ? 'vm' : 'am', fazer: () => ir('ia') })
   }
   for (const c of clientes) {
     const x = r[c.id]
