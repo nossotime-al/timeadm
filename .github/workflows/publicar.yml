@@ -38,7 +38,7 @@ jobs:
         run: node scripts/trava-espelho.mjs
       # trava (dono 13/12): regras de segurança da chamada de voz e vídeo; se uma voltar atrás, não publica
       - run: node src/chamada/trava.mjs
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
         with: { enablement: true }
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
