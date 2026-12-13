@@ -125,7 +125,8 @@ export function Inicio4({ clientes, abrir, ir, dono, nome = '', ap = 'marca' }: 
         {ap === 'marca' && numeros}
         {ap === 'aurora' && <div className="i4-ola-acoes"><button type="button" onClick={() => ir('pessoas')}><Icone n="mailplus" t={18} />Convidar</button><button type="button" className="primario" onClick={() => ir('novo')}><Icone n="plus" t={18} l={2.2} />Novo cliente</button></div>}
       </header>
-      {ap === 'marca' ? <>{lista}{numeros}</> : <>{numeros}{lista}</>}
+      {/* 13/12: na Marca os números ficam só no topo escuro (antes saíam duas vezes) */}
+      {ap === 'marca' ? lista : <>{numeros}{lista}</>}
       <section className="i4-atalhos-caixa" aria-label="Atalhos">
         <div className="i4-atalhos">
           <button type="button" onClick={() => ir('novo')}><span className="i4-at-ic"><Icone n="building" t={20} /></span><span><b>Novo cliente</b><small>Prefeitura, governo ou avulso</small></span></button>

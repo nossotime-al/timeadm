@@ -125,3 +125,7 @@
   .i4-aurora .i4-atalhos,.i4-cockpit .i4-atalhos{grid-template-columns:minmax(0,1fr)}
   .i4-aurora .i4-atalhos button,.i4-cockpit .i4-atalhos button{flex-direction:row;align-items:center;min-height:68px}
 }
+
+/* 13/12: o topo da tela inicial é um <header> e herdava a regra geral do cabeçalho do app (fixo no alto, por cima de tudo).
+   Assim ele cobria o cabeçalho do app e o título do cartão "Precisa de você" ao rolar. Ele rola junto com a página. */
+.i4>.i4-ola{position:static;top:auto;z-index:auto}
