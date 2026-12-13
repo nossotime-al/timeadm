@@ -18,7 +18,7 @@ const P = {
   more: "<circle cx=\"5\" cy=\"12\" r=\"1.4\"/><circle cx=\"12\" cy=\"12\" r=\"1.4\"/><circle cx=\"19\" cy=\"12\" r=\"1.4\"/>",
   pin: "<path d=\"M9 4h6l-1 6 3 3H7l3-3zM12 13v8\"/>",
   school: "<path d=\"M3 10 12 5l9 5-9 5z\"/><path d=\"M7 12.2V17c1.5 1.3 3.2 2 5 2s3.5-.7 5-2v-4.8M21 10v5\"/>",
-  sms: "<rect x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"2.5\"/><path d=\"M10.5 18.5h3\"/>",
+  app: "<rect x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"2.5\"/><path d=\"M10.5 18.5h3\"/>",
   task: "<rect x=\"5\" y=\"4\" width=\"14\" height=\"17\" rx=\"2.5\"/><path d=\"M9 4V3h6v1M9 11l2 2 4-4M9 17h6\"/>",
   tool: "<path d=\"M14.5 6.5a4 4 0 0 0 5 5L13 18a2.1 2.1 0 0 1-3-3l6.5-6.5a4 4 0 0 0-5-5l2.5 2.5-1 2-2 1z\"/>",
   trash: "<path d=\"M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3\"/>",

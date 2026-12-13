@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithCustomToken, signInWithEmailAndPassword, signOut, type MultiFactorResolver, type User } from 'firebase/auth'
+import { EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type MultiFactorResolver, type User } from 'firebase/auth'
 import { get, getDatabase, ref, remove, set, update } from 'firebase/database'
 import { getDownloadURL, getMetadata, getStorage, listAll, ref as sref, uploadBytes, type StorageReference } from 'firebase/storage'
 import cfg from './firebase.config.json'
@@ -24,37 +24,16 @@ export const SITE_NOSSOTIME = 'https://nossotime.site/'
 export const ehDono = (u: User | null) => Boolean(u && u.email === DONO && u.emailVerified)
 
 export const aoMudarSessao = (f: (u: User | null) => void) => onAuthStateChanged(auth, f)
-/** Entra. Se o dono ligou as 2 etapas (no Nosso Time), devolve o resolvedor para a tela do código (SMS). */
+/** Entra. Se o dono ligou as 2 etapas (no Nosso Time), devolve o resolvedor para a tela do código (WhatsApp ou app autenticador). */
 export const entrar = (email: string, senha: string) => comTrava(email, async (): Promise<MultiFactorResolver | null> => {
   try { await signInWithEmailAndPassword(auth, email.trim(), senha); return null } catch (e) { if (pedeSegundaEtapa(e)) return resolvedorDe(e); throw e }
 })
 export const sair = () => signOut(auth)
-/* Dono 13/12: o código da segunda etapa também pode vir pelo WhatsApp do dono (o SMS não chegava).
-   O servidor confere a senha de novo, gera e confere o código (5 minutos, uso único, 5 tentativas). */
-const URL_CODIGO_WHATS = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/codigoWhatsAdm'
-const ERROS_WHATS: Record<string, string> = {
-  senha: 'Volte e digite a senha de novo.', conta: 'O WhatsApp vale só para a conta do dono.', 'sem-celular': 'A conta não tem celular cadastrado.',
-  limite: 'Muitos pedidos de código. Espere uma hora ou use o SMS.', muitas: 'Muitas tentativas. Espere alguns minutos.',
-  whatsapp: 'O WhatsApp não aceitou o envio agora. Tente de novo em alguns minutos ou use o SMS.',
-  vencido: 'O código venceu. Toque em "Mandar de novo".', codigo: 'Código errado. Confira os 6 números do WhatsApp.',
-}
-async function pedirWhats(corpo: object) {
-  const r = await fetch(URL_CODIGO_WHATS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
-  const j = await r.json().catch(() => ({})) as { erro?: string; segundos?: number; desafio?: string; token?: string }
-  if (!r.ok) throw new Error(j.erro === 'espere' ? `Espere ${j.segundos ?? 60} segundos para pedir outro código.` : ERROS_WHATS[j.erro ?? ''] ?? 'Não deu para falar com o servidor agora. Tente de novo.')
-  return j
-}
-export const mandarCodigoWhats = async (email: string, senha: string) => (await pedirWhats({ acao: 'pedir', email: email.trim(), senha })).desafio ?? ''
-export async function confirmarCodigoWhats(email: string, desafio: string, codigo: string) {
-  const { token } = await pedirWhats({ acao: 'conferir', email: email.trim(), desafio, codigo })
-  if (!token) throw new Error('Não deu para entrar agora. Tente de novo.')
-  await signInWithCustomToken(auth, token)
-}
 /** Confirma a senha do dono antes de ações graves (suspender cliente). */
 export async function confirmarSenha(senha: string) {
   const u = auth.currentUser
   if (!u?.email) throw new Error('Entre de novo.')
-  // com 2 etapas ligadas, o Firebase só pede o SMS depois de conferir a senha: senha certa basta aqui
+  // com 2 etapas ligadas, o Firebase só pede o código depois de conferir a senha: senha certa basta aqui
   try { await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, senha)) } catch (e) { if (!pedeSegundaEtapa(e)) throw e }
 }
 export const redefinirSenha = (email: string) => sendPasswordResetEmail(auth, email.trim())
@@ -430,7 +409,7 @@ export function traduzirErro(e: unknown): string {
   const m = (e as { message?: string })?.message ?? String(e)
   if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'E-mail ou senha incorretos.'
   if (c.includes('too-many-requests')) return 'Muitas tentativas. Espere alguns minutos.'
-  if (c.includes('invalid-verification-code')) return 'Código errado. Confira os 6 números do SMS.'
+  if (c.includes('invalid-verification-code')) return 'Código errado. Confira os 6 números e tente de novo.'
   if (c.includes('code-expired')) return 'O código venceu. Toque em "Mandar de novo".'
   if (c.includes('network')) return 'Sem internet agora. Tente de novo.'
   if (/permission.denied|unauthorized/i.test(c + m)) return 'O banco recusou a gravação. Saia e entre de novo no Time ADM; se continuar, as regras do banco precisam ser publicadas de novo (functions/publicar-tudo.sh).'
