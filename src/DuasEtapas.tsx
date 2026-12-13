@@ -13,9 +13,12 @@ type Props = {
   confirmar: (vid: string, codigo: string) => Promise<void>
   voltar: () => void
   rotulo?: string
+  /** Dono 13/12: o mesmo código também pode vir pelo WhatsApp (só na entrada do dono). */
+  whats?: { enviar: () => Promise<string>; confirmar: (desafio: string, codigo: string) => Promise<void> }
 }
 
-export function TelaCodigo({ marca, destino, enviar, confirmar, voltar, rotulo = 'Entrar' }: Props) {
+export function TelaCodigo({ marca, destino, enviar, confirmar, voltar, rotulo = 'Entrar', whats }: Props) {
+  const [via, setVia] = useState<'sms' | 'whats'>('sms')
   const [vid, setVid] = useState('')
   const [cod, setCod] = useState('')
   const [erro, setErro] = useState('')
@@ -24,17 +27,18 @@ export function TelaCodigo({ marca, destino, enviar, confirmar, voltar, rotulo =
   const campo = useRef<HTMLInputElement>(null)
   const pedido = useRef(false)
 
-  async function mandar() {
+  async function mandar(v = via) {
     setErro(''); setOcupado(true)
-    try { setVid(await enviar()); setEspera(60); campo.current?.focus() } catch (e) { setErro(traduzirErro(e)) } finally { setOcupado(false) }
+    try { setVid(v === 'whats' && whats ? await whats.enviar() : await enviar()); setEspera(60); campo.current?.focus() } catch (e) { setErro(traduzirErro(e)) } finally { setOcupado(false) }
   }
+  const trocarVia = () => { const v = via === 'sms' ? 'whats' : 'sms'; setVia(v); setVid(''); setCod(''); setEspera(0); void mandar(v) }
   useEffect(() => { if (!pedido.current) { pedido.current = true; void mandar() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (espera <= 0) return; const t = setTimeout(() => setEspera((s) => s - 1), 1000); return () => clearTimeout(t) }, [espera])
 
   async function ok(c = cod) {
     if (c.length !== 6 || !vid || ocupado) return
     setErro(''); setOcupado(true)
-    try { await confirmar(vid, c) } catch (e) { setErro(traduzirErro(e)); setCod('') } finally { setOcupado(false) }
+    try { if (via === 'whats' && whats) await whats.confirmar(vid, c); else await confirmar(vid, c) } catch (e) { setErro(traduzirErro(e)); setCod('') } finally { setOcupado(false) }
   }
   const digitar = (v: string) => { const c = v.replace(/\D/g, '').slice(0, 6); setCod(c); if (c.length === 6) void ok(c) }
   const relogio = `${Math.floor(espera / 60)}:${String(espera % 60).padStart(2, '0')}`
@@ -51,7 +55,7 @@ export function TelaCodigo({ marca, destino, enviar, confirmar, voltar, rotulo =
           <li aria-current="step"><span aria-hidden="true">2</span>Código</li>
         </ol>
         <h2>Confirme que é você</h2>
-        <p>Mandamos um código de 6 números por SMS para <b>{destino}</b>.</p>
+        <p>Mandamos um código de 6 números {via === 'whats' ? 'pelo WhatsApp' : 'por SMS'} para <b>{destino}</b>.</p>
       </div>
       <div className="e2n-cartao">
         <label className="e2-caixas" onClick={() => campo.current?.focus()}>
@@ -64,8 +68,11 @@ export function TelaCodigo({ marca, destino, enviar, confirmar, voltar, rotulo =
         <button type="button" className="e2-link" disabled={espera > 0 || ocupado} onClick={() => void mandar()}>
           {espera > 0 ? <>Não chegou? Mandar de novo em <b>{relogio}</b></> : 'Mandar de novo'}
         </button>
+        {whats && <button type="button" className="e2-link e2-via" disabled={ocupado} onClick={trocarVia}>
+          <Ic n={via === 'sms' ? 'wa' : 'sms'} t={16} />{via === 'sms' ? 'Receber pelo WhatsApp' : 'Receber por SMS'}
+        </button>}
       </div>
-      <p className="e2n-dica">O teclado de números abre sozinho. O código também é colado direto do SMS.</p>
+      <p className="e2n-dica">O teclado de números abre sozinho. O código também é colado direto {via === 'whats' ? 'do WhatsApp' : 'do SMS'}.</p>
     </section>
   )
 }
