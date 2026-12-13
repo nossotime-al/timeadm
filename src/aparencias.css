@@ -1108,3 +1108,5 @@ button.ar-n:active{transform:scale(.97)}
 :is([data-tema=aurora],[data-tema=cockpit],[data-tema=marca]) .ia-troca.mudou{box-shadow:0 0 0 2px var(--laranja)}
 [data-tema=marca] .ia-resumo > span{background:#fff;border-color:transparent;box-shadow:var(--sombra)}
 [data-tema=marca] .ia-troca button.on.claude{background:#0A2540;color:var(--ouro)}
+/* Dono 13/12: trocar o código entre SMS e WhatsApp, no mesmo estilo do "Mandar de novo" */
+.e2n .e2-via{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}

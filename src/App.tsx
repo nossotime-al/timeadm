@@ -24,7 +24,7 @@ import { temAcesso, tokenDoLink } from './equipeAdm'
 import { celularDoLogin, confirmarLogin, mandarCodigoLogin } from './segundaEtapa'
 import {
   MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
-  ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, traduzirErro,
+  DONO, confirmarCodigoWhats, mandarCodigoWhats, ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
   aplicarGovernanca, orgGovernanca,
 } from './lib'
@@ -122,7 +122,8 @@ function Entrar({ usuario }: { usuario: User | null }) {
   if (resolvedor) return (
     <main className={'entrada ent-codigo ent-' + ap}>
       <TelaCodigo marca={<img className="logo-nt" src={logoNT} alt="Nosso Time" />} destino={celularDoLogin(resolvedor)} enviar={() => mandarCodigoLogin(resolvedor)}
-        confirmar={(vid, c) => confirmarLogin(resolvedor, vid, c)} voltar={() => setResolvedor(null)} />
+        confirmar={(vid, c) => confirmarLogin(resolvedor, vid, c)} voltar={() => setResolvedor(null)}
+        whats={email.trim().toLowerCase() === DONO ? { enviar: () => mandarCodigoWhats(email, senha), confirmar: (d, c) => confirmarCodigoWhats(email, d, c) } : undefined} />
     </main>
   )
   return (
