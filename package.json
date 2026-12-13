@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "build": "node travas/rodar.mjs && tsc && vite build",
+    "preview": "vite preview",
+    "travas": "node travas/rodar.mjs"
   },
   "dependencies": {
     "firebase": "^13.4.0",
