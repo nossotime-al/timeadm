@@ -119,7 +119,7 @@ export function LinhaFolha({ ic, t, d, onClick, perigo }: { ic: NomeIcone; t: st
 }
 
 /** Folha "Mais": as telas que não cabem na barra, criar, aparência e sair. */
-export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, sair }: { ap: Aparencia; itens: ItemNav[]; ir: (a: AbaNav) => void; fechar: () => void; novoCliente: () => void; convidar: () => void; sair: () => void }) {
+export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, sair, minhaFoto }: { ap: Aparencia; itens: ItemNav[]; ir: (a: AbaNav) => void; fechar: () => void; novoCliente: () => void; convidar: () => void; sair: () => void; minhaFoto?: () => void }) {
   const resto = itens.filter((i) => !naBarra(ap, i.a))
   return (
     <Folha titulo="Mais" fechar={fechar}>
@@ -129,6 +129,7 @@ export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, sair }
         <LinhaFolha ic="mailplus" t="Convidar pessoa" d="Link com secretarias e vistorias" onClick={convidar} />
       </div>}
       <div className="folha-grupo"><p className="folha-cap">Aparência</p><ListaAparencias /></div>
+      {minhaFoto && <div className="folha-grupo"><p className="folha-cap">Conta</p><LinhaFolha ic="perfil" t="Minha foto" d="Foto do perfil nos 4 apps" onClick={minhaFoto} /></div>}
       <div className="folha-grupo"><LinhaFolha ic="sair" t="Sair" onClick={sair} perigo /></div>
     </Folha>
   )

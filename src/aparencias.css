@@ -1110,3 +1110,6 @@ button.ar-n:active{transform:scale(.97)}
 [data-tema=marca] .ia-troca button.on.claude{background:#0A2540;color:var(--ouro)}
 /* Dono 13/12: trocar o código entre SMS e WhatsApp, no mesmo estilo do "Mandar de novo" */
 .e2n .e2-via{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600}
+/* 14/12: botão Minha foto no topo (foto do perfil ou o ícone de linha) */
+.app .topo .btn-minha-foto .minha-foto-av { width:30px; height:30px; border-radius:50%; overflow:hidden; display:grid; place-items:center }
+@media (max-width:767px){.app .topo .btn-minha-foto{display:none}} /* no celular fica em Mais > Minha foto */

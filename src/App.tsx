@@ -6,7 +6,8 @@ import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
 import { BotaoAparencia, useAparencia } from './Aparencia'
-import { BarraInferior, FolhaCriar, FolhaMais, ITENS, NavLateral } from './Casca'
+import { BarraInferior, Folha, FolhaCriar, FolhaMais, ITENS, NavLateral } from './Casca'
+import { FotoOu, TrocarFoto } from './fotoPerfil'
 import { Ic, type NomeIcone } from './icones'
 import { BotaoSuporte } from './Suporte'
 import { AoVivo, Pessoas, Registro, Torre, carregarPessoas, type Area, type Foco } from './Torre'
@@ -661,7 +662,8 @@ export default function App() {
   const [grupoG, setGrupoG] = useState('')
   const [nivel, setNivel] = useState<'inicio' | 'grupo' | 'cliente'>('inicio')
   const ap = useAparencia()
-  const [folha, setFolha] = useState<'' | 'mais' | 'criar'>('')
+  const [folha, setFolha] = useState<'' | 'mais' | 'criar' | 'foto'>('')
+  const [avisoFoto, setAvisoFoto] = useState('')
   // acesso: o dono ou alguém ativo na equipe do Time ADM (convite do dono, 30/11)
   const [acesso, setAcesso] = useState<boolean | undefined>(undefined)
   const [conviteAdm, setConviteAdm] = useState(tokenDoLink)
@@ -732,6 +734,10 @@ export default function App() {
         <button type="button" className="quieto btn-inicio ic-topo" title="Tela inicial" aria-label="Ir para a tela inicial" onClick={irInicio}>
           <Ic n="home" t={19} /><span>Início</span>
         </button>
+        {/* dono 14/12: a pessoa coloca a própria foto no perfil (vale nos 4 apps) */}
+        <button type="button" className="quieto ic-topo btn-minha-foto" title="Minha foto" aria-label="Minha foto do perfil" onClick={() => { setAvisoFoto(''); setFolha('foto') }}>
+          <span className="minha-foto-av"><FotoOu uid={auth.currentUser?.uid}><Ic n="perfil" t={19} /></FotoOu></span>
+        </button>
         <BotaoSuporte />
         <BotaoAparencia />
         <BotaoAtualizar className="quieto ic-topo" />
@@ -789,7 +795,14 @@ export default function App() {
         )}
       </main>
       <BarraInferior ap={ap} itens={NAV} aba={aba} ir={irAba} maisAberto={folha === 'mais'} abrirMais={() => setFolha('mais')} abrirCriar={() => setFolha('criar')} />
-      {folha === 'mais' && <FolhaMais ap={ap} itens={NAV} ir={irAba} fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} sair={() => { setFolha(''); void sair() }} />}
+      {folha === 'mais' && <FolhaMais ap={ap} itens={NAV} ir={irAba} fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} sair={() => { setFolha(''); void sair() }} minhaFoto={() => { setAvisoFoto(''); setFolha('foto') }} />}
+      {folha === 'foto' && auth.currentUser && (
+        <Folha titulo="Minha foto do perfil" fechar={() => setFolha('')}>
+          <TrocarFoto uid={auth.currentUser.uid} nome={auth.currentUser.displayName ?? ''} aoMudar={setAvisoFoto} />
+          {avisoFoto && <p className="dica" role="status">{avisoFoto}</p>}
+          <p className="dica">A mesma foto aparece no Nosso Time, no Time em Campo, no Time Resolve e aqui.</p>
+        </Folha>
+      )}
       {folha === 'criar' && <FolhaCriar fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} />}
     </div>
   )
