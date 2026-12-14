@@ -1,4 +1,5 @@
 import { cancelou, pedirSenha } from './PedirSenha'
+import { FotoOu } from './fotoPerfil'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { EscolherFormularios } from './Formularios'
 import {
@@ -689,7 +690,7 @@ export function Pessoas({ cli, pessoas, recarregar, clientes, semTitulo }: { cli
         {l.map((p) => (
           <details key={p.uid} className="pessoa" open={aberto?.uid === p.uid}>
             <summary onClick={(e) => { e.preventDefault(); abrirEm(p.uid, '') }}>
-              <span className="av">{ini(p.nome)}<i className={estaOnline(p.p) ? 'on' : ''} /></span>
+              <span className="av"><FotoOu uid={p.uid}>{ini(p.nome)}</FotoOu><i className={estaOnline(p.p) ? 'on' : ''} /></span>
               <span className="pn"><b>{p.nome}</b><small>{p.papeis.join(' · ')}</small></span>
               <span className="pr">{!p.ativo ? <em className="tag ru">desativado</em> : estaOnline(p.p) ? <em className="tag ok">online</em> : <small>{haQuanto(p.p?.visto_em)}</small>}</span>
               <span className="pe-menu-caixa">
