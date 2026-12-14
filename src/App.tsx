@@ -29,9 +29,9 @@ import {
   aplicarGovernanca, orgGovernanca,
 } from './lib'
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
-import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb } from './pin'
+import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb, trocarPin } from './pin'
 import { get, ref } from 'firebase/database'
-import { auth, db } from './lib'
+import { auth, confirmarSenha, db } from './lib'
 import { CaixasPin, JanelaSenha, cancelou, pedirSenha } from './PedirSenha'
 import { Assistente } from './Assistente'
 import { AREAS, ListaAreas, ProntoEPrevia, areaPeloNome, type AreaId } from './AreaSecretaria'
@@ -51,22 +51,36 @@ function SenhaPin() {
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  // trocar (14/12, dono: senha só pelo servidor): pede a atual; quem esqueceu confirma a senha de login
+  const [atualPin, setAtualPin] = useState('')
+  const [esqueci, setEsqueci] = useState(false)
+  const [senhaLogin, setSenhaLogin] = useState('')
   useEffect(() => { void temPin().then(setTem).catch(() => setTem(false)) }, [])
   if (tem === null) return null
   return (
     <section className="cartao-pin">
       <p className="secao">Senha de 6 dígitos</p>
       <p className="dica">{tem ? 'Pedida antes de apagar, suspender ou restaurar. Você pode trocar quando quiser.' : 'Crie agora. Ela é pedida antes de apagar, suspender ou restaurar. É diferente da senha de login.'}</p>
+      {tem && !esqueci && <><p className="dica">Senha de 6 dígitos atual</p><CaixasPin valor={atualPin} onChange={setAtualPin} disabled={ocupado} /></>}
+      {tem && esqueci && <><p className="dica">Esqueceu a atual? Digite a sua senha de entrar no Time ADM</p>
+        <input type="password" autoComplete="current-password" value={senhaLogin} onChange={(e) => setSenhaLogin(e.target.value)} disabled={ocupado} aria-label="Senha de entrar" /></>}
+      {tem && <button type="button" className="quieto" onClick={() => { setEsqueci(!esqueci); setErro('') }}>{esqueci ? 'Lembrei a senha de 6 dígitos' : 'Esqueci a senha de 6 dígitos'}</button>}
+      {tem && <p className="dica">Nova senha de 6 dígitos</p>}
       <CaixasPin valor={pin} onChange={setPin} disabled={ocupado} />
       <p className="dica">Digite de novo para confirmar</p>
       <CaixasPin valor={repete} onChange={setRepete} disabled={ocupado} />
       {erro && <p className="erro">{erro}</p>}
       {ok && <p className="ok-txt">{ok}</p>}
-      <button className="primario" disabled={ocupado || !formatoPin(pin) || !formatoPin(repete)} onClick={async () => {
+      <button className="primario" disabled={ocupado || !formatoPin(pin) || !formatoPin(repete) || (Boolean(tem) && (esqueci ? !senhaLogin : !formatoPin(atualPin)))} onClick={async () => {
         setErro(''); setOk('')
         if (pin !== repete) return setErro('As duas senhas não batem. Digite de novo.')
         setOcupado(true)
-        try { await criarPin(pin); setTem(true); setPin(''); setRepete(''); setOk('Senha de 6 dígitos salva.') } catch (x) { setErro(x instanceof Error ? x.message : traduzirErro(x)) } finally { setOcupado(false) }
+        try {
+          if (!tem) await criarPin(pin)
+          else if (esqueci) { await confirmarSenha(senhaLogin); await trocarPin(null, pin) }
+          else await trocarPin(atualPin, pin)
+          setTem(true); setPin(''); setRepete(''); setAtualPin(''); setSenhaLogin(''); setEsqueci(false); setOk('Senha de 6 dígitos salva.')
+        } catch (x) { setErro(x instanceof Error ? x.message : traduzirErro(x)) } finally { setOcupado(false) }
       }}>{tem ? 'Trocar senha de 6 dígitos' : 'Criar senha de 6 dígitos'}</button>
     </section>
   )
