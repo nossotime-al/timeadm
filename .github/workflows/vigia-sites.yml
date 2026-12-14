@@ -17,7 +17,7 @@ jobs:
       - name: Conferir os sites
         run: |
           falhou=0
-          for url in https://timeemcampo.site/ https://nossotime.site/ https://timeadm.site/; do
+          for url in https://timeemcampo.site/ https://nossotime.site/ https://timeadm.site/ https://timeresolve.site/; do
             ok=0
             for tentativa in 1 2 3; do
               cod=$(curl -sL -o /tmp/p.html -w '%{http_code}' --max-time 30 "$url" || echo 000)
@@ -32,7 +32,7 @@ jobs:
             if [ $ok = 1 ]; then echo "✅ $url no ar"; else echo "::error::❌ $url fora do ar (código $cod)"; falhou=1; fi
           done
           # tudo, sem exceção: cada arquivo que a página de entrada de cada site pede tem de abrir
-          for url in https://timeemcampo.site/ https://nossotime.site/ https://timeadm.site/; do
+          for url in https://timeemcampo.site/ https://nossotime.site/ https://timeadm.site/ https://timeresolve.site/; do
             curl -sL --max-time 30 "$url" -o /tmp/p.html || continue
             arqs=$(grep -oE '(src|href)="[^"#]+"' /tmp/p.html | sed -E 's/^(src|href)="//; s/"$//' | grep -vE '^(https?:)?//|^(mailto|tel|data):' | sort -u)
             n=0; ruins=""
@@ -48,8 +48,11 @@ jobs:
           # 07/12: o nome antigo timeoperacao.site leva para timeemcampo.site
           dest=$(curl -sL -o /dev/null -w '%{url_effective}' --max-time 30 http://timeoperacao.site/ || true)
           case "$dest" in *timeemcampo.site*) echo "✅ timeoperacao.site redireciona";; *) echo "::warning::timeoperacao.site não redirecionou (foi para: $dest)";; esac
+          # 14/12: timeresolve.site tem de abrir o Time Resolve (só chamados), nunca o Time em Campo inteiro
+          t=$(curl -sL --max-time 30 https://timeresolve.site/ | grep -o '<title>[^<]*</title>' || true)
+          case "$t" in *"Time Resolve"*) echo "✅ timeresolve.site abre o Time Resolve";; *) echo "::error::❌ timeresolve.site não está abrindo o Time Resolve (título: $t)"; falhou=1;; esac
           # vigia do DNS: os 3 domínios precisam apontar só para o GitHub Pages (se alguém mexer na GoDaddy, avisa)
-          for dom in timeemcampo.site nossotime.site timeadm.site; do
+          for dom in timeemcampo.site nossotime.site timeadm.site timeresolve.site; do
             ips=$(dig +short A "$dom" | sort | tr '\n' ' ')
             fora=$(for ip in $ips; do case "$ip" in 185.199.108.153|185.199.109.153|185.199.110.153|185.199.111.153) ;; *) echo "$ip";; esac; done)
             if [ -z "$ips" ]; then echo "::error::❌ $dom sem endereço no DNS"; falhou=1
