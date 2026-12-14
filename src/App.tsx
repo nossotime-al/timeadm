@@ -299,7 +299,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
   // B1-08: área do cliente no Time em Campo ("saude" mostra o botão das unidades do CNES)
   const [areaOp, setAreaOp] = useState<string | null>(null)
   useEffect(() => { void get(ref(db, `orgaos/${c.id}/config/area`)).then((s) => setAreaOp(s.val() as string | null)).catch(() => undefined) }, [c.id])
-  const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), modelo: c.modelo, ibge: c.ibge_codigo ?? '' })
+  const [ed, setEd] = useState({ nome: c.nome, prefeitura: c.prefeitura ?? '', marca: marcaDe(c), frase: c.marca_frase ?? '', modelo: c.modelo, ibge: c.ibge_codigo ?? '' })
   // dono 07/12: área e ambientes da vistoria também se editam depois de criado (lidos do órgão, que é o que o Time em Campo usa)
   const [edArea, setEdArea] = useState<AreaId | null>(null)
   const [edAmb, setEdAmb] = useState<string[] | null>(null)
@@ -372,6 +372,8 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           {ed.modelo !== 'secretaria' && <><p className="rot">{ed.modelo === 'governo' ? 'Governo' : 'Prefeitura'}</p><input value={ed.prefeitura} onChange={(e) => setEd({ ...ed, prefeitura: e.target.value })} placeholder={ed.modelo === 'governo' ? 'Ex.: Governo de Alagoas' : 'Ex.: Prefeitura de Maceió'} /></>}
           <p className="rot">Nome junto da marca ("Nosso Time …")</p>
           <input value={ed.marca} onChange={(e) => setEd({ ...ed, marca: e.target.value })} />
+          <p className="rot">Frase da tela de entrada do Nosso Time (opcional)</p>
+          <input value={ed.frase} maxLength={90} onChange={(e) => setEd({ ...ed, frase: e.target.value })} placeholder="Ex.: Comandos, equipe e reuniões, do gabinete à unidade." />
           <p className="rot">Código IBGE ({ed.modelo === 'governo' ? 'estado' : ed.modelo === 'secretaria' ? 'cidade, ou estado se for secretaria estadual' : 'cidade'}, opcional)</p>
           <input value={ed.ibge} inputMode="numeric" maxLength={7} onChange={(e) => setEd({ ...ed, ibge: e.target.value.replace(/\D/g, '') })} placeholder={ed.modelo === 'governo' ? 'Ex.: Alagoas = 27' : ed.modelo === 'secretaria' ? 'Ex.: Maceió = 2704302 ou Alagoas = 27' : 'Ex.: Maceió = 2704302'} />
           <LugarIbge c={c} />
@@ -390,7 +392,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
             if (ed.modelo !== 'secretaria' && ed.prefeitura.trim().length < 3) return setErro('Escreva a prefeitura ou o governo.')
             if (ed.ibge && ![2, 7].includes(ed.ibge.length)) return setErro('O código IBGE tem 7 números (cidade) ou 2 (estado).')
             const mudaGov = podeGov && edGov !== null && edGov !== govAtual
-            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined, ibge_codigo: ed.ibge || undefined, ...(c.gabinete ? {} : { area: areaAtual, cor: AREAS.find((x) => x.id === areaAtual)!.cor, ambientes: ambAtual.join('|') === ambPadrao.join('|') ? [] : ambAtual }), ...(mudaGov ? { governanca: edGov || undefined } : {}) }).then(async (ok) => {
+            void gravar({ ...c, nome: ed.nome.trim(), modelo: ed.modelo, prefeitura: ed.modelo === 'secretaria' ? undefined : ed.prefeitura.trim(), marca_nome: ed.marca.trim() || undefined, marca_frase: ed.frase.trim() || undefined, ibge_codigo: ed.ibge || undefined, ...(c.gabinete ? {} : { area: areaAtual, cor: AREAS.find((x) => x.id === areaAtual)!.cor, ambientes: ambAtual.join('|') === ambPadrao.join('|') ? [] : ambAtual }), ...(mudaGov ? { governanca: edGov || undefined } : {}) }).then(async (ok) => {
               if (!ok) return
               if (mudaGov) { try { await aplicarGovernanca(c, Boolean(edGov), todos); setGovAtual(Boolean(edGov)); setEdGov(null) } catch (x) { return setErro(traduzirErro(x)) } }
               setModo(''); setAreaOp(areaAtual)

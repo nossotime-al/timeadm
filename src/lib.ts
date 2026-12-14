@@ -59,6 +59,8 @@ export type Cliente = {
   logo_url?: string; cor?: string; prefeitura?: string; criado_em: number; atualizado_em?: number
   /** Nome que vai junto da marca: "Nosso Time Maceió", "Nosso Time Alagoas". */
   marca_nome?: string
+  /** Frase da tela de entrada do Nosso Time deste cliente (dono 14/12: nada fixo, cada cliente tem a sua). Vazia = frase geral. */
+  marca_frase?: string
   /** Instituição fixa (ex.: "prefeitura-maceio"), quando o nome da prefeitura não dá o mesmo identificador. */
   instituicao?: string
   /** Órgão fixo "Gabinete do Prefeito" (ou do Governador): Prefeito, Vice e Gabinete moram aqui e veem todas as secretarias. */
@@ -149,6 +151,7 @@ export async function salvarCliente(c: Cliente) {
     [`orgaos/${c.id}/config/suspenso`]: c.status === 'suspenso',
     [`orgaos/${c.id}/config/prefeitura`]: c.prefeitura ?? null,
     [`orgaos/${c.id}/config/marca_nome`]: marcaDe(c),
+    [`orgaos/${c.id}/config/marca_frase`]: c.marca_frase?.trim() || null,
     [`orgaos/${c.id}/config/instituicao`]: instituicaoDe(c),
     ...(c.area ? { [`orgaos/${c.id}/config/area`]: c.area } : {}),
     ...(c.ambientes?.length ? { [`orgaos/${c.id}/config/ambientes`]: c.ambientes } : c.ambientes ? { [`orgaos/${c.id}/config/ambientes`]: null } : {}),
