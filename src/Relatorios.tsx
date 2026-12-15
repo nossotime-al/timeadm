@@ -2,6 +2,7 @@ import { Ic } from './icones'
 import { useEffect, useMemo, useState } from 'react'
 import { inspecaoParaPdf, inspecoesDoCliente, motivoDoErro, renovarLogin, type InspecaoOp } from './lib'
 import type { Cliente } from './lib'
+import { appDoIphone, cartaoArquivoPronto } from './entregarArquivo'
 
 /*
  * Aba Relatórios do Time ADM (item 05; refeita no B2-01).
@@ -32,11 +33,23 @@ async function baixarLink(url: string, nome: string, abrir = true): Promise<bool
 }
 const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
+/** Baixa o arquivo. No iPhone com o Time ADM instalado na tela inicial o download por link não faz nada:
+ *  lá aparece o cartão "Seu arquivo está pronto" e o toque abre o Compartilhar (trava: travas/relatorios.trava.mjs). */
 function salvar(blob: Blob, nome: string) {
+  if (appDoIphone()) { cartaoArquivoPronto(blob, nome); return }
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob); a.download = nome
+  a.href = url; a.download = nome; a.rel = 'noopener'
   document.body.appendChild(a); a.click(); document.body.removeChild(a)
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+  setTimeout(() => URL.revokeObjectURL(url), 120_000)
+}
+/** "Imprimir lista": só a lista de relatórios vai para a folha, sem menu, botões e topo do Time ADM. */
+function imprimirLista() {
+  document.body.classList.add('imprimir-relatorios')
+  const tirar = () => { document.body.classList.remove('imprimir-relatorios'); removeEventListener('afterprint', tirar) }
+  addEventListener('afterprint', tirar)
+  window.print()
+  setTimeout(tirar, 1000)
 }
 
 export function Relatorios({ clientes }: { clientes: Cliente[] }) {
@@ -146,7 +159,7 @@ export function Relatorios({ clientes }: { clientes: Cliente[] }) {
           <div className="acoes-rel">
             <button className="primario" onClick={() => void baixarTudo()} disabled={!filtradas.length}><Ic n="doc" t={18} />Baixar tudo ({filtradas.length} PDF)</button>
             <button onClick={baixarResumo} disabled={!filtradas.length}>Baixar resumo</button>
-            <button onClick={() => window.print()}>Imprimir lista</button>
+            <button onClick={imprimirLista}>Imprimir lista</button>
           </div>
           {aviso && <p className="rel-aviso">{aviso}</p>}
           {!pronto && <p className="dica">Carregando…</p>}

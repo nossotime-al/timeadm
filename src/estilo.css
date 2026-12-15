@@ -353,3 +353,11 @@ header .titulo b{white-space:nowrap}
 .gc-barra i{display:block;height:100%;border-radius:inherit;background:#16a34a;transition:width .4s ease}
 .gc-barra i.quase{background:#d99a1e}.gc-barra i.cheio{background:#e5484d}
 @media (prefers-reduced-motion:reduce){.gc-barra i{transition:none}}
+
+/* "Imprimir lista" dos Relatórios (revisão de 14/12): só a lista vai para a folha. Trava: travas/relatorios.trava.mjs */
+@media print {
+  body.imprimir-relatorios * { visibility:hidden !important }
+  body.imprimir-relatorios .relatorios, body.imprimir-relatorios .relatorios * { visibility:visible !important }
+  body.imprimir-relatorios .relatorios { position:absolute; left:0; top:0; width:100%; background:#fff; color:#0f172a }
+  body.imprimir-relatorios .relatorios :is(button, select, .acoes-rel, .rel-periodo, .rel-aviso) { display:none !important }
+}
