@@ -5,7 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { onValue, push, ref, set, update } from 'firebase/database'
-import { auth, db } from './lib'
+import { getDownloadURL, ref as sref } from 'firebase/storage'
+import { auth, db, storage } from './lib'
 import { Ic } from './icones'
 import { BotoesLigar, CamadaChamada } from './chamada/Chamada'
 import { ligarChamadas } from './chamada/app'
@@ -15,7 +16,7 @@ type Chamado = {
   de: string; de_nome: string; app: string; orgao: string; assunto: string
   status: 'aberto' | 'fechado'; criado_em: number; atualizado_em: number; ultimo_autor: 'usuario' | 'adm'; lido_adm: boolean
 }
-type Msg = { id: string; autor: 'usuario' | 'adm'; texto: string; em: number }
+type Msg = { id: string; autor: 'usuario' | 'adm'; texto: string; em: number; print?: string }
 type Linha = Chamado & { uid: string }
 
 const precisa = (c: Chamado) => c.status === 'aberto' && c.ultimo_autor === 'usuario' && !c.lido_adm
@@ -130,6 +131,7 @@ function Conversa({ uid, c }: { uid: string; c: Chamado }) {
           <div key={m.id} className={'suporte-bolha ' + (m.autor === 'adm' ? 'eu' : 'adm')}>
             {m.autor === 'usuario' && <small>{c.de_nome}</small>}
             <p>{m.texto}</p>
+            {m.print && <PrintDaTela caminho={m.print} />}
           </div>
         ))}
       </div>
@@ -141,4 +143,17 @@ function Conversa({ uid, c }: { uid: string; c: Chamado }) {
       {c.status === 'aberto' && <button className="quieto largo" onClick={() => void update(ref(db, `suporte/${uid}`), { status: 'fechado', atualizado_em: Date.now() })}>Marcar como resolvido</button>}
     </div>
   )
+}
+
+/**
+ * Dono 15/12: print que a pessoa mandou do Nosso Time pela pergunta "É para mostrar ao suporte?".
+ * Fica em suporte_prints/{uid}/ no Storage; só o dono abre (a pessoa vê só um quadro branco no app dela).
+ */
+function PrintDaTela({ caminho }: { caminho: string }) {
+  const [url, setUrl] = useState('')
+  const [falhou, setFalhou] = useState(false)
+  useEffect(() => { let vivo = true; getDownloadURL(sref(storage, caminho)).then((u) => { if (vivo) setUrl(u) }).catch(() => { if (vivo) setFalhou(true) }); return () => { vivo = false } }, [caminho])
+  if (falhou) return <p className="dica">Não deu para abrir o print.</p>
+  if (!url) return <p className="dica">Abrindo o print…</p>
+  return <a href={url} target="_blank" rel="noopener"><img src={url} alt="Print da tela enviado ao suporte" style={{ maxWidth: '100%', borderRadius: 10, border: '1px solid #dfe5ee', marginTop: 6 }} /></a>
 }
