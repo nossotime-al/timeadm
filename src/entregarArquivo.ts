@@ -2,6 +2,9 @@
  * Cartão "Seu arquivo está pronto" (revisão de 14/12, mesmo do Time em Campo): no iPhone com o app na tela inicial,
  * baixar por link não faz nada; o toque no botão abre o Compartilhar ou o arquivo. Trava: travas/relatorios.trava.mjs
  */
+/** Tira um elemento só da tela (não apaga dado nenhum). */
+const tirarDaTela = (el: Element | null) => { el?.parentNode?.removeChild(el) }
+
 type Nav = Navigator & { canShare?: (d: ShareData) => boolean }
 
 /** iPhone/iPad (inclusive iPad que se diz Mac) aberto como app da tela inicial: ali o download por link não funciona. */
@@ -13,7 +16,7 @@ export function appDoIphone(): boolean {
 
 /** Cartão com um botão: o toque da pessoa libera o Compartilhar (ou abre o arquivo). */
 export function cartaoArquivoPronto(blob: Blob, nome: string, arq: File | null = null) {
-  document.getElementById('entrega-arquivo')?.remove()
+  tirarDaTela(document.getElementById('entrega-arquivo'))
   const fundo = document.createElement('div')
   fundo.id = 'entrega-arquivo'
   fundo.setAttribute('role', 'dialog'); fundo.setAttribute('aria-modal', 'true'); fundo.setAttribute('aria-label', 'Arquivo pronto')
@@ -27,7 +30,7 @@ export function cartaoArquivoPronto(blob: Blob, nome: string, arq: File | null =
   const fechar = document.createElement('button'); fechar.type = 'button'; fechar.textContent = 'Fechar'
   fechar.style.cssText = 'display:block;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:12px;background:#f1f5f9;color:#0f172a;font-size:15px;cursor:pointer'
   if (!arq) { try { arq = new File([blob], nome, { type: blob.type || 'application/octet-stream' }) } catch { arq = null } }
-  const sair = () => fundo.remove()
+  const sair = () => tirarDaTela(fundo)
   fechar.onclick = sair
   salvar.onclick = async () => {
     const nav = navigator as Nav
