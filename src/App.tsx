@@ -40,6 +40,7 @@ import { NovoCliente } from './NovoCliente'
 import { SetoresCliente } from './SetoresCliente'
 import { LeitorDocumento } from './LeitorDocumento'
 import { IaDosApps } from './IaDosApps'
+import { RoboArquivos } from './RoboArquivos'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
 const confirmarPin = (pin: string) => confirmarPinDb(db, auth.currentUser?.uid ?? '', pin)
@@ -91,7 +92,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia'
+type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia' | 'robo'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -784,6 +785,7 @@ export default function App() {
               ))}
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
             {aba === 'ia' && ehDono(usuario) && <IaDosApps clientes={clientes} />}
+            {aba === 'robo' && <RoboArquivos />}
             {aba === 'acessos' && <Acessos clientes={clientes} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}
             {aba === 'convites' && <>{ehDono(usuario) && <EquipeAdm confirmarPin={confirmarPin} />}<Convites clientes={clientes} /></>}

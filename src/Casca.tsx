@@ -10,7 +10,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ListaAparencias, type Aparencia } from './Aparencia'
 import { Ic, type NomeIcone } from './icones'
 
-export type AbaNav = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia'
+export type AbaNav = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia' | 'robo'
 export type ItemNav = { a: AbaNav; t: string; curto: string; ic: NomeIcone; g: 'Operação' | 'Pessoas' | 'Gestão' }
 export const ITENS: ItemNav[] = [
   { a: 'inicio', t: 'Início', curto: 'Início', ic: 'home', g: 'Operação' },
@@ -20,6 +20,7 @@ export const ITENS: ItemNav[] = [
   { a: 'acessos', t: 'Acessos', curto: 'Acessos', ic: 'acess', g: 'Pessoas' },
   { a: 'relatorios', t: 'Relatórios', curto: 'Relatórios', ic: 'chart', g: 'Gestão' },
   { a: 'ia', t: 'IA e gastos', curto: 'IA', ic: 'chip', g: 'Gestão' },
+  { a: 'robo', t: 'Robô de arquivos', curto: 'Robô', ic: 'doc', g: 'Gestão' },
   { a: 'registro', t: 'Registro', curto: 'Registro', ic: 'doc', g: 'Gestão' },
 ]
 const NA_BARRA: Record<Aparencia, (AbaNav | '+' | 'mais')[]> = {
