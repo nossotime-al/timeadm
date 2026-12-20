@@ -74,6 +74,8 @@ export type Cliente = {
   area?: 'educacao' | 'saude' | 'infraestrutura' | 'assistencia' | 'outra'
   /** Ambientes da vistoria editados na criação (sem isso, os padrão da área). */
   ambientes?: string[]
+  /** Sugestão 46: cliente de demonstração para vendas (criado e apagado pela Sala de demonstração). */
+  demo?: boolean
 }
 export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; formularios?: Record<string, boolean>; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
 export type App = 'op' | 'nt'
@@ -982,3 +984,31 @@ export async function trocarPrincipalOp(uid: string, antiga: string, nova: strin
   }
   await update(ref(db), m)
 }
+
+/* --------------------------------------------------------------- sugestão 46 (dono 20/12): cliente de demonstração para vendas */
+const URL_DEMO = 'https://us-central1-timeoperacao-eb6d2.cloudfunctions.net/demoCliente'
+export type PessoaDemo = {
+  uid: string; nome: string; org: string; org_nome: string
+  nt: { tipo: string; adm: boolean; ativo: boolean; cargo: string } | null
+  op: { role: string; ativo: boolean; cargo: string } | null
+}
+export type EstadoDemo =
+  | { existe: false }
+  | { existe: true; criado_em: number; inst: string; numeros: { unidades: number; comandos: number; vistorias: number; pessoas: number }; pessoas: PessoaDemo[] }
+export const PARTES_DEMO = [
+  { id: 'base', t: 'Prefeitura e secretarias' }, { id: 'pessoas', t: 'Pessoas e unidades' },
+  { id: 'trabalho', t: 'Comandos e vistorias' }, { id: 'chamados', t: 'Chamados' },
+] as const
+/** Fala com a função demoCliente (só o dono). Lança erro com a frase para o dono. */
+export async function pedirDemo<T = EstadoDemo>(corpo: { acao: 'estado' | 'apagar' } | { acao: 'criar'; parte: string }): Promise<T> {
+  const tk = await auth.currentUser?.getIdToken()
+  if (!tk) throw new Error('Entre de novo no Time ADM.')
+  const r = await fetch(URL_DEMO, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify(corpo) })
+    .catch(() => { throw new Error('Sem internet agora. Tente de novo.') })
+  const j = await r.json().catch(() => ({})) as T & { erro?: string }
+  if (!r.ok) throw new Error(j.erro || 'Não deu agora. Tente de novo em instantes.')
+  return j
+}
+/** Cliente de demonstração no formato que o "Entrar como" espera. */
+export const clienteDemo = (p: PessoaDemo, inst: string): Cliente =>
+  ({ id: p.org, nome: p.org_nome, modelo: 'prefeitura', status: 'ativo', modulos: {}, instituicao: inst, prefeitura: 'Prefeitura Demonstração', criado_em: 0, demo: true })

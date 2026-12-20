@@ -41,6 +41,7 @@ import { SetoresCliente } from './SetoresCliente'
 import { LeitorDocumento } from './LeitorDocumento'
 import { IaDosApps } from './IaDosApps'
 import { RoboArquivos } from './RoboArquivos'
+import { SalaDemo } from './SalaDemo'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
 const confirmarPin = (pin: string) => confirmarPinDb(db, auth.currentUser?.uid ?? '', pin)
@@ -92,7 +93,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia' | 'robo'
+type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia' | 'robo' | 'demo'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -694,6 +695,8 @@ export default function App() {
   const NAV = ITENS.filter((i) => i.a !== 'ia' || ehDono(usuario))
   const irAba = (a: Aba) => { setFolha(''); if (a === 'clientes') { setNovo(null); if (aba === 'clientes') setNivel('inicio') } setAba(a); window.scrollTo(0, 0) }
   const criarCliente = () => { setFolha(''); setAba('clientes'); setNovoEm(null); setNovo('prefeitura'); window.scrollTo(0, 0) }
+  // sugestão 46: Sala de demonstração (só o dono)
+  const abrirDemo = () => { setFolha(''); setNovo(null); setAba('demo'); window.scrollTo(0, 0) }
   const convidarPessoa = () => { setFolha(''); setNovo(null); setAba('convites'); window.scrollTo(0, 0) }
   const irInicio = () => { setFolha(''); setNovo(null); setNivel('inicio'); setAba('inicio'); window.scrollTo(0, 0) }
   const arvore = grande && tela === '1' && clientes && clientes.length > 0 && <Arvore clientes={clientes} atual={atualGTopo?.id ?? ''} escolher={(id) => { irPara(id, null); setNovo(null); setAba('clientes') }} editar={(id) => abrirDoInicio(id, 'editar')} />
@@ -749,6 +752,7 @@ export default function App() {
       <NavLateral ap={ap} itens={NAV} aba={aba} ir={irAba} extra={ap === 'cockpit' ? arvore : null} acoes={<>
         <button type="button" className="primario" onClick={criarCliente}><Ic n="plus" t={18} l={2.4} /><span>Novo cliente</span></button>
         <button type="button" className="quieto" onClick={convidarPessoa}><Ic n="mailplus" t={18} /><span>Convidar pessoa</span></button>
+        {ehDono(usuario) && <button type="button" className="quieto" onClick={abrirDemo}><Ic n="app" t={18} /><span>Demonstração</span></button>}
       </>} />
       <main className={'conteudo' + (telaGrande ? ' tg-largo' : '')}>
         {erro && <p className="erro">{erro}</p>}
@@ -786,6 +790,7 @@ export default function App() {
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
             {aba === 'ia' && ehDono(usuario) && <IaDosApps clientes={clientes} />}
             {aba === 'robo' && <RoboArquivos />}
+            {aba === 'demo' && ehDono(usuario) && <SalaDemo aoMudar={() => void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined)} />}
             {aba === 'acessos' && <Acessos clientes={clientes} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}
             {aba === 'convites' && <>{ehDono(usuario) && <EquipeAdm confirmarPin={confirmarPin} />}<Convites clientes={clientes} /></>}
@@ -797,7 +802,7 @@ export default function App() {
         )}
       </main>
       <BarraInferior ap={ap} itens={NAV} aba={aba} ir={irAba} maisAberto={folha === 'mais'} abrirMais={() => setFolha('mais')} abrirCriar={() => setFolha('criar')} />
-      {folha === 'mais' && <FolhaMais ap={ap} itens={NAV} ir={irAba} fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} sair={() => { setFolha(''); void sair() }} minhaFoto={() => { setAvisoFoto(''); setFolha('foto') }} />}
+      {folha === 'mais' && <FolhaMais ap={ap} itens={NAV} ir={irAba} fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} demo={ehDono(usuario) ? abrirDemo : undefined} sair={() => { setFolha(''); void sair() }} minhaFoto={() => { setAvisoFoto(''); setFolha('foto') }} />}
       {folha === 'foto' && auth.currentUser && (
         <Folha titulo="Minha foto do perfil" fechar={() => setFolha('')}>
           <TrocarFoto uid={auth.currentUser.uid} nome={auth.currentUser.displayName ?? ''} aoMudar={setAvisoFoto} />
@@ -805,7 +810,7 @@ export default function App() {
           <p className="dica">A mesma foto aparece no Nosso Time, no Time em Campo, no Time Resolve e aqui.</p>
         </Folha>
       )}
-      {folha === 'criar' && <FolhaCriar fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} />}
+      {folha === 'criar' && <FolhaCriar fechar={() => setFolha('')} novoCliente={criarCliente} convidar={convidarPessoa} demo={ehDono(usuario) ? abrirDemo : undefined} />}
     </div>
   )
 }
