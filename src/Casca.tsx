@@ -10,7 +10,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ListaAparencias, type Aparencia } from './Aparencia'
 import { Ic, type NomeIcone } from './icones'
 
-export type AbaNav = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia' | 'robo'
+export type AbaNav = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia' | 'robo' | 'demo'
 export type ItemNav = { a: AbaNav; t: string; curto: string; ic: NomeIcone; g: 'Operação' | 'Pessoas' | 'Gestão' }
 export const ITENS: ItemNav[] = [
   { a: 'inicio', t: 'Início', curto: 'Início', ic: 'home', g: 'Operação' },
@@ -120,7 +120,7 @@ export function LinhaFolha({ ic, t, d, onClick, perigo }: { ic: NomeIcone; t: st
 }
 
 /** Folha "Mais": as telas que não cabem na barra, criar, aparência e sair. */
-export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, sair, minhaFoto }: { ap: Aparencia; itens: ItemNav[]; ir: (a: AbaNav) => void; fechar: () => void; novoCliente: () => void; convidar: () => void; sair: () => void; minhaFoto?: () => void }) {
+export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, demo, sair, minhaFoto }: { ap: Aparencia; itens: ItemNav[]; ir: (a: AbaNav) => void; fechar: () => void; novoCliente: () => void; convidar: () => void; demo?: () => void; sair: () => void; minhaFoto?: () => void }) {
   const resto = itens.filter((i) => !naBarra(ap, i.a))
   return (
     <Folha titulo="Mais" fechar={fechar}>
@@ -128,6 +128,7 @@ export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, sair, 
       {ap !== 'marca' && <div className="folha-grupo"><p className="folha-cap">Criar</p>
         <LinhaFolha ic="building" t="Novo cliente" d="Prefeitura, governo ou avulso" onClick={novoCliente} />
         <LinhaFolha ic="mailplus" t="Convidar pessoa" d="Link com secretarias e vistorias" onClick={convidar} />
+        {demo && <LinhaFolha ic="app" t="Demonstração para vendas" d="Prefeitura de mentira para mostrar" onClick={demo} />}
       </div>}
       <div className="folha-grupo"><p className="folha-cap">Aparência</p><ListaAparencias /></div>
       {minhaFoto && <div className="folha-grupo"><p className="folha-cap">Conta</p><LinhaFolha ic="perfil" t="Minha foto" d="Foto do perfil nos 4 apps" onClick={minhaFoto} /></div>}
@@ -137,12 +138,13 @@ export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, sair, 
 }
 
 /** Folha do botão dourado (Marca): o que dá para criar. */
-export function FolhaCriar({ fechar, novoCliente, convidar }: { fechar: () => void; novoCliente: () => void; convidar: () => void }) {
+export function FolhaCriar({ fechar, novoCliente, convidar, demo }: { fechar: () => void; novoCliente: () => void; convidar: () => void; demo?: () => void }) {
   return (
     <Folha titulo="Criar" fechar={fechar}>
       <div className="folha-grupo">
         <LinhaFolha ic="building" t="Novo cliente" d="Prefeitura, governo ou avulso" onClick={novoCliente} />
         <LinhaFolha ic="mailplus" t="Convidar pessoa" d="Link com secretarias e vistorias" onClick={convidar} />
+        {demo && <LinhaFolha ic="app" t="Demonstração para vendas" d="Prefeitura de mentira para mostrar" onClick={demo} />}
       </div>
     </Folha>
   )
