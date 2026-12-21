@@ -51,6 +51,37 @@ export async function entrarComo(app: AppDestino, cli: Cliente, alvo: string, pi
   }
 }
 
+/**
+ * Pacotão (dono 21/12): clicou no cliente, entrou. Abre o app do cliente numa aba nova vendo tudo como o chefe
+ * (governador/prefeito), sem senha e sem login. A conta do dono logada direto nos apps é um usuário comum: a visão de ADM
+ * só vem desta entrada marcada (função entrarComo, acao "cliente"), que fica no registro e fecha sozinha em 1 hora.
+ */
+export async function entrarNoCliente(app: AppDestino, cli: Cliente): Promise<void> {
+  const janela = window.open('', '_blank')
+  try {
+    if (janela) {
+      janela.opener = null
+      janela.document.title = 'Entrando…'
+      janela.document.body.style.cssText = 'margin:0;display:grid;place-items:center;height:100vh;font:600 15px system-ui,sans-serif;color:#64748b;background:#f8fafc'
+      janela.document.body.textContent = 'Entrando…'
+    }
+    const id = await auth.currentUser?.getIdToken()
+    if (!id) throw new Error('Entre de novo no Time ADM.')
+    const r = await fetch(URL_ENTRAR_COMO, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + id },
+      body: JSON.stringify({ acao: 'cliente', app, org: cli.id, inst: app === 'nt' ? instituicaoDe(cli) : undefined }),
+    })
+    const j = (await r.json().catch(() => ({}))) as { codigo?: string; erro?: string }
+    if (!r.ok || !j.codigo) throw new Error(j.erro || 'Não deu para entrar agora. Tente de novo em instantes.')
+    if (janela && !janela.closed) janela.location.replace(enderecoDestino(app, cli, j.codigo))
+    else throw new Error('O navegador bloqueou a aba nova. Libere as janelas do timeadm.site e tente de novo.')
+  } catch (e) {
+    try { janela?.close() } catch { /* */ }
+    alert(e instanceof Error ? e.message : 'Não deu para entrar agora.')
+  }
+}
+
 export type EntradaRegistro = {
   id: string; em: number; ate: number; fim?: number; alvo: string; alvo_nome: string; alvo_email?: string
   papel?: string; app: AppDestino; org: string; inst?: string

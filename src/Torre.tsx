@@ -14,7 +14,7 @@ import { AvisosCliente } from './Avisos'
 import { Ic, type NomeIcone } from './icones'
 import { useAparencia } from './Aparencia'
 import { EntrarComo } from './EntrarComo'
-import { carregarEntradas, type EntradaRegistro } from './entrarComo'
+import { carregarEntradas, entrarNoCliente, type EntradaRegistro } from './entrarComo'
 
 /*
  * Time ADM · Modelo 3 "Torre de controle" (escolhido pelo dono em 29/11).
@@ -182,8 +182,8 @@ export function Torre({ clientes, ajustes, novoCliente, novaSecretaria, foco, se
       </div>
       <div className="entrar-telas">
         <small>Entrar nas telas do cliente, como ADM</small>
-        {(cli.modulos.inspecao || cli.modulos.chamados) && <a className="btn" href={`${SITE_OPERACAO}?orgao=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Time em Campo')}>Time em Campo</a>}
-        {nt && <a className="btn" href={`${SITE_NOSSOTIME}?inst=${encodeURIComponent(instituicaoDe(cli))}&org=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Nosso Time')}>Nosso Time</a>}
+        {(cli.modulos.inspecao || cli.modulos.chamados) && <a className="btn" href={`${SITE_OPERACAO}?orgao=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void registrarAcesso(cli, 'entrou no Time em Campo'); void entrarNoCliente('op', cli) }}>Time em Campo</a>}
+        {nt && <a className="btn" href={`${SITE_NOSSOTIME}?inst=${encodeURIComponent(instituicaoDe(cli))}&org=${encodeURIComponent(cli.id)}`} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void registrarAcesso(cli, 'entrou no Nosso Time'); void entrarNoCliente('nt', cli) }}>Nosso Time</a>}
       </div>
     </div>
   )
@@ -302,8 +302,8 @@ function PainelCliente({ cli, dados, online, pessoasAtivas, nt, n, abrir, abrirA
   ]
   const entrar = (
     <>
-      {tc && <a className={'btn pc-app' + (ap === 'cockpit' ? '' : ' pc-app-l')} href={linkTC} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Time em Campo')}>{ap !== 'cockpit' && <Ic n="ext" t={17} />}Time em Campo</a>}
-      {nt && <a className={'btn pc-app' + (ap === 'cockpit' ? '' : ' pc-app-l')} href={linkNT} target="_blank" rel="noopener" onClick={() => void registrarAcesso(cli, 'entrou no Nosso Time')}>{ap !== 'cockpit' && <Ic n="ext" t={17} />}Nosso Time</a>}
+      {tc && <a className={'btn pc-app' + (ap === 'cockpit' ? '' : ' pc-app-l')} href={linkTC} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void registrarAcesso(cli, 'entrou no Time em Campo'); void entrarNoCliente('op', cli) }}>{ap !== 'cockpit' && <Ic n="ext" t={17} />}Time em Campo</a>}
+      {nt && <a className={'btn pc-app' + (ap === 'cockpit' ? '' : ' pc-app-l')} href={linkNT} target="_blank" rel="noopener" onClick={(e) => { e.preventDefault(); void registrarAcesso(cli, 'entrou no Nosso Time'); void entrarNoCliente('nt', cli) }}>{ap !== 'cockpit' && <Ic n="ext" t={17} />}Nosso Time</a>}
     </>
   )
   return (
