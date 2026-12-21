@@ -77,7 +77,9 @@ export type Cliente = {
   /** Sugestão 46: cliente de demonstração para vendas (criado e apagado pela Sala de demonstração). */
   demo?: boolean
 }
-export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; formularios?: Record<string, boolean>; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number }
+export type Usuario = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; formularios?: Record<string, boolean>; uid: string; nome: string; email: string; role: string; escopo_tela?: string; ativo: boolean; criado_em?: number
+  /** dono 21/12: pode pedir (cobrar) apoio de outra secretaria no Time em Campo. O ADM da secretaria já pode. */
+  cobra_apoio?: boolean }
 export type App = 'op' | 'nt'
 export type Convite = { modulos?: { inspecao?: boolean; abrir?: boolean; resolver?: boolean }; app: App; hash: string; role: string; master?: boolean; adm?: boolean; criado_em: number; expira_em: number; usado: boolean; revogado: boolean; usado_em?: number; nome_sugerido?: string }
 
@@ -343,6 +345,8 @@ export async function carregarUsuarios(orgao: string): Promise<Usuario[]> {
   const s = await get(ref(db, `orgaos/${orgao}/usuarios`))
   return Object.entries((s.val() ?? {}) as Record<string, Omit<Usuario, 'uid'>>).map(([uid, u]) => ({ ...u, uid })).sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email))
 }
+/** Dono 21/12: autoridade para pedir (cobrar) apoio de outra secretaria no Time em Campo. Só o Time ADM (Acessos) e o ADM da secretaria dão. */
+export const mudarCobraApoio = (orgao: string, uid: string, pode: boolean) => set(ref(db, `orgaos/${orgao}/usuarios/${uid}/cobra_apoio`), pode ? true : null)
 export const mudarAtivo = (orgao: string, uid: string, ativo: boolean) => set(ref(db, `orgaos/${orgao}/usuarios/${uid}/ativo`), ativo)
 
 /** Números de um cliente para a auditoria (contagens, sem abrir dados pessoais). */
