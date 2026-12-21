@@ -1004,7 +1004,9 @@ export async function pedirDemo<T = EstadoDemo>(corpo: { acao: 'estado' | 'apaga
   const tk = await auth.currentUser?.getIdToken()
   if (!tk) throw new Error('Entre de novo no Time ADM.')
   const r = await fetch(URL_DEMO, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify(corpo) })
-    .catch(() => { throw new Error('Sem internet agora. Tente de novo.') })
+    // dono 20/12: "fala que está sem internet mas aqui tem internet". Pedido que nem chega ao servidor com o aparelho
+    // conectado é o servidor da demonstração que não respondeu (ainda publicando ou fora do ar), não a internet.
+    .catch(() => { throw new Error(navigator.onLine === false ? 'Sem internet agora. Tente de novo.' : 'O servidor da demonstração não respondeu agora. A sua internet está funcionando. Tente de novo em alguns minutos.') })
   const j = await r.json().catch(() => ({})) as T & { erro?: string }
   if (!r.ok) throw new Error(j.erro || 'Não deu agora. Tente de novo em instantes.')
   return j

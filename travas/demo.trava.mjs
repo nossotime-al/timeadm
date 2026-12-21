@@ -10,6 +10,10 @@ export const travas = {
     certo(/if \(apagando !== 'confirmar'\) \{ setApagando\('confirmar'\); return \}/.test(sala), 'apagar a demonstração não pede mais o segundo toque')
     certo(/<EntrarComo key=\{quem\.uid\} cli=\{clienteDemo\(quem, est\.inst\)\}/.test(sala) && /demoCliente'/.test(lib), 'a pessoa da demonstração não abre mais pelo "Entrar como"')
     certo(/const clientes = todos\.filter\(\(c\) => !c\.demo\)/.test(c.ler('src/Inicio4.tsx')), 'a demonstração voltou a entrar nos números do Início')
+    // dono 20/12: com internet, a falha do pedido não pode dizer "sem internet"
+    const pedir = lib.slice(lib.indexOf('export async function pedirDemo'), lib.indexOf('export const clienteDemo'))
+    certo(/navigator\.onLine === false \? 'Sem internet agora\. Tente de novo\.' : 'O servidor da demonstração não respondeu agora\. A sua internet está funcionando\./.test(pedir)
+      && (pedir.match(/Sem internet/g) ?? []).length === 1, 'a demonstração voltou a dizer "sem internet" quando quem não respondeu foi o servidor')
     const { SalaDemo } = await c.carregar('/src/SalaDemo.tsx')
     certo(c.desenhar(SalaDemo, { aoMudar: () => {} }).includes('Sala de demonstração'), 'a Sala de demonstração não desenha')
   },
