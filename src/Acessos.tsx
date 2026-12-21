@@ -5,7 +5,7 @@ import { EscolherFormularios, useFormularios } from './Formularios'
 import { carregarPessoas, NOME_NT, type Pessoa } from './Torre'
 import { agrupar } from './TelaGrande'
 import {
-  apagarPessoaOp, darAcessoNT, darAcessoOp, editarMembroNT, editarPessoaOp, marcarOutroOrgao, mudarAtivo, principalOp, ativoOp, trocarPrincipalOp, setoresNT, traduzirErro,
+  apagarPessoaOp, darAcessoNT, mudarCobraApoio, darAcessoOp, editarMembroNT, editarPessoaOp, marcarOutroOrgao, mudarAtivo, principalOp, ativoOp, trocarPrincipalOp, setoresNT, traduzirErro,
   type Cliente, type ModulosEquipe,
 } from './lib'
 import './acessos.css'
@@ -16,9 +16,10 @@ import './acessos.css'
  * O que ela preencher vai para os dados da secretaria da linha (o Time em Campo troca de secretaria sozinho).
  * O convite continua curto: os acessos extras se dão aqui, a qualquer hora, sem convite novo.
  */
-type Linha = { nt: boolean; insp: boolean; cham: boolean; forms: Record<string, boolean> }
-const vazia: Linha = { nt: false, insp: false, cham: false, forms: {} }
-const igual = (a: Linha, b: Linha) => a.nt === b.nt && a.insp === b.insp && a.cham === b.cham && JSON.stringify(Object.keys(a.forms).sort()) === JSON.stringify(Object.keys(b.forms).sort())
+/** apoio (dono 21/12): pode pedir (cobrar) apoio de outra secretaria no Time em Campo; só quem tem esta autoridade consegue pedir */
+type Linha = { nt: boolean; insp: boolean; cham: boolean; apoio: boolean; forms: Record<string, boolean> }
+const vazia: Linha = { nt: false, insp: false, cham: false, apoio: false, forms: {} }
+const igual = (a: Linha, b: Linha) => a.nt === b.nt && a.insp === b.insp && a.cham === b.cham && a.apoio === b.apoio && JSON.stringify(Object.keys(a.forms).sort()) === JSON.stringify(Object.keys(b.forms).sort())
 const temOp = (l: Linha) => l.insp || l.cham || Object.keys(l.forms).length > 0
 type Gente = { uid: string; nome: string; email?: string; onde: Map<string, Pessoa> }
 
@@ -30,6 +31,7 @@ function linhaDe(p?: Pessoa): Linha {
     nt: Boolean(p.nt && p.nt.ativo !== false),
     insp: Boolean(op && (m?.inspecao ?? op.role === 'inspetor')),
     cham: Boolean(op && (m?.abrir || m?.resolver || (!m && op.role === 'operador_chamados'))),
+    apoio: Boolean(op?.cobra_apoio),
     forms: { ...(op?.formularios ?? {}) },
   }
 }
@@ -128,7 +130,7 @@ function Grade({ g, pessoa, trocar, pronto }: { g: Cliente[]; pessoa: Gente; tro
         const quem = { uid: pessoa.uid, nome: pessoa.nome, email: pessoa.email }
         // Time em Campo
         const ehAdmOp = p?.op?.role === 'adm_operacao'
-        if (!ehAdmOp && !igual({ ...a, nt: false }, { ...b, nt: false })) {
+        if (!ehAdmOp && !igual({ ...a, nt: false, apoio: false }, { ...b, nt: false, apoio: false })) {
           const antigos = p?.op?.modulos
           const mods: ModulosEquipe = { inspecao: b.insp, abrir: b.cham, resolver: b.cham && Boolean(antigos?.resolver ?? true) }
           if (temOp(b)) {
@@ -142,6 +144,8 @@ function Grade({ g, pessoa, trocar, pronto }: { g: Cliente[]; pessoa: Gente; tro
             else { await apagarPessoaOp(c.id, pessoa.uid); if (base) await marcarOutroOrgao(base, pessoa.uid, c.id, null) }
           }
         }
+        // Autoridade para cobrar apoio (dono 21/12): só vale para quem fica no Time em Campo desta secretaria
+        if (!ehAdmOp && a.apoio !== b.apoio && temOp(b)) await mudarCobraApoio(c.id, pessoa.uid, b.apoio)
         // Nosso Time
         if (a.nt !== b.nt) {
           if (p?.nt) await editarMembroNT(c, pessoa.uid, { ativo: b.nt })
@@ -164,13 +168,13 @@ function Grade({ g, pessoa, trocar, pronto }: { g: Cliente[]; pessoa: Gente; tro
         <button type="button" className="quieto ac-trocar" onClick={trocar}>Trocar pessoa</button>
       </div>
       <div className="ac-tab" role="table">
-        <div className="ac-tr ac-th" role="row"><span>Secretaria / gabinete</span><span>Nosso Time</span><span>Inspeção</span><span>Chamados</span><span>Formulários e vistorias</span></div>
+        <div className="ac-tr ac-th" role="row"><span>Secretaria / gabinete</span><span>Nosso Time</span><span>Inspeção</span><span>Chamados</span><span>Cobrar apoio</span><span>Formulários e vistorias</span></div>
         {g.map((c) => (
           <LinhaGrade key={c.id} c={c} l={v[c.id]} p={pessoa.onde.get(c.id)} principal={principal === c.id} mudou={!igual(v[c.id], inicial[c.id])}
             aberto={aberto === c.id} abrir={() => setAberto(aberto === c.id ? '' : c.id)} mudar={(l) => mudar(c.id, l)} />
         ))}
       </div>
- <p className="ac-nota">O que {pessoa.nome.split(' ')[0]} preencher vai para a secretaria da linha. No Time em Campo ela troca de secretaria no botão Trocar.</p>
+ <p className="ac-nota">O que {pessoa.nome.split(' ')[0]} preencher vai para a secretaria da linha. No Time em Campo ela troca de secretaria no botão Trocar. Cobrar apoio: só quem tem essa autoridade consegue pedir apoio de outra secretaria numa vistoria do Time em Campo (o ADM da secretaria já tem).</p>
       <div className="ac-pe aj-salvar">
         <span><b>{mudou.length ? `${mudou.length} ${mudou.length === 1 ? 'secretaria mudou' : 'secretarias mudaram'}` : 'Nada mudou'}</b><small>nada muda até salvar</small></span>
         <button className="primario" disabled={ocupado || !mudou.length || principal === null} onClick={() => void salvar()}><Ic n="lock" t={18} />{ocupado ? 'Salvando…' : 'Salvar com senha'}</button>
@@ -189,7 +193,7 @@ function LinhaGrade({ c, l, p, principal, mudou, aberto, abrir, mudar }: {
   const podeOp = Boolean(c.modulos.inspecao || c.modulos.chamados || p?.op)
   const podeNt = Boolean(c.modulos.nosso_time || p?.nt)
   const nForms = forms.filter((f) => l.forms[f.id]).length
-  const Caixa = ({ k, rot, pode }: { k: 'nt' | 'insp' | 'cham'; rot: string; pode: boolean }) => pode
+  const Caixa = ({ k, rot, pode }: { k: 'nt' | 'insp' | 'cham' | 'apoio'; rot: string; pode: boolean }) => pode
     ? <label className="ac-cx"><input type="checkbox" aria-label={`${rot} em ${c.nome}`} checked={l[k]} onChange={(e) => mudar({ [k]: e.target.checked })} /><em>{rot}</em></label>
     : <span className="ac-nada"><em>{rot}</em>—</span>
   return (
@@ -197,9 +201,10 @@ function LinhaGrade({ c, l, p, principal, mudou, aberto, abrir, mudar }: {
       <div className={'ac-tr' + (mudou ? ' mudou' : '')} role="row">
         <span className="ac-nome"><b>{c.nome}</b>{principal && <em className="tag ok">Principal</em>}{mudou && <em className="tag al">Mudou</em>}{p?.nt && <small>{NOME_NT[p.nt.tipo] ?? p.nt.tipo}</small>}</span>
         <Caixa k="nt" rot="Nosso Time" pode={podeNt} />
-        {admOp ? <><span className="ac-nada"><em>Inspeção</em>ADM</span><span className="ac-nada"><em>Chamados</em>ADM</span><span className="ac-nada"><em>Formulários</em>todos</span></> : <>
+        {admOp ? <><span className="ac-nada"><em>Inspeção</em>ADM</span><span className="ac-nada"><em>Chamados</em>ADM</span><span className="ac-nada"><em>Cobrar apoio</em>ADM</span><span className="ac-nada"><em>Formulários</em>todos</span></> : <>
           <Caixa k="insp" rot="Inspeção" pode={podeOp && Boolean(c.modulos.inspecao || p?.op)} />
           <Caixa k="cham" rot="Chamados" pode={podeOp && Boolean(c.modulos.chamados || p?.op)} />
+          <Caixa k="apoio" rot="Cobrar apoio" pode={podeOp && temOp(l)} />
           {podeOp && forms.length ? <button type="button" className={'ac-forms' + (aberto ? ' on' : '')} onClick={abrir}><em>Formulários</em>{nForms} de {forms.length}</button> : <span className="ac-nada"><em>Formulários</em>—</span>}
         </>}
       </div>
