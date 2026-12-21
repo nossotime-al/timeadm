@@ -1,3 +1,4 @@
+import { AvisosRobos } from './AvisosRobos'
 import { Relatorios } from './Relatorios'
 import { Inicio4, type Atalho } from './Inicio4'
 import { Acessos } from './Acessos'
@@ -789,7 +790,7 @@ export default function App() {
               ))}
             {aba === 'aovivo' && <AoVivo clientes={clientes} abrir={focar} />}
             {aba === 'ia' && ehDono(usuario) && <IaDosApps clientes={clientes} />}
-            {aba === 'robo' && <RoboArquivos />}
+            {aba === 'robo' && <>{ehDono(usuario) && <AvisosRobos />}<RoboArquivos /></>}
             {aba === 'demo' && ehDono(usuario) && <SalaDemo aoMudar={() => void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined)} />}
             {aba === 'acessos' && <Acessos clientes={clientes} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}

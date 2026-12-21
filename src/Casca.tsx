@@ -20,7 +20,7 @@ export const ITENS: ItemNav[] = [
   { a: 'acessos', t: 'Acessos', curto: 'Acessos', ic: 'acess', g: 'Pessoas' },
   { a: 'relatorios', t: 'Relatórios', curto: 'Relatórios', ic: 'chart', g: 'Gestão' },
   { a: 'ia', t: 'IA e gastos', curto: 'IA', ic: 'chip', g: 'Gestão' },
-  { a: 'robo', t: 'Robô de arquivos', curto: 'Robô', ic: 'doc', g: 'Gestão' },
+  { a: 'robo', t: 'Robôs', curto: 'Robôs', ic: 'doc', g: 'Gestão' },
   { a: 'registro', t: 'Registro', curto: 'Registro', ic: 'doc', g: 'Gestão' },
 ]
 const NA_BARRA: Record<Aparencia, (AbaNav | '+' | 'mais')[]> = {
