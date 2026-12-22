@@ -21,7 +21,7 @@ const CONTAS = [
 const CELULAR = { width: 393, height: 852 } // iPhone 16
 const PEQUENO = 320
 // abas que o robô nunca toca
-const PROIBIDO = /sair|mais|apagar|excluir|lixeira|novo|convidar|gerar|enviar|tela cheia/i
+const PROIBIDO = /sair|mais|apagar|excluir|lixeira|novo|convidar|gerar|enviar|tela cheia|cortar|desligar|trocar a chave|buscar agora|renovar/i
 
 // REGRA DO DONO (11/12): "tocar em tudo, sem exceção". Só vale no cliente de teste do robô (dados de mentira).
 const TUDO = process.env.ROBO_TUDO === '1'

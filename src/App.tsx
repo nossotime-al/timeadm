@@ -2,6 +2,7 @@ import { AvisosRobos } from './AvisosRobos'
 import { Relatorios } from './Relatorios'
 import { Inicio4, type Atalho } from './Inicio4'
 import { Acessos } from './Acessos'
+import { Conexoes } from './Conexoes'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
@@ -95,7 +96,7 @@ function SenhaPin() {
  * Time ADM · Modelo 2 "Executivo claro" (escolhido pelo dono em 29/11).
  * Abas: Clientes, Modelos, Convites, Auditoria. Mínima digitação: quase tudo é toque.
  */
-type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia' | 'robo' | 'demo'
+type Aba = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'conexoes' | 'relatorios' | 'registro' | 'ia' | 'robo' | 'demo'
 const STATUS: Record<Status, { t: string; c: string }> = {
   ativo: { t: 'Ativo', c: 'st-ok' }, implantando: { t: 'Implantando', c: 'st-imp' }, suspenso: { t: 'Suspenso', c: 'st-sus' },
 }
@@ -835,6 +836,7 @@ export default function App() {
             {aba === 'robo' && <>{ehDono(usuario) && <AvisosRobos />}<RoboArquivos /></>}
             {aba === 'demo' && ehDono(usuario) && <SalaDemo aoMudar={() => void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined)} />}
             {aba === 'acessos' && <Acessos clientes={clientes} />}
+            {aba === 'conexoes' && <Conexoes clientes={clientes.filter((c) => !c.demo)} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}
             {aba === 'convites' && <AbaPessoas clientes={clientes} equipe={ehDono(usuario) ? <EquipeAdm confirmarPin={confirmarPin} /> : null} />}
             {/* dono 22/12: a Lixeira é uma aba própria, fácil de achar; o Registro (histórico) sai da frente e fica guardado aqui dentro */}
