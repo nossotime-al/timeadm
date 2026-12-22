@@ -1,9 +1,9 @@
 /*
  * Aparências do Time ADM (dono, 13/12/2026: "Aparência 1, 2 e 3 ... deixa a marca com padrão").
  *  1 · Aurora: clara, vidro, barra flutuante.
- *  2 · Cockpit (padrão desde 22/12, pacotão item 12): escura, densa, console de operação.
- *  3 · Marca: azul-marinho do Nosso Time com dourado.
- * As duas de antes (Noite premium e Cartão premium) saíram. Quem tinha uma delas guardada passa para a padrão;
+ *  2 · Cockpit: escura, densa, console de operação.
+ *  3 · Marca (padrão): azul-marinho do Nosso Time com dourado.
+ * As duas de antes (Noite premium e Cartão premium) saíram. Quem tinha uma delas guardada passa para a Marca;
  * a chave antiga (adm-tema) fica onde está, sem ser apagada, e nenhuma outra configuração muda.
  * A escolha fica neste aparelho.
  */
@@ -17,7 +17,7 @@ export const APARENCIAS: { id: Aparencia; numero: number; nome: string; dica: st
   { id: 'cockpit', numero: 2, nome: 'Cockpit', dica: 'escura, números em primeiro plano', cor: '#061630' },
   { id: 'marca', numero: 3, nome: 'Marca', dica: 'azul-marinho e dourado do Nosso Time', cor: '#0A2540' },
 ]
-export const PADRAO: Aparencia = 'cockpit' // quem já escolheu um modelo neste aparelho continua com ele
+export const PADRAO: Aparencia = 'marca'
 const CHAVE = 'adm-aparencia'
 
 export function lerAparencia(): Aparencia {

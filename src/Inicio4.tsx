@@ -18,7 +18,7 @@ const mesAtual = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Ameri
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 type Gasto = { reais: number; limite: number; orgs: Record<string, number> }
 
-export function Inicio4({ clientes: todos, abrir, ir, dono, nome = '', ap = 'cockpit' }: { clientes: Cliente[]; abrir: (id: string, modo?: string) => void; ir: (a: Atalho) => void; dono: boolean; nome?: string; ap?: Aparencia }) {
+export function Inicio4({ clientes: todos, abrir, ir, dono, nome = '', ap = 'marca' }: { clientes: Cliente[]; abrir: (id: string, modo?: string) => void; ir: (a: Atalho) => void; dono: boolean; nome?: string; ap?: Aparencia }) {
   // sugestão 46: a demonstração para vendas não entra nos números nem em "Precisa de você"
   const clientes = todos.filter((c) => !c.demo)
   const [vez, setVez] = useState(0)
