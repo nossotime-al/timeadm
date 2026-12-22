@@ -31,6 +31,19 @@ export const travas = {
     certo(situacao({ sentido: 'sai', estado: 'ativa', vale_ate: ag + 50 * D, ultimo_acesso: ag }, ag).t === 'Ativa', 'chave em uso não aparece Ativa')
     certo(situacao({ sentido: 'entra', estado: 'ativa', busca_ok: false, ultimo_resultado: 'O sistema deles recusou a chave.' }, ag).tom === 'erro', 'busca recusada não aparece vermelha')
   },
+  // dono 22/12 ("Pode fazer"): "Todos os órgãos" no topo da lista abre o registro de todos juntos, mais novo primeiro, com o órgão e filtro por data
+  'Conexões: "Todos os órgãos" no topo da lista, com o registro de todos e filtro por data': async ({ ler, carregar }) => {
+    const t = ler('src/Conexoes.tsx')
+    const i = t.indexOf('<b>Todos os órgãos</b>'), g = t.indexOf("{(['sai', 'entra'] as const).map((s) => (")
+    certo(i > 0 && g > 0 && i < g, '"Todos os órgãos" saiu do topo da lista')
+    certo(/todos && lista \? <RegistroTodos lista=\{lista\}/.test(t) && /<button type="button" className=\{'cx-reg-org cx-' \+ x\.sentido\} onClick=\{\(\) => abrir\(x\.id\)\}>\{x\.orgao\}<\/button>/.test(t), 'o registro de todos não mostra o órgão em cada linha')
+    const { noPeriodo, PERIODOS } = await carregar('/src/conexoesDados.ts')
+    const ag = Date.UTC(2026, 11, 22, 15), D = 864e5
+    certo(PERIODOS.map((p) => p.v).join() === 'hoje,7,30,tudo', 'o filtro por data mudou')
+    certo(noPeriodo(ag - 3600e3, 'hoje', ag) && !noPeriodo(ag - D, 'hoje', ag) && noPeriodo(ag - 6 * D, '7', ag) && !noPeriodo(ag - 8 * D, '7', ag) && noPeriodo(ag - 400 * D, 'tudo', ag), 'o filtro por data não separa os dias certos')
+    const d = ler('src/conexoesDados.ts')
+    certo(/partes\.flat\(\)\.sort\(\(a, b\) => b\.em - a\.em\)/.test(d), 'o registro de todos deixou de vir do mais novo ao mais antigo')
+  },
   'Conexões: nenhum texto fala em IA': ({ ler }) => {
     const sem = (x) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1')
     certo(!/\bIA\b|intelig[eê]ncia artificial/i.test(sem(ler('src/Conexoes.tsx') + ler('src/conexoesDados.ts'))), 'apareceu "IA" num texto da Central de conexões')

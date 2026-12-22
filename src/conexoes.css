@@ -87,6 +87,14 @@
 .cx-reg time{color:var(--suave);font-variant-numeric:tabular-nums;font-size:.88rem}
 .cx-ponto{width:8px;height:8px;border-radius:50%;background:currentColor;align-self:center}
 
+.cx-todos{--cx-cor:var(--tinta);margin-bottom:4px}
+.cx-todos-chip{--cx-cor:var(--suave)}
+.cx-seg{display:inline-flex;gap:4px;padding:4px;border-radius:999px;border:1px solid var(--linha);background:var(--sup)}
+.cx-seg button{min-height:38px;border-radius:999px!important;padding:0 14px;font-weight:700;background:transparent!important;border:0!important;box-shadow:none!important;color:var(--suave)}
+.cx-seg button.on{background:var(--cartao-cheio)!important;color:var(--tinta);box-shadow:0 1px 6px rgba(0,0,0,.14)!important}
+.cx-reg-org{all:unset;cursor:pointer;font-weight:700;color:var(--cx-cor);margin-right:4px}
+.cx-reg-org:hover{text-decoration:underline}
+.cx-reg-org:focus-visible{box-shadow:var(--foco);border-radius:4px}
 /* chave que aparece uma vez */
 .cx-chave{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;border-radius:var(--raio);border:1px solid color-mix(in srgb,var(--acento) 45%,transparent);background:color-mix(in srgb,var(--acento) 8%,transparent)}
 .cx-chave code{font-size:1.1rem;font-weight:600;letter-spacing:.01em;color:var(--tinta)}
