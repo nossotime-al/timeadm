@@ -361,3 +361,10 @@ header .titulo b{white-space:nowrap}
   body.imprimir-relatorios .relatorios { position:absolute; left:0; top:0; width:100%; background:#fff; color:#0f172a }
   body.imprimir-relatorios .relatorios :is(button, select, .acoes-rel, .rel-periodo, .rel-aviso) { display:none !important }
 }
+
+/* Pacotão item 7: Pessoas = busca em todos os clientes; Convidar é um botão à parte */
+.bp-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:4px 0 12px}
+.bp-topo h2{margin:0}
+.bp-topo button{display:inline-flex;align-items:center;gap:8px}
+.bp-cli{margin-top:14px}
+.bp-cli-t{font-weight:800;font-size:.85rem;letter-spacing:.02em;color:var(--suave);margin:0 0 6px}
