@@ -94,6 +94,21 @@ export async function carregarRegistro(c: Conexao, clientes: Cliente[]): Promise
   return l.sort((a, b) => b.em - a.em)
 }
 
+export type LinhaTodos = LinhaRegistro & { orgao: string; id: string; sentido: Conexao['sentido'] }
+/** Dono 22/12: "Todos os órgãos": o registro de todas as conexões juntas, do mais novo ao mais antigo, com o nome do órgão. */
+export async function carregarRegistroTodos(l: Conexao[], clientes: Cliente[]): Promise<LinhaTodos[]> {
+  const partes = await Promise.all(l.map((c) => carregarRegistro(c, clientes).then((r) => r.map((x) => ({ ...x, orgao: c.orgao, id: c.id, sentido: c.sentido }))).catch(() => [] as LinhaTodos[])))
+  return partes.flat().sort((a, b) => b.em - a.em)
+}
+/** Filtro por data do registro de todos: hoje, 7 dias, 30 dias ou tudo (dia de Maceió). */
+export const PERIODOS = [{ v: 'hoje', t: 'Hoje' }, { v: '7', t: '7 dias' }, { v: '30', t: '30 dias' }, { v: 'tudo', t: 'Tudo' }] as const
+export type Periodo = (typeof PERIODOS)[number]['v']
+export function noPeriodo(em: number, p: Periodo, agora = Date.now()): boolean {
+  if (p === 'tudo') return true
+  if (p === 'hoje') return diaDe(em) === diaDe(agora)
+  return em >= agora - Number(p) * DIA
+}
+
 /** O que a última busca trouxe (guardado no cliente onde os dados entram). */
 export async function carregarRecebido(c: Conexao, clientes: Cliente[]): Promise<{ em: number; registros: number; dados?: unknown; grande_demais?: boolean } | null> {
   const cli = clientes.find((x) => x.id === c.cliente)

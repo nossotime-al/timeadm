@@ -9,13 +9,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Ic } from './icones'
 import { traduzirErro, type Cliente } from './lib'
 import {
-  A_CADA, CABECALHOS, DIAS, LIMITES, TIPOS, URL_API, apagarConexao, buscarAgora, carregarConexoes, carregarRecebido, carregarRegistro, cortar, criarSaida,
-  dataCurta, diaDe, guardarEntrada, iniciais, mudarEntrada, mudarPermissoes, quandoCurto, reativar, renovar, situacao, trocarChave,
-  type Conexao, type LinhaRegistro, type Permissoes, type Tipo,
+  A_CADA, CABECALHOS, DIAS, LIMITES, PERIODOS, TIPOS, URL_API, apagarConexao, buscarAgora, carregarConexoes, carregarRecebido, carregarRegistro, carregarRegistroTodos, cortar, criarSaida,
+  dataCurta, diaDe, guardarEntrada, iniciais, mudarEntrada, mudarPermissoes, noPeriodo, quandoCurto, reativar, renovar, situacao, trocarChave,
+  type Conexao, type LinhaRegistro, type LinhaTodos, type Periodo, type Permissoes, type Tipo,
 } from './conexoesDados'
 import './conexoes.css'
 
 const msg = (x: unknown) => (x instanceof Error ? x.message : traduzirErro(x))
+const TODOS = '__todos'
 const DIR = { sai: { t: 'Entregamos', seta: '→', cap: 'Entregamos a' }, entra: { t: 'Recebemos', seta: '←', cap: 'Recebemos de' } } as const
 
 export function Conexoes({ clientes }: { clientes: Cliente[] }) {
@@ -31,7 +32,8 @@ export function Conexoes({ clientes }: { clientes: Cliente[] }) {
   const escolher = (id: string) => { setSel(id); try { localStorage.setItem('adm-conexao', id) } catch { /* */ } }
   const norm = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
   const achados = (lista ?? []).filter((c) => !busca || norm(`${c.orgao} ${c.sub ?? ''}`).includes(norm(busca)))
-  const atual = lista?.find((c) => c.id === sel) ?? lista?.[0] ?? null
+  const todos = sel === TODOS && Boolean(lista?.length)
+  const atual = todos ? null : lista?.find((c) => c.id === sel) ?? lista?.[0] ?? null
   const grupo = (s: 'sai' | 'entra') => achados.filter((c) => c.sentido === s)
   return (
     <div className="cx">
@@ -42,6 +44,13 @@ export function Conexoes({ clientes }: { clientes: Cliente[] }) {
         </div>
         <label className="cx-busca"><Ic n="search" t={17} /><input type="search" placeholder="Buscar órgão" aria-label="Buscar órgão" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
         {lista === null && !erro && <p className="dica">Carregando…</p>}
+        {/* dono 22/12: "Todos os órgãos" no topo, abre o registro de todos juntos */}
+        {lista && lista.length > 0 && (
+          <button type="button" className={'cx-org cx-todos' + (todos ? ' on' : '')} aria-current={todos ? 'true' : undefined} onClick={() => escolher(TODOS)}>
+            <span className="cx-av" aria-hidden="true"><Ic n="layers" t={18} /></span>
+            <span className="cx-org-t"><b>Todos os órgãos</b><small className="cx-tom-novo">Registro de todos juntos</small></span>
+          </button>
+        )}
         {(['sai', 'entra'] as const).map((s) => (
           <div key={s} className="cx-grupo" role="group" aria-label={DIR[s].cap}>
             <p className={'cx-cap cx-' + s}>{DIR[s].seta} {DIR[s].cap}</p>
@@ -60,7 +69,7 @@ export function Conexoes({ clientes }: { clientes: Cliente[] }) {
       </aside>
       <section className="painel cx-ficha" aria-label="Conexão escolhida">
         {erro && <p className="erro" role="alert">{erro}</p>}
-        {lista && !lista.length ? <Vazio comecar={setNovo} /> : atual ? <Ficha key={atual.id} c={atual} clientes={clientes} mudou={() => void recarregar(atual.id)} sumiu={() => { escolher(''); void recarregar() }} /> : null}
+        {lista && !lista.length ? <Vazio comecar={setNovo} /> : todos && lista ? <RegistroTodos lista={lista} clientes={clientes} abrir={escolher} /> : atual ? <Ficha key={atual.id} c={atual} clientes={clientes} mudou={() => void recarregar(atual.id)} sumiu={() => { escolher(''); void recarregar() }} /> : null}
       </section>
       {novo && <NovaConexao inicio={novo} clientes={clientes} fechar={(id) => { setNovo(''); if (id) void recarregar(id) }} />}
     </div>
@@ -296,6 +305,39 @@ function Registro({ c, clientes }: { c: Conexao; clientes: Cliente[] }) {
     <ol className="cx-reg">
       {l.map((x, i) => <li key={i}><time>{quandoCurto(x.em)}</time><span className={'cx-ponto cx-tom-' + x.tom} aria-hidden="true" /><span>{x.texto}</span></li>)}
     </ol>
+  )
+}
+
+/** Dono 22/12: "Todos os órgãos". Leituras, buscas e trocas de chave de todos, do mais novo ao mais antigo, com o órgão em cada linha. */
+function RegistroTodos({ lista, clientes, abrir }: { lista: Conexao[]; clientes: Cliente[]; abrir: (id: string) => void }) {
+  const [l, setL] = useState<LinhaTodos[] | null>(null)
+  const [periodo, setPeriodo] = useState<Periodo>('7')
+  const chave = lista.map((c) => `${c.id}:${c.ultimo_acesso ?? 0}:${c.ultima_busca ?? 0}:${c.estado}`).join('|')
+  useEffect(() => { setL(null); void carregarRegistroTodos(lista, clientes).then(setL).catch(() => setL([])) }, [chave])
+  const vis = (l ?? []).filter((x) => noPeriodo(x.em, periodo))
+  return (
+    <>
+      <div className="cx-fcab">
+        <div className="cx-fcab-t">
+          <span className="cx-chip cx-todos-chip">Todos os órgãos</span>
+          <h1>Registro de todas as conexões</h1>
+          <p className="dica">{lista.length} {lista.length === 1 ? 'órgão' : 'órgãos'} · do mais novo ao mais antigo</p>
+        </div>
+        <div className="cx-seg" role="group" aria-label="Período do registro">
+          {PERIODOS.map((p) => <button key={p.v} type="button" className={periodo === p.v ? 'on' : ''} aria-pressed={periodo === p.v} onClick={() => setPeriodo(p.v)}>{p.t}</button>)}
+        </div>
+      </div>
+      {!l ? <p className="dica">Carregando…</p> : !vis.length ? <p className="dica cx-corpo">Nenhum acesso {periodo === 'tudo' ? 'ainda' : 'nesse período'}.</p> : (
+        <ol className="cx-reg cx-reg-todos">
+          {vis.map((x, i) => (
+            <li key={i}>
+              <time>{quandoCurto(x.em)}</time><span className={'cx-ponto cx-tom-' + x.tom} aria-hidden="true" />
+              <span><button type="button" className={'cx-reg-org cx-' + x.sentido} onClick={() => abrir(x.id)}>{x.orgao}</button> {x.texto}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
   )
 }
 
