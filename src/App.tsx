@@ -28,7 +28,7 @@ import {
   MODELOS, MODULOS, aoMudarSessao, apagarCliente, chefeDe, criarSetorNT, setoresNT, carregarApagados, restaurarCliente, dadosEquipe, rotuloModulos, apagarConvite, carregarClientes, corrigirMaceio, niveisGabinete, carregarConvites, criarConvite, NIVEIS_CONVITE,
   ehDono, enviarLogo, marcaDe, mesmaInstituicao, salvarLogoInstituicao, entrar, redefinirSenha, revogarConvite, sair, salvarCliente, situacaoConvite, traduzirErro,
   type Cliente, type ClienteApagado, type Convite, type ModeloId, type ModulosEquipe, type Status,
-  aplicarGovernanca, orgGovernanca,
+  aplicarGovernanca, orgGovernanca, normal,
 } from './lib'
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
 import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb, trocarPin } from './pin'
@@ -557,6 +557,47 @@ function PessoasDoCliente({ cli, clientes }: { cli: Cliente; clientes: Cliente[]
   )
 }
 
+/** Pacotão item 7 (dono 21/12): Pessoas busca qualquer usuário dos apps (Nosso Time e Time em Campo) de todos os clientes,
+ *  por nome ou e-mail, com editar, excluir e entrar no painel da pessoa (o menu ⋯ de sempre). Convidar é um botão à parte. */
+function BuscaPessoas({ clientes }: { clientes: Cliente[] }) {
+  const [busca, setBusca] = useState('')
+  const [todas, setTodas] = useState<Record<string, Awaited<ReturnType<typeof carregarPessoas>>> | null>(null)
+  const [erro, setErro] = useState('')
+  const carregarUm = async (c: Cliente) => { try { const l = await carregarPessoas(c); setTodas((t) => ({ ...(t ?? {}), [c.id]: l })) } catch (x) { setErro(traduzirErro(x)) } }
+  useEffect(() => { setTodas({}); for (const c of clientes) void carregarUm(c) }, [clientes.length])
+  const b = normal(busca.trim())
+  const grupos = b.length < 2 ? [] : clientes.map((c) => ({ c, l: (todas?.[c.id] ?? []).filter((p) => normal(`${p.nome} ${p.email ?? ''}`).includes(b)) })).filter((g) => g.l.length)
+  const lidos = Object.keys(todas ?? {}).length
+  return (
+    <section className="painel bp">
+      <p className="secao"><Ic n="users" t={18} /> Buscar pessoa em todos os clientes</p>
+      <label className="cl-busca pe-busca"><Ic n="search" t={18} /><input type="search" placeholder="Nome ou e-mail" aria-label="Buscar pessoa por nome ou e-mail em todos os clientes" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+      {erro && <p className="erro">{erro}</p>}
+      {b.length < 2 ? <p className="dica">Digite ao menos 2 letras do nome ou do e-mail. Vale para o Nosso Time e o Time em Campo de todos os clientes.</p>
+        : !grupos.length ? <p className="dica">{lidos < clientes.length ? `Procurando… ${lidos} de ${clientes.length} clientes lidos.` : 'Ninguém com esse nome ou e-mail.'}</p>
+        : grupos.map(({ c, l }) => (
+          <div key={c.id} className="bp-cli">
+            <p className="bp-cli-t">{c.nome}</p>
+            <Pessoas cli={c} pessoas={l} clientes={clientes} recarregar={() => carregarUm(c)} semTitulo />
+          </div>
+        ))}
+    </section>
+  )
+}
+
+function AbaPessoas({ clientes, equipe }: { clientes: Cliente[]; equipe: ReactNode }) {
+  const [convidar, setConvidar] = useState(false)
+  return (
+    <>
+      <div className="bp-topo">
+        <h2>Pessoas</h2>
+        <button type="button" className={convidar ? 'quieto' : 'primario'} aria-expanded={convidar} onClick={() => setConvidar(!convidar)}><Ic n="mailplus" t={18} /><span>{convidar ? 'Voltar à busca' : 'Convidar pessoa'}</span></button>
+      </div>
+      {convidar ? <>{equipe}<Convites clientes={clientes} /></> : <BuscaPessoas clientes={clientes} />}
+    </>
+  )
+}
+
 function Convites({ clientes }: { clientes: Cliente[] }) {
   const [todos, setTodos] = useState<(Convite & { cli: Cliente })[] | null>(null)
   const [mostrarTodos, setMostrarTodos] = useState(false)
@@ -766,14 +807,15 @@ export default function App() {
               : (
                 <div className={'tg tg-' + tela}>
                   {ap !== 'cockpit' && arvore && <div className="tg-arvore-topo">{arvore}</div>}
-                  {!(tela === '3' && nivel === 'inicio') && <Caminho partes={caminho()} />}
-                  {tela === '1' && atualG && (
+                  {nivel !== 'inicio' && <Caminho partes={caminho()} />}
+                  {tela !== '3' && nivel === 'inicio' && <CartoesGrupos clientes={clientes} abrirGrupo={(g) => { setGrupoG(g); setNivel('grupo') }} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} novoCliente={criarCliente} />}
+                  {tela === '1' && nivel !== 'inicio' && atualG && (
                     <div className="tg-grade tg-g1">
                       <Funcoes c={atualG} area={areaG} abrir={(a) => irPara(atualG.id, a)} />
                       <div className="tg-centro">{torre(true)}</div>
                     </div>
                   )}
-                  {tela === '2' && atualG && (
+                  {tela === '2' && nivel !== 'inicio' && atualG && (
                     <div className="tg-grade tg-g2">
                       <Coluna titulo="Prefeituras" busca={grupos.length > 8} itens={grupos} chave={(g) => g.nome} nome={(g) => g.nome} extra={(g) => String(g.clientes.length)} atual={grupoAtual} escolher={(g) => setGrupoG(g.nome)} />
                       <Coluna titulo="Secretarias" busca={doGrupo.length > 8} itens={doGrupo} chave={(c) => c.id} nome={(c) => c.nome} atual={atualG.id} escolher={(c) => irPara(c.id, null)} />
@@ -794,7 +836,7 @@ export default function App() {
             {aba === 'demo' && ehDono(usuario) && <SalaDemo aoMudar={() => void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined)} />}
             {aba === 'acessos' && <Acessos clientes={clientes} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}
-            {aba === 'convites' && <>{ehDono(usuario) && <EquipeAdm confirmarPin={confirmarPin} />}<Convites clientes={clientes} /></>}
+            {aba === 'convites' && <AbaPessoas clientes={clientes} equipe={ehDono(usuario) ? <EquipeAdm confirmarPin={confirmarPin} /> : null} />}
             {aba === 'registro' && <><SenhaPin /><Registro abrir={focar} />
               <p className="secao">Trazer dados de outro sistema</p>
               <TrazerSaude jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)} criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />

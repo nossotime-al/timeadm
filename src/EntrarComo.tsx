@@ -1,10 +1,9 @@
 /*
  * Painel "Entrar como" de cada pessoa (pedido do dono, 13/12). Fica no menu ⋯ da pessoa, só para o dono.
- * Escolhe o app (quando a pessoa está nos dois), pede a senha de 6 dígitos do dono e abre o app numa aba nova
- * já como a pessoa. Ver entrarComo.ts.
+ * Escolhe o app (quando a pessoa está nos dois) e abre o app numa aba nova já como a pessoa, direto, sem senha
+ * (pacotão item 6, dono 21/12); cada entrada fica no registro. Ver entrarComo.ts.
  */
 import { useState, type FormEvent } from 'react'
-import { CaixasPin } from './PedirSenha'
 import { Ic } from './icones'
 import { traduzirErro, type Cliente, type MembroNT, type Usuario } from './lib'
 import { entrarComo, type AppDestino } from './entrarComo'
@@ -19,7 +18,6 @@ export function EntrarComo({ cli, p, cargoNt, cargoOp, fechar }: { cli: Cliente;
     ...(p.op ? [{ id: 'op' as const, nome: 'Time em Campo', cargo: cargoOp(p.op.role), ativo: p.op.ativo === true }] : []),
   ]
   const [app, setApp] = useState<AppDestino | ''>(apps[0]?.id ?? '')
-  const [pin, setPin] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const [abriu, setAbriu] = useState('')
@@ -28,13 +26,12 @@ export function EntrarComo({ cli, p, cargoNt, cargoOp, fechar }: { cli: Cliente;
 
   async function entrar(e: FormEvent) {
     e.preventDefault()
-    if (!escolhido || pin.length !== 6 || ocupado) return
+    if (!escolhido || ocupado) return
     setOcupado(true); setErro(''); setAbriu('')
     try {
-      await entrarComo(escolhido.id, cli, p.uid, pin)
+      await entrarComo(escolhido.id, cli, p.uid)
       setAbriu(`${escolhido.nome} aberto numa aba nova como ${nome}.`)
-      setPin('')
-    } catch (x) { setErro(traduzirErro(x)); setPin('') } finally { setOcupado(false) }
+    } catch (x) { setErro(traduzirErro(x)) } finally { setOcupado(false) }
   }
 
   if (!apps.length) return (
@@ -63,14 +60,10 @@ export function EntrarComo({ cli, p, cargoNt, cargoOp, fechar }: { cli: Cliente;
       {apps.length === 1 && escolhido && <p className="ec-um"><b>{escolhido.nome}</b> · {escolhido.cargo}</p>}
       <p className="dica">Abre numa aba nova, como se fosse {nome}: você vê e faz tudo o que {nome} pode. O seu login aqui não muda. Fica no registro e fecha sozinha em 1 hora.</p>
       {escolhido && !escolhido.ativo && <p className="ec-aviso" role="note">{nome} está desativado(a) no {escolhido.nome}. O app vai abrir como abre para {nome}: sem acesso.</p>}
-      <div className="ec-pin">
-        <span className="rot">Sua senha de 6 dígitos</span>
-        <CaixasPin valor={pin} onChange={setPin} disabled={ocupado} autoFocus />
-      </div>
       {erro && <p className="erro" role="alert">{erro}</p>}
       {abriu && <p className="ok-txt" role="status">{abriu}</p>}
       <div className="linha ec-bts">
-        <button type="submit" className="primario ec-ir" disabled={!escolhido || pin.length !== 6 || ocupado} aria-busy={ocupado}>
+        <button type="submit" className="primario ec-ir" disabled={!escolhido || ocupado} aria-busy={ocupado}>
           {ocupado ? 'Abrindo…' : <><Ic n="ext" t={18} />Entrar como {nome}</>}
         </button>
         <button type="button" className="quieto" onClick={fechar} disabled={ocupado}>Cancelar</button>
