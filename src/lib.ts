@@ -651,7 +651,8 @@ export async function carregarApagados(): Promise<ClienteApagado[]> {
 }
 export async function restaurarCliente(c: ClienteApagado): Promise<Cliente> {
   const { apagado_em: _a, ...cli } = c
-  const n: Cliente = { ...cli, status: 'suspenso' }
+  // dono 22/12: restaurar devolve o cliente como estava (não suspenso), com tudo que tinha
+  const n: Cliente = { ...cli, status: cli.status ?? 'ativo' }
   await salvarCliente(n)
   await update(ref(db), { [`timeadm/apagados/${c.id}`]: null, [`orgaos/${c.id}/config/apagado`]: null })
   return n
