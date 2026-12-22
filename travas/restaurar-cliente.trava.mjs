@@ -1,12 +1,14 @@
 // Dono 22/12: "isso é pra tá numa lixeira, quando apagar poder restaurar".
-// Apagar vai para a lixeira (aba Registro, em todos os modelos) e Restaurar devolve como estava, sem senha.
-import { readFileSync } from 'node:fs'
-export const travas = (certo) => {
-  const lib = readFileSync('src/lib.ts', 'utf8'), app = readFileSync('src/App.tsx', 'utf8')
-  const ap = app.slice(app.indexOf('function Apagados('), app.indexOf('export default function App'))
-  certo(/\[`timeadm\/apagados\/\$\{c\.id\}`\]: \{ \.\.\.c, apagado_em: agora \}/.test(lib), 'Apagar cliente guarda tudo na lixeira')
-  certo(/status: cli\.status \?\? 'ativo'/.test(lib), 'Restaurar devolve o cliente com o status que tinha (não suspenso)')
-  certo(/\[`orgaos\/\$\{c\.id\}\/config\/apagado`\]: null/.test(lib), 'Restaurar tira a marca de apagado')
-  certo(ap.includes('Restaurar') && !/confirmarPin|CaixasPin/.test(ap), 'Restaurar aparece e não pede senha')
-  certo(/aba === 'registro' && [\s\S]{0,600}<Apagados /.test(app), 'Lixeira fica na aba Registro, comum aos três modelos')
+// Apagar vai para a lixeira (aba Registro, igual nos três modelos) e Restaurar devolve como estava, sem senha.
+const certo = (ok, msg) => { if (!ok) throw new Error(msg) }
+export const travas = {
+  'Lixeira de clientes: Restaurar sem senha devolve como estava': ({ ler }) => {
+    const lib = ler('src/lib.ts'), app = ler('src/App.tsx')
+    const ap = app.slice(app.indexOf('function Apagados('), app.indexOf('export default function App'))
+    certo(/\[`timeadm\/apagados\/\$\{c\.id\}`\]: \{ \.\.\.c, apagado_em: agora \}/.test(lib), 'apagar cliente deixou de guardar tudo na lixeira')
+    certo(/status: cli\.status \?\? 'ativo'/.test(lib), 'restaurar voltou a devolver o cliente suspenso')
+    certo(/\[`orgaos\/\$\{c\.id\}\/config\/apagado`\]: null/.test(lib), 'restaurar deixou de tirar a marca de apagado')
+    certo(ap.includes("'Restaurar'") && !/confirmarPin|CaixasPin/.test(ap), 'restaurar sumiu ou voltou a pedir senha')
+    certo(/aba === 'registro' && [\s\S]{0,700}<Apagados /.test(app), 'a lixeira saiu da aba Registro')
+  },
 }
