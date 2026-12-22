@@ -29,7 +29,11 @@ const nomePadrao = (modelo: ModeloId, a: AreaId, lugar: string) => {
 const linhaVazia = (): Linha => ({ k: seq++, marcada: true, nome: '', area: 'outra', ambientes: null, setores: [] })
 const linhasPadrao = (modelo: ModeloId, lugar: string): Linha[] => AREAS.filter((a) => a.id !== 'outra').map((a) => ({ k: seq++, marcada: false, nome: nomePadrao(modelo, a.id, lugar), area: a.id, ambientes: null, setores: [] }))
 
-export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { modeloInicial: ModeloId; clientes: Cliente[]; fechar: (criados?: Cliente[]) => void; instituicao?: Cliente }) {
+export function NovoCliente({ modeloInicial, clientes, fechar, instituicao, dentroDe }: { modeloInicial: ModeloId; clientes: Cliente[]; fechar: (criados?: Cliente[]) => void; instituicao?: Cliente; dentroDe?: (c: Cliente) => void }) {
+  // dono 22/12: primeiro passo do Novo cliente — cliente novo ou dentro de um cliente já ativo
+  const [jeito, setJeito] = useState<'' | 'novo' | 'dentro'>('')
+  // dono 22/12: ao criar, escolher se o cliente entra como Ativo ou Implantando
+  const [situacao, setSituacao] = useState<'ativo' | 'implantando'>('implantando')
   const inst = instituicao && instituicao.modelo !== 'secretaria' ? instituicao : undefined
   const [modelo, setModelo] = useState<ModeloId>(inst?.modelo ?? modeloInicial)
   const grupo = modelo !== 'secretaria'
@@ -87,7 +91,7 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { 
         while (criados.some((c) => c.id === id) || await existeOrgao(id)) id = `${base.slice(0, 36)}-${n++}`
         const padrao = AREAS.find((a) => a.id === x.area)!
         const c: Cliente = {
-          id, nome: x.nome.trim(), modelo, status: 'implantando', criado_em: Date.now(),
+          id, nome: x.nome.trim(), modelo, status: situacao, criado_em: Date.now(),
           modulos: Object.fromEntries(m.modulos.map((y) => [y, true])), prefeitura: grupo ? prefeitura.trim() : undefined,
           area: x.area, cor: padrao.cor, ...(x.ambientes && x.ambientes.join('|') !== padrao.ambientes.join('|') ? { ambientes: x.ambientes } : {}),
           ...(marca.trim() ? { marca_nome: marca.trim() } : {}),
@@ -112,6 +116,31 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { 
       setOcupado(false); setPasso('')
       if (criados.length) fechar(criados)
     }
+  }
+
+  if (!instituicao && dentroDe && jeito !== 'novo') {
+    // só prefeituras e governos ativos (com a prefeitura/governo como dona das secretarias)
+    const ativos = clientes.filter((c) => c.status !== 'suspenso' && c.modelo !== 'secretaria' && c.prefeitura)
+    const grupos = [...new Map(ativos.map((c) => [instituicaoDe(c), c])).values()]
+      .map((c) => ({ c, n: clientes.filter((x) => mesmaInstituicao(x, c)).length }))
+      .sort((a, b) => (a.c.prefeitura ?? '').localeCompare(b.c.prefeitura ?? ''))
+    return (
+      <section className="painel form novo-cliente nc nc-jeito">
+        <div className="nc-cab"><button className="ar-voltar" aria-label={jeito === 'dentro' ? 'Voltar' : 'Fechar novo cliente'} onClick={() => (jeito === 'dentro' ? setJeito('') : fechar())}><Ic n="back" t={20} /></button><div className="ar-cab-txt"><p className="ar-cap">Clientes · primeiro passo</p><h2>{jeito === 'dentro' ? 'Dentro de qual cliente?' : 'Novo cliente'}</h2></div></div>
+        {jeito === '' && <>
+          <p className="rot nc-rot"><span className="cv-num">01</span>O que você vai criar?</p>
+          <div className="nc-jeitos">
+            <button type="button" className="nc-jeito-op" onClick={() => setJeito('novo')}><Ic n="plus" t={22} /><span><b>Cliente novo</b><small>Uma prefeitura, um governo ou um órgão que ainda não está aqui</small></span></button>
+            <button type="button" className="nc-jeito-op" disabled={!grupos.length} onClick={() => setJeito('dentro')}><Ic n="doc" t={22} /><span><b>Dentro de um cliente ativo</b><small>{grupos.length ? `Uma secretaria nova num dos ${grupos.length} clientes ativos` : 'Ainda não há prefeitura ou governo ativo'}</small></span></button>
+          </div>
+        </>}
+        {jeito === 'dentro' && <div className="nc-jeitos">
+          {grupos.map(({ c, n }) => (
+            <button key={instituicaoDe(c)} type="button" className="nc-jeito-op" onClick={() => dentroDe(c)}><Ic n="doc" t={22} /><span><b>{c.prefeitura}</b><small>{n} {n === 1 ? 'órgão' : 'órgãos'}</small></span></button>
+          ))}
+        </div>}
+      </section>
+    )
   }
 
   return (
@@ -171,6 +200,10 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao }: { 
       <p className="rot nc-rot"><span className="cv-num">03</span>Brasão / logo oficial</p>
       <label className="botao nc-logo"><Ic n="palette" t={18} />{logo ? logo.name : 'Escolher imagem'}<input hidden type="file" accept="image/*" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} /></label>
       </>}
+      <p className="rot nc-rot">Entra como</p>
+      <div className="chips filtros nc-situacao" role="group" aria-label="Entra como">{([['ativo', 'Ativo'], ['implantando', 'Implantando']] as const).map(([v, t]) => (
+        <button key={v} type="button" aria-pressed={situacao === v} className={'chip' + (situacao === v ? ' on' : '')} onClick={() => setSituacao(v)}>{t}</button>
+      ))}</div>
       {erro && <p className="erro">{erro}</p>}
       {passo && <p className="ok-txt">{passo}</p>}
       <div className="aj-salvar nc-criar"><span><b>{grupo ? `${marcadas.length} ${marcadas.length === 1 ? 'secretaria' : 'secretarias'}${jaTemGabinete ? '' : ' + Gabinete'}` : 'Cliente novo'}</b><small>pede a sua senha de 6 dígitos</small></span>

@@ -1122,6 +1122,17 @@ button.ar-n:active{transform:scale(.97)}
 .cl-g-secs{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--linha)}
 .cl-g-secs button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);background:transparent;color:inherit;font:inherit;font-size:.8rem;font-weight:600;padding:6px 10px;border-radius:999px;cursor:pointer;max-width:100%;text-align:left}
 .cl-g-secs button:hover,.cl-g-secs button:focus-visible{border-color:currentColor}
+/* dono 22/12: primeiro passo do Novo cliente (cliente novo ou dentro de um cliente ativo) */
+.nc-jeitos{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.7rem;margin-top:.6rem}
+.nc.nc-jeito{width:100%;max-width:960px}
+.nc-jeito-op{display:flex;align-items:center;justify-content:flex-start;width:100%;gap:.8rem;text-align:left;padding:1rem 1.1rem;border-radius:16px;border:1px solid var(--linha,rgba(127,127,127,.25));background:var(--cartao,transparent);color:inherit;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.nc-jeito-op:hover:not(:disabled),.nc-jeito-op:focus-visible{transform:translateY(-2px);border-color:var(--acento,#f5b400);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.nc-jeito-op:disabled{opacity:.5;cursor:default}
+.nc-jeito-op span{display:flex;flex-direction:column;gap:.15rem}
+.nc-jeito-op small{color:var(--suave);font-size:.82rem}
+/* dono 22/12: Lixeira em aba própria; o histórico fica guardado, fechado, embaixo */
+.lx-historico>summary{cursor:pointer;font-weight:700;color:var(--suave);list-style:revert}
+.lx-historico[open]>summary{margin-bottom:.6rem}
 /* dono 22/12: "Pq parece branco no nome nosso time" — o fundo geral dos botões pintava a marca do topo de branco
    (logo branca sobre fundo claro). O botão da marca no topo fica sem fundo nos três modelos: só cor, sem mudar layout. */
 :is([data-tema=aurora],[data-tema=cockpit],[data-tema=marca]) .app .topo button.ir-inicio,

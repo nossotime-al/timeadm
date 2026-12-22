@@ -426,7 +426,7 @@ function CartaoCliente({ c, todos, aoMudar, inicio = '', apagado }: { c: Cliente
           setOcupado(true)
           try { await confirmarPin(senhaApagar); await apagarCliente(c); apagado?.(c.id) } catch (x) { setErro(traduzirErro(x)); setOcupado(false) }
         }}>
-          <p className="dica">Apagar <b>{c.nome}</b>? Todos desse cliente perdem o acesso na hora. Ele vai para a <b>lixeira de clientes</b> (aba Registro) e pode ser restaurado em até 30 dias; inspeções, chamados e comandos ficam guardados.</p>
+          <p className="dica">Apagar <b>{c.nome}</b>? Todos desse cliente perdem o acesso na hora. Ele vai para a <b>lixeira de clientes</b> (aba Lixeira) e pode ser restaurado em até 30 dias; inspeções, chamados e comandos ficam guardados.</p>
           <input value={nomeApagar} onChange={(e) => setNomeApagar(e.target.value)} placeholder={`Escreva: ${c.nome}`} />
           <p className="dica">Digite a sua senha de 6 dígitos:</p>
           <CaixasPin valor={senhaApagar} onChange={setSenhaApagar} disabled={ocupado} />
@@ -656,7 +656,6 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
   const [erro, setErro] = useState('')
   const [fazendo, setFazendo] = useState('')
   useEffect(() => { void carregarApagados().then(setL).catch((x) => setErro(traduzirErro(x))) }, [])
-  if (l && !l.length && !erro) return null
   // dono 22/12: "No time Adm entra sem senha em tudo" — restaurar vai direto, sem senha
   const restaurar = async (c: ClienteApagado) => {
     setErro(''); setFazendo(c.id)
@@ -668,9 +667,10 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
       <p className="secao"><Ic n="trash" t={18} /> Lixeira de clientes (30 dias)</p>
       {erro && <p className="erro">{erro}</p>}
       {l === null && !erro && <p className="dica">Carregando…</p>}
+      {l && !l.length && !erro && <p className="dica">A lixeira está vazia. Cliente apagado fica aqui por 30 dias e pode ser restaurado.</p>}
       {(l ?? []).map((c) => (
         <article key={c.id} className="cartao-cli">
-          <div className="cli-info"><b>{c.nome}</b><span className="dica">Apagado {quando(c.apagado_em)} · volta como estava, com tudo</span></div>
+          <div className="cli-info"><b>{c.nome}</b><span className="dica">{c.prefeitura ? `${c.prefeitura} · ` : ''}Apagado {quando(c.apagado_em)} · volta como estava, com tudo</span></div>
           <button className="primario" disabled={fazendo === c.id} onClick={() => void restaurar(c)}>{fazendo === c.id ? 'Restaurando…' : 'Restaurar'}</button>
         </article>
       ))}
@@ -793,7 +793,7 @@ export default function App() {
           <>
             {aba === 'inicio' && <Inicio4 clientes={clientes} abrir={abrirDoInicio} ir={irAtalho} dono={ehDono(usuario)} nome={(usuario?.displayName ?? '').trim().split(/\s+/)[0] ?? ''} ap={ap} />}
             {aba === 'clientes' && (novo
-              ? <NovoCliente key={novoEm?.id ?? 'novo'} modeloInicial={novo} instituicao={novoEm ?? undefined} clientes={clientes} fechar={(l) => { setNovo(null); setNovoEm(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
+              ? <NovoCliente key={novoEm?.id ?? 'novo'} modeloInicial={novo} instituicao={novoEm ?? undefined} dentroDe={novaSecretaria} clientes={clientes} fechar={(l) => { setNovo(null); setNovoEm(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
               : (
                 <div className={'tg tg-' + tela}>
@@ -828,10 +828,13 @@ export default function App() {
             {aba === 'acessos' && <Acessos clientes={clientes} />}
             {aba === 'relatorios' && <Relatorios clientes={clientes} />}
             {aba === 'convites' && <AbaPessoas clientes={clientes} equipe={ehDono(usuario) ? <EquipeAdm confirmarPin={confirmarPin} /> : null} />}
-            {aba === 'registro' && <><SenhaPin /><Registro abrir={focar} />
-              <p className="secao">Trazer dados de outro sistema</p>
-              <TrazerSaude jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)} criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />
-              <Apagados restaurado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} /></>}
+            {/* dono 22/12: a Lixeira é uma aba própria, fácil de achar; o Registro (histórico) sai da frente e fica guardado aqui dentro */}
+            {aba === 'registro' && <><Apagados restaurado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />
+              <details className="painel lx-historico"><summary>Histórico do Time ADM e ferramentas</summary>
+                <SenhaPin /><Registro abrir={focar} />
+                <p className="secao">Trazer dados de outro sistema</p>
+                <TrazerSaude jaExiste={clientes.some((c) => c.id === ORGAO_SAUDE)} criado={(c) => setClientes((l) => [...(l ?? []).filter((x) => x.id !== c.id), c].sort((a, b) => a.nome.localeCompare(b.nome)))} />
+              </details></>}
           </>
         )}
       </main>
