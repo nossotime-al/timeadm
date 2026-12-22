@@ -10,7 +10,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { ListaAparencias, type Aparencia } from './Aparencia'
 import { Ic, type NomeIcone } from './icones'
 
-export type AbaNav = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'relatorios' | 'registro' | 'ia' | 'robo' | 'demo'
+export type AbaNav = 'inicio' | 'clientes' | 'aovivo' | 'convites' | 'acessos' | 'conexoes' | 'relatorios' | 'registro' | 'ia' | 'robo' | 'demo'
 export type ItemNav = { a: AbaNav; t: string; curto: string; ic: NomeIcone; g: 'Operação' | 'Pessoas' | 'Gestão' }
 export const ITENS: ItemNav[] = [
   { a: 'inicio', t: 'Início', curto: 'Início', ic: 'home', g: 'Operação' },
@@ -18,6 +18,8 @@ export const ITENS: ItemNav[] = [
   { a: 'aovivo', t: 'Ao vivo', curto: 'Ao vivo', ic: 'pulse', g: 'Operação' },
   { a: 'convites', t: 'Pessoas e convites', curto: 'Pessoas', ic: 'users', g: 'Pessoas' },
   { a: 'acessos', t: 'Acessos', curto: 'Acessos', ic: 'acess', g: 'Pessoas' },
+  // dono 22/12: Central de conexões (dar e receber dados de outros órgãos por chave)
+  { a: 'conexoes', t: 'Conexões', curto: 'Conexões', ic: 'link', g: 'Pessoas' },
   { a: 'relatorios', t: 'Relatórios', curto: 'Relatórios', ic: 'chart', g: 'Gestão' },
   { a: 'ia', t: 'IA e gastos', curto: 'IA', ic: 'chip', g: 'Gestão' },
   { a: 'robo', t: 'Robôs', curto: 'Robôs', ic: 'doc', g: 'Gestão' },
