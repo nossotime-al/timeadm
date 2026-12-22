@@ -766,15 +766,14 @@ export default function App() {
               : (
                 <div className={'tg tg-' + tela}>
                   {ap !== 'cockpit' && arvore && <div className="tg-arvore-topo">{arvore}</div>}
-                  {nivel !== 'inicio' && <Caminho partes={caminho()} />}
-                  {tela !== '3' && nivel === 'inicio' && <CartoesGrupos clientes={clientes} abrirGrupo={(g) => { setGrupoG(g); setNivel('grupo') }} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} novoCliente={criarCliente} />}
-                  {tela === '1' && nivel !== 'inicio' && atualG && (
+                  {!(tela === '3' && nivel === 'inicio') && <Caminho partes={caminho()} />}
+                  {tela === '1' && atualG && (
                     <div className="tg-grade tg-g1">
                       <Funcoes c={atualG} area={areaG} abrir={(a) => irPara(atualG.id, a)} />
                       <div className="tg-centro">{torre(true)}</div>
                     </div>
                   )}
-                  {tela === '2' && nivel !== 'inicio' && atualG && (
+                  {tela === '2' && atualG && (
                     <div className="tg-grade tg-g2">
                       <Coluna titulo="Prefeituras" busca={grupos.length > 8} itens={grupos} chave={(g) => g.nome} nome={(g) => g.nome} extra={(g) => String(g.clientes.length)} atual={grupoAtual} escolher={(g) => setGrupoG(g.nome)} />
                       <Coluna titulo="Secretarias" busca={doGrupo.length > 8} itens={doGrupo} chave={(c) => c.id} nome={(c) => c.nome} atual={atualG.id} escolher={(c) => irPara(c.id, null)} />
