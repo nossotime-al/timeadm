@@ -9,4 +9,9 @@ export const travas = {
     certo(/onClick=\{\(\) => dentroDe\(c\)\}/.test(nc), 'escolher um cliente ativo deixou de abrir a secretaria nova dentro dele')
     certo(/<NovoCliente [^>]*dentroDe=\{novaSecretaria\}/.test(app), 'o App deixou de ligar a escolha à Nova secretaria')
   },
+  'Ao criar um cliente dá para escolher Ativo ou Implantando': ({ ler }) => {
+    const nc = ler('src/NovoCliente.tsx')
+    certo(/\[\['ativo', 'Ativo'\], \['implantando', 'Implantando'\]\]/.test(nc) && /onClick=\{\(\) => setSituacao\(v\)\}/.test(nc), 'o botão Ativo / Implantando sumiu da criação')
+    certo(/status: situacao, criado_em/.test(nc), 'o cliente criado deixou de entrar com a situação escolhida')
+  },
 }

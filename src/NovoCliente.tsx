@@ -32,6 +32,8 @@ const linhasPadrao = (modelo: ModeloId, lugar: string): Linha[] => AREAS.filter(
 export function NovoCliente({ modeloInicial, clientes, fechar, instituicao, dentroDe }: { modeloInicial: ModeloId; clientes: Cliente[]; fechar: (criados?: Cliente[]) => void; instituicao?: Cliente; dentroDe?: (c: Cliente) => void }) {
   // dono 22/12: primeiro passo do Novo cliente — cliente novo ou dentro de um cliente já ativo
   const [jeito, setJeito] = useState<'' | 'novo' | 'dentro'>('')
+  // dono 22/12: ao criar, escolher se o cliente entra como Ativo ou Implantando
+  const [situacao, setSituacao] = useState<'ativo' | 'implantando'>('implantando')
   const inst = instituicao && instituicao.modelo !== 'secretaria' ? instituicao : undefined
   const [modelo, setModelo] = useState<ModeloId>(inst?.modelo ?? modeloInicial)
   const grupo = modelo !== 'secretaria'
@@ -89,7 +91,7 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao, dent
         while (criados.some((c) => c.id === id) || await existeOrgao(id)) id = `${base.slice(0, 36)}-${n++}`
         const padrao = AREAS.find((a) => a.id === x.area)!
         const c: Cliente = {
-          id, nome: x.nome.trim(), modelo, status: 'implantando', criado_em: Date.now(),
+          id, nome: x.nome.trim(), modelo, status: situacao, criado_em: Date.now(),
           modulos: Object.fromEntries(m.modulos.map((y) => [y, true])), prefeitura: grupo ? prefeitura.trim() : undefined,
           area: x.area, cor: padrao.cor, ...(x.ambientes && x.ambientes.join('|') !== padrao.ambientes.join('|') ? { ambientes: x.ambientes } : {}),
           ...(marca.trim() ? { marca_nome: marca.trim() } : {}),
@@ -198,6 +200,10 @@ export function NovoCliente({ modeloInicial, clientes, fechar, instituicao, dent
       <p className="rot nc-rot"><span className="cv-num">03</span>Brasão / logo oficial</p>
       <label className="botao nc-logo"><Ic n="palette" t={18} />{logo ? logo.name : 'Escolher imagem'}<input hidden type="file" accept="image/*" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} /></label>
       </>}
+      <p className="rot nc-rot">Entra como</p>
+      <div className="chips filtros nc-situacao" role="group" aria-label="Entra como">{([['ativo', 'Ativo'], ['implantando', 'Implantando']] as const).map(([v, t]) => (
+        <button key={v} type="button" aria-pressed={situacao === v} className={'chip' + (situacao === v ? ' on' : '')} onClick={() => setSituacao(v)}>{t}</button>
+      ))}</div>
       {erro && <p className="erro">{erro}</p>}
       {passo && <p className="ok-txt">{passo}</p>}
       <div className="aj-salvar nc-criar"><span><b>{grupo ? `${marcadas.length} ${marcadas.length === 1 ? 'secretaria' : 'secretarias'}${jaTemGabinete ? '' : ' + Gabinete'}` : 'Cliente novo'}</b><small>pede a sua senha de 6 dígitos</small></span>

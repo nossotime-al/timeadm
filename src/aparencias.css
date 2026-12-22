@@ -1133,3 +1133,7 @@ button.ar-n:active{transform:scale(.97)}
 /* dono 22/12: Lixeira em aba própria; o histórico fica guardado, fechado, embaixo */
 .lx-historico>summary{cursor:pointer;font-weight:700;color:var(--suave);list-style:revert}
 .lx-historico[open]>summary{margin-bottom:.6rem}
+/* dono 22/12: "Pq parece branco no nome nosso time" — o fundo geral dos botões pintava a marca do topo de branco
+   (logo branca sobre fundo claro). O botão da marca no topo fica sem fundo nos três modelos: só cor, sem mudar layout. */
+:is([data-tema=aurora],[data-tema=cockpit],[data-tema=marca]) .app .topo button.ir-inicio,
+:is([data-tema=aurora],[data-tema=cockpit],[data-tema=marca]) .app .topo button.ir-inicio:not(:disabled):hover{background:transparent;border-color:transparent;box-shadow:none}
