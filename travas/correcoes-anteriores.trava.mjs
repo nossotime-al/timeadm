@@ -15,11 +15,11 @@ export const travas = {
     certo(/liberarEmailSeSemAcesso\(p\.uid\)/.test(c.ler('src/Torre.tsx')) && /tipo: 'apagar_conta'/.test(c.ler('src/lib.ts')),
       'apagar pessoa voltou a deixar o e-mail preso')
   },
-  // 13/12 (#91): aparência guardada de antes (ou desconhecida) cai na Marca, que é a padrão.
-  'Aparência padrão é a Marca e aparência antiga cai nela': (c) => {
+  // 13/12 (#91): aparência guardada de antes (ou desconhecida) cai na padrão. Dono 22/12 (pacotão item 12): a padrão agora é o Cockpit.
+  'Aparência padrão é o Cockpit e aparência antiga cai nela': (c) => {
     const a = c.ler('src/Aparencia.tsx')
-    certo(/export const PADRAO: Aparencia = 'marca'/.test(a) && /APARENCIAS\.some\(\(x\) => x\.id === t\)\) return t/.test(a),
-      'a aparência padrão deixou de ser a Marca ou a aparência antiga não cai mais nela')
+    certo(/export const PADRAO: Aparencia = 'cockpit'/.test(a) && /APARENCIAS\.some\(\(x\) => x\.id === t\)\) return t/.test(a),
+      'a aparência padrão deixou de ser o Cockpit ou a aparência antiga não cai mais nela')
   },
   // 11/12 (#79): erro numa tela deixava o Time ADM em branco.
   'Erro numa tela não deixa o app em branco (proteção e sentinela ligadas)': (c) => {
