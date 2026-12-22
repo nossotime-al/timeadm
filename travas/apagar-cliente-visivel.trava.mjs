@@ -12,4 +12,9 @@ export const travas = {
     const f = a.slice(a.indexOf("{modo === 'apagar' && ("), a.indexOf("{modo === 'convite' &&"))
     certo(/nomeApagar\.trim\(\) !== c\.nome/.test(f) && /await confirmarPin\(senhaApagar\); await apagarCliente\(c\)/.test(f) && /<CaixasPin valor=\{senhaApagar\}/.test(f), 'apagar cliente deixou de pedir o nome e a senha de 6 dígitos')
   },
+  // dono 22/12: "Aqui amarelo tem que ser o nome clientes ativos" (botão amarelo da tela grande)
+  'Botão amarelo da tela grande se chama "Clientes ativos"': ({ ler }) => {
+    const t = ler('src/TelaGrande.tsx')
+    certo(/<IcPredio \/>Clientes ativos<\/button>/.test(t) && !/Prefeituras e secretarias<\/button>/.test(t), 'o botão amarelo voltou a se chamar "Prefeituras e secretarias"')
+  },
 }

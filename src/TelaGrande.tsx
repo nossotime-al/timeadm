@@ -136,7 +136,7 @@ export function Arvore({ clientes, atual, escolher, editar }: { clientes: Client
           <small>{grupoDe(c)}</small><b>{c.nome}</b>
         </button>
       </>)}
-      <button type="button" className="primario tg-abrir-lista" onClick={() => setAberta(true)}><IcPredio />Prefeituras e secretarias</button>
+      <button type="button" className="primario tg-abrir-lista" onClick={() => setAberta(true)}><IcPredio />Clientes ativos</button>
       {aberta && createPortal(<JanelaClientes clientes={clientes} atual={atual} fechar={() => setAberta(false)} escolher={(id) => { setAberta(false); escolher(id) }} editar={editar ? (id) => { setAberta(false); editar(id) } : undefined} />, document.body)}
     </div>
   )
