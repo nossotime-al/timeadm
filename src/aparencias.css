@@ -941,6 +941,8 @@ button.ar-n:active{transform:scale(.97)}
 .aj-reativar{display:inline-flex;gap:.45rem;align-items:center;align-self:flex-start;min-height:44px}
 .aj-abas{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;margin:0!important;padding:4px;gap:4px!important;border-radius:999px;background:color-mix(in srgb,var(--suave) 12%,transparent)}
 .aj-abas::-webkit-scrollbar{display:none}
+/* dono 22/12 "tem nao": com as abas numa linha só e sem barra de rolagem, a última (Apagar) ficava fora da tela. As abas quebram linha e todas ficam à vista */
+.aj-abas{flex-wrap:wrap!important;overflow-x:visible;border-radius:18px}
 .aj-abas button{flex:none!important;min-height:40px;border-radius:999px!important;border:0!important;background:transparent!important;color:var(--suave)!important;font-weight:700;font-size:.84rem;white-space:nowrap;box-shadow:none!important}
 .aj-abas button.on{background:var(--cartao-cheio,#fff)!important;color:var(--tinta)!important;box-shadow:0 2px 8px rgba(10,37,64,.12)!important}
 .aj-abas button.suspender{color:var(--vermelho)!important}
