@@ -1122,3 +1122,7 @@ button.ar-n:active{transform:scale(.97)}
 .cl-g-secs{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--linha)}
 .cl-g-secs button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);background:transparent;color:inherit;font:inherit;font-size:.8rem;font-weight:600;padding:6px 10px;border-radius:999px;cursor:pointer;max-width:100%;text-align:left}
 .cl-g-secs button:hover,.cl-g-secs button:focus-visible{border-color:currentColor}
+/* dono 22/12: "Pq parece branco no nome nosso time" — o fundo geral dos botões pintava a marca do topo de branco
+   (logo branca sobre fundo claro). O botão da marca no topo fica sem fundo nos três modelos: só cor, sem mudar layout. */
+:is([data-tema=aurora],[data-tema=cockpit],[data-tema=marca]) .app .topo button.ir-inicio,
+:is([data-tema=aurora],[data-tema=cockpit],[data-tema=marca]) .app .topo button.ir-inicio:not(:disabled):hover{background:transparent;border-color:transparent;box-shadow:none}
