@@ -793,7 +793,7 @@ export default function App() {
           <>
             {aba === 'inicio' && <Inicio4 clientes={clientes} abrir={abrirDoInicio} ir={irAtalho} dono={ehDono(usuario)} nome={(usuario?.displayName ?? '').trim().split(/\s+/)[0] ?? ''} ap={ap} />}
             {aba === 'clientes' && (novo
-              ? <NovoCliente key={novoEm?.id ?? 'novo'} modeloInicial={novo} instituicao={novoEm ?? undefined} clientes={clientes} fechar={(l) => { setNovo(null); setNovoEm(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
+              ? <NovoCliente key={novoEm?.id ?? 'novo'} modeloInicial={novo} instituicao={novoEm ?? undefined} dentroDe={novaSecretaria} clientes={clientes} fechar={(l) => { setNovo(null); setNovoEm(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
               : (
                 <div className={'tg tg-' + tela}>
