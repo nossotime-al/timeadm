@@ -1113,3 +1113,10 @@ button.ar-n:active{transform:scale(.97)}
 /* 14/12: botão Minha foto no topo (foto do perfil ou o ícone de linha) */
 .app .topo .btn-minha-foto .minha-foto-av { width:30px; height:30px; border-radius:50%; overflow:hidden; display:grid; place-items:center }
 @media (max-width:767px){.app .topo .btn-minha-foto{display:none}} /* no celular fica em Mais > Minha foto */
+
+/* Pacotão item 8: cada cliente com as secretarias embaixo, cada uma abre o painel dela */
+.cl-g-abrir{all:unset;display:flex;flex-direction:column;gap:12px;cursor:pointer;min-width:0}
+.cl-g-abrir:focus-visible{outline:2px solid var(--acento,currentColor);outline-offset:4px;border-radius:10px}
+.cl-g-secs{display:flex;flex-wrap:wrap;gap:6px;padding-top:10px;border-top:1px solid var(--linha)}
+.cl-g-secs button{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);background:transparent;color:inherit;font:inherit;font-size:.8rem;font-weight:600;padding:6px 10px;border-radius:999px;cursor:pointer;max-width:100%;text-align:left}
+.cl-g-secs button:hover,.cl-g-secs button:focus-visible{border-color:currentColor}

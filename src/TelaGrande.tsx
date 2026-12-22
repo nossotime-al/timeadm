@@ -224,8 +224,9 @@ function Mais() { return <svg viewBox="0 0 24 24" width="22" height="22" fill="n
 export function CartoesGrupos({ clientes, abrirGrupo, abrirCliente, novoCliente }: { clientes: Cliente[]; abrirGrupo: (g: string) => void; abrirCliente: (id: string) => void; novoCliente?: () => void }) {
   const ap = useAparenciaTG()
   const [busca, setBusca] = useState('')
-  const [filtro, setFiltro] = useState<Filtro>('todos')
-  const [aberto, setAberto] = useState<Record<string, boolean>>({})
+  // Pacotão item 8 (dono 21/12): Clientes abre nos clientes ativos, com as secretarias ativas embaixo de cada um.
+  const [filtro, setFiltro] = useState<Filtro>('ativo')
+  const [aberto, setAberto] = useState<Record<string, boolean>>(() => Object.fromEntries(agrupar(clientes).map((g) => [g.nome, true])))
   const [todas, setTodas] = useState<Record<string, boolean>>({})
   const { r } = useResumos(clientes)
   const b = normal(busca)
@@ -235,7 +236,7 @@ export function CartoesGrupos({ clientes, abrirGrupo, abrirCliente, novoCliente 
   const conta = (s: Status) => clientes.filter((c) => c.status === s).length
   const filtros: [Filtro, string, number | null][] = cockpit
     ? [['todos', 'Todos', clientes.length], ['ativo', 'Ativos', conta('ativo')], ['implantando', 'Implant.', conta('implantando')], ['suspenso', 'Susp.', conta('suspenso')]]
-    : [['todos', 'Todos', null], ['prefeituras', 'Prefeituras', null], ['governos', 'Governos', null]]
+    : [['ativo', 'Ativos', conta('ativo')], ['todos', 'Todos', null], ['prefeituras', 'Prefeituras', null], ['governos', 'Governos', null]]
   const visiveis = grupos
     .map((g) => (filtro === 'ativo' || filtro === 'implantando' || filtro === 'suspenso' ? { ...g, clientes: g.clientes.filter((c) => c.status === filtro) } : g))
     .filter((g) => g.clientes.length && (filtro === 'todos' || filtro === 'ativo' || filtro === 'implantando' || filtro === 'suspenso' || tipoGrupo(g) === filtro))
@@ -299,7 +300,8 @@ export function CartoesGrupos({ clientes, abrirGrupo, abrirCliente, novoCliente 
             const at = g.clientes.filter((c) => c.status === 'ativo').length, imp = g.clientes.filter((c) => c.status === 'implantando').length, sus = g.clientes.filter((c) => c.status === 'suspenso').length
             const nsec = plural(g.clientes.length, 'secretaria', 'secretarias')
             return (
-              <button key={g.nome} type="button" className="cl-g" onClick={() => abrirGrupo(g.nome)}>
+              <div key={g.nome} className="cl-g" role="group" aria-label={g.nome}>
+                <button type="button" className="cl-g-abrir" onClick={() => abrirGrupo(g.nome)}>
                 <span className="cl-g-cab">
                   <span className="cl-mono" aria-hidden="true">{siglaDe(g.nome)}</span>
                   <span className="cl-g-nome"><b>{g.nome}</b><small>{ap === 'marca' ? nsec + (imp ? ` · ${imp} implantando` : '') : `${nsec} · ${n(s.pessoas, s.ok)} pessoas · ${n(s.online, s.ok)} online`}</small></span>
@@ -317,7 +319,11 @@ export function CartoesGrupos({ clientes, abrirGrupo, abrirCliente, novoCliente 
                     <span className="cl-g-pe"><span>{at} {at === 1 ? 'ativa' : 'ativas'}{imp > 0 && <em className="imp">{imp} implantando</em>}{sus > 0 && <em className="sus">{sus} {sus === 1 ? 'suspensa' : 'suspensas'}</em>}</span>{s.chamados > 0 && <em className="ch">{plural(s.chamados, 'chamado', 'chamados')}</em>}</span>
                   </>
                 )}
-              </button>
+                </button>
+                <div className="cl-g-secs" aria-label={'Secretarias de ' + g.nome}>
+                  {g.clientes.map((c) => <button key={c.id} type="button" onClick={() => abrirCliente(c.id)} title={'Abrir o painel de ' + c.nome}><i className={'tg-bola ' + (BOLA[c.status] ?? '')} />{c.nome}</button>)}
+                </div>
+              </div>
             )
           })}
           {!visiveis.length && <p className="dica">Nenhum cliente nesse filtro.</p>}
