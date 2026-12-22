@@ -23,7 +23,7 @@ export function enderecoDestino(app: AppDestino, cli: Cliente, codigo: string) {
  * Abre a aba e entra. A aba nasce em branco no próprio toque (senão o navegador bloqueia) e só depois recebe o endereço.
  * Lança erro com a frase para o dono; nesse caso a aba em branco é fechada.
  */
-export async function entrarComo(app: AppDestino, cli: Cliente, alvo: string, pin: string): Promise<{ nome: string; ate: number }> {
+export async function entrarComo(app: AppDestino, cli: Cliente, alvo: string): Promise<{ nome: string; ate: number }> {
   const janela = window.open('', '_blank')
   try {
     if (janela) {
@@ -37,7 +37,7 @@ export async function entrarComo(app: AppDestino, cli: Cliente, alvo: string, pi
     const r = await fetch(URL_ENTRAR_COMO, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + id },
-      body: JSON.stringify({ acao: 'abrir', alvo, app, org: cli.id, inst: app === 'nt' ? instituicaoDe(cli) : undefined, pin }),
+      body: JSON.stringify({ acao: 'abrir', alvo, app, org: cli.id, inst: app === 'nt' ? instituicaoDe(cli) : undefined }),
     })
     const j = (await r.json().catch(() => ({}))) as { codigo?: string; ate?: number; nome?: string; erro?: string }
     if (!r.ok || !j.codigo) throw new Error(j.erro || 'Não deu para entrar agora. Tente de novo em instantes.')
