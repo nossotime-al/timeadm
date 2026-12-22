@@ -9,6 +9,12 @@ export const travas = {
     certo(/status: cli\.status \?\? 'ativo'/.test(lib), 'restaurar voltou a devolver o cliente suspenso')
     certo(/\[`orgaos\/\$\{c\.id\}\/config\/apagado`\]: null/.test(lib), 'restaurar deixou de tirar a marca de apagado')
     certo(ap.includes("'Restaurar'") && !/confirmarPin|CaixasPin/.test(ap), 'restaurar sumiu ou voltou a pedir senha')
-    certo(/aba === 'registro' && [\s\S]{0,700}<Apagados /.test(app), 'a lixeira saiu da aba Registro')
+    certo(/aba === 'registro' && <><Apagados /.test(app), 'a lixeira deixou de ser a primeira coisa da sua aba')
+  },
+  'Lixeira tem aba própria nos três modelos e o histórico fica guardado por dentro': ({ ler }) => {
+    const casca = ler('src/Casca.tsx'), app = ler('src/App.tsx')
+    certo(/\{ a: 'registro', t: 'Lixeira', curto: 'Lixeira', ic: 'trash'/.test(casca), 'a aba Lixeira sumiu do menu')
+    certo(/<details className="painel lx-historico">[\s\S]{0,200}<Registro abrir=/.test(app), 'o histórico do Time ADM saiu de dentro da Lixeira (não pode sumir)')
+    certo(/A lixeira está vazia/.test(app), 'a Lixeira voltou a sumir quando está vazia')
   },
 }

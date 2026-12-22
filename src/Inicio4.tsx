@@ -147,7 +147,7 @@ export function Inicio4({ clientes: todos, abrir, ir, dono, nome = '', ap = 'mar
           <button type="button" onClick={() => ir('novo')}><span className="i4-at-ic"><Icone n="building" t={20} /></span><span><b>Novo cliente</b><small>Prefeitura, governo ou avulso</small></span></button>
           <button type="button" onClick={() => ir('pessoas')}><span className="i4-at-ic"><Icone n="mailplus" t={20} /></span><span><b>Convidar pessoa</b><small>Link com secretarias e vistorias</small></span></button>
           <button type="button" onClick={() => ir('relatorios')}><span className="i4-at-ic"><Icone n="chart" t={20} /></span><span><b>Relatórios</b><small>Por cliente e por mês</small></span></button>
-          <button type="button" onClick={() => ir('registro')}><span className="i4-at-ic"><Icone n="doc" t={20} /></span><span><b>Registro e lixeira</b><small>O que foi feito e apagado</small></span></button>
+          <button type="button" onClick={() => ir('registro')}><span className="i4-at-ic"><Icone n="trash" t={20} /></span><span><b>Lixeira</b><small>Clientes apagados, para restaurar</small></span></button>
         </div>
         <p className="dica">Ler documento, Setores, Formulários e Fábrica ficam dentro de cada cliente.</p>
       </section>
