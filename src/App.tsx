@@ -655,32 +655,23 @@ function Apagados({ restaurado }: { restaurado: (c: Cliente) => void }) {
   const [l, setL] = useState<ClienteApagado[] | null>(null)
   const [erro, setErro] = useState('')
   const [fazendo, setFazendo] = useState('')
-  const [pedindo, setPedindo] = useState('')
-  const [pin, setPin] = useState('')
   useEffect(() => { void carregarApagados().then(setL).catch((x) => setErro(traduzirErro(x))) }, [])
   if (l && !l.length && !erro) return null
+  // dono 22/12: "No time Adm entra sem senha em tudo" — restaurar vai direto, sem senha
+  const restaurar = async (c: ClienteApagado) => {
+    setErro(''); setFazendo(c.id)
+    try { const n = await restaurarCliente(c); restaurado(n); setL((x) => (x ?? []).filter((y) => y.id !== c.id)) } catch (x) { setErro(x instanceof Error ? x.message : traduzirErro(x)) }
+    setFazendo('')
+  }
   return (
     <section className="painel">
-      <p className="secao"><Ic n="trash" t={18} /> Clientes apagados (30 dias)</p>
+      <p className="secao"><Ic n="trash" t={18} /> Lixeira de clientes (30 dias)</p>
       {erro && <p className="erro">{erro}</p>}
       {l === null && !erro && <p className="dica">Carregando…</p>}
       {(l ?? []).map((c) => (
         <article key={c.id} className="cartao-cli">
-          <div className="cli-info"><b>{c.nome}</b><span className="dica">Apagado {quando(c.apagado_em)} · volta como suspenso</span></div>
-          {pedindo !== c.id && <button className="primario" disabled={fazendo === c.id} onClick={() => { setErro(''); setPin(''); setPedindo(c.id) }}>{fazendo === c.id ? 'Restaurando…' : 'Restaurar'}</button>}
-          {pedindo === c.id && (
-            <form className="confirma-senha" onSubmit={async (e) => {
-              e.preventDefault(); setErro('')
-              if (!formatoPin(pin)) return setErro('Digite as 6 números da sua senha.')
-              setFazendo(c.id)
-              try { await confirmarPin(pin); const n = await restaurarCliente(c); restaurado(n); setL((x) => (x ?? []).filter((y) => y.id !== c.id)); setPedindo('') } catch (x) { setErro(x instanceof Error ? x.message : traduzirErro(x)) }
-              setFazendo('')
-            }}>
-              <p className="dica">Digite a sua senha de 6 dígitos para restaurar <b>{c.nome}</b>.</p>
-              <CaixasPin valor={pin} onChange={setPin} disabled={fazendo === c.id} />
-              <div className="linha"><button className="primario" disabled={fazendo === c.id}>{fazendo === c.id ? 'Restaurando…' : 'Restaurar'}</button><button type="button" className="quieto" onClick={() => setPedindo('')}>Cancelar</button></div>
-            </form>
-          )}
+          <div className="cli-info"><b>{c.nome}</b><span className="dica">Apagado {quando(c.apagado_em)} · volta como estava, com tudo</span></div>
+          <button className="primario" disabled={fazendo === c.id} onClick={() => void restaurar(c)}>{fazendo === c.id ? 'Restaurando…' : 'Restaurar'}</button>
         </article>
       ))}
     </section>
