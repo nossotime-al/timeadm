@@ -33,7 +33,8 @@ import {
 import { importarSaude, ORGAO_SAUDE, type ConviteEquipe, type Resultado } from './importarSaude'
 import { confirmarPin as confirmarPinDb, criarPin as criarPinDb, formatoPin, temPin as temPinDb, trocarPin } from './pin'
 import { get, ref } from 'firebase/database'
-import { auth, confirmarSenha, db } from './lib'
+import { auth, confirmarSenha, db, renovarLogin } from './lib'
+import { lerFirme, recusado } from './lerFirme'
 import { CaixasPin, JanelaSenha, cancelou, pedirSenha } from './PedirSenha'
 import { Assistente } from './Assistente'
 import { AREAS, ListaAreas, ProntoEPrevia, areaPeloNome, type AreaId } from './AreaSecretaria'
@@ -705,8 +706,16 @@ export default function App() {
   const vez = useRef(0)
   const conferir = (u: User | null) => { const n = ++vez.current; void temAcesso(u).then((ok) => { if (n === vez.current) setAcesso(ok) }) }
   useEffect(() => aoMudarSessao((u) => { setAcesso(undefined); setUsuario(u); conferir(u) }), [])
+  // dono 22/12: a faixa "O banco recusou a gravação" voltava toda hora. Recusa passageira logo depois de entrar
+  // renova o login e lê de novo (lerFirme); a faixa some sozinha quando a leitura dá certo e ao sair da conta.
   useEffect(() => {
-    if (acesso) void carregarClientes().then(corrigirMaceio).then(setClientes).catch((x) => setErro(traduzirErro(x)))
+    if (!usuario) { setErro(''); setClientes(null); return }
+    if (!acesso) return
+    let vivo = true
+    void lerFirme(() => carregarClientes().then(corrigirMaceio), () => renovarLogin())
+      .then((l) => { if (vivo) { setClientes(l); setErro('') } })
+      .catch((x) => { if (vivo) setErro(recusado(x) ? 'O banco recusou a leitura da lista de clientes, mesmo depois de renovar o login. Saia e entre de novo no Time ADM; se continuar, as regras do banco precisam ser publicadas de novo.' : traduzirErro(x)) })
+    return () => { vivo = false }
   }, [usuario, acesso])
 
   if (usuario === undefined || (usuario && acesso === undefined)) return <main className="entrada"><p className="dica">Carregando…</p></main>
