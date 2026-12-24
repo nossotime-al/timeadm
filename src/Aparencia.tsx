@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './aparencia.css'
 import './aparencias.css'
+import { aoMudarLayout, layoutEmUso } from './layout'
 
 export type Aparencia = 'aurora' | 'cockpit' | 'marca'
 export const APARENCIAS: { id: Aparencia; numero: number; nome: string; dica: string; cor: string }[] = [
@@ -32,24 +33,32 @@ function carregarFontes() {
   document.head.appendChild(l)
 }
 
-/** Aplica a aparência na página (atributo data-tema no html). */
-export function aplicarTema(t: Aparencia = lerAparencia()) {
+/** A aparência que vale agora: os layouts cinematográficos usam a base escura do Cockpit. */
+const aparenciaEmUso = (): Aparencia => (layoutEmUso() === 'hoje' ? lerAparencia() : 'cockpit')
+
+/** Aplica a aparência na página (atributos data-tema e data-layout no html). */
+let ouvindo = false
+export function aplicarTema(t: Aparencia = aparenciaEmUso()) {
+  const layout = layoutEmUso()
   document.documentElement.dataset.tema = t
-  const cor = APARENCIAS.find((x) => x.id === t)?.cor ?? '#0A2540'
+  if (layout === 'hoje') delete document.documentElement.dataset.layout
+  else document.documentElement.dataset.layout = layout
+  if (!ouvindo) { ouvindo = true; aoMudarLayout(() => { aplicarTema(); window.dispatchEvent(new Event('adm-aparencia')) }) }
+  const cor = layout !== 'hoje' ? '#04091a' : APARENCIAS.find((x) => x.id === t)?.cor ?? '#0A2540'
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', cor)
   carregarFontes()
 }
 
 export function escolherAparencia(t: Aparencia) {
   try { localStorage.setItem(CHAVE, t) } catch { /* */ }
-  aplicarTema(t)
+  aplicarTema()
   window.dispatchEvent(new Event('adm-aparencia'))
 }
 
 /** Aparência atual; a tela muda junto quando a pessoa troca. */
 export function useAparencia() {
-  const [a, setA] = useState<Aparencia>(lerAparencia)
-  useEffect(() => { const f = () => setA(lerAparencia()); window.addEventListener('adm-aparencia', f); return () => window.removeEventListener('adm-aparencia', f) }, [])
+  const [a, setA] = useState<Aparencia>(aparenciaEmUso)
+  useEffect(() => { const f = () => setA(aparenciaEmUso()); window.addEventListener('adm-aparencia', f); return () => window.removeEventListener('adm-aparencia', f) }, [])
   return a
 }
 
