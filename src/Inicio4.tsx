@@ -5,6 +5,9 @@ import { get, onValue, ref } from 'firebase/database'
 import { useResumos } from './TelaGrande'
 import { db, instituicaoDe, type Cliente } from './lib'
 import './inicio4.css'
+import type { Layout } from './layout'
+import { CenaInicio } from './cine/CenaInicio'
+import type { Caso, ClienteCena, Numero } from './cine/pecas'
 
 /*
  * Início do Time ADM nas três aparências (dono, 13/12). Os dados e as ações são os mesmos de antes (B3-19):
@@ -18,7 +21,7 @@ const mesAtual = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Ameri
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 type Gasto = { reais: number; limite: number; orgs: Record<string, number> }
 
-export function Inicio4({ clientes: todos, abrir, ir, dono, nome = '', ap = 'marca' }: { clientes: Cliente[]; abrir: (id: string, modo?: string) => void; ir: (a: Atalho) => void; dono: boolean; nome?: string; ap?: Aparencia }) {
+export function Inicio4({ clientes: todos, abrir, ir, dono, nome = '', ap = 'marca', layout = 'hoje' }: { clientes: Cliente[]; abrir: (id: string, modo?: string) => void; ir: (a: Atalho) => void; dono: boolean; nome?: string; ap?: Aparencia; layout?: Layout }) {
   // sugestão 46: a demonstração para vendas não entra nos números nem em "Precisa de você"
   const clientes = todos.filter((c) => !c.demo)
   const [vez, setVez] = useState(0)
@@ -56,29 +59,30 @@ export function Inicio4({ clientes: todos, abrir, ir, dono, nome = '', ap = 'mar
   const maior = porOrg[0] && porOrg[0][1] > 0 ? clientes.find((c) => c.id === porOrg[0][0])?.nome : ''
 
   // "Precisa de você": o que pede ação agora, do mais grave ao mais leve
-  type Linha = { k: string; quem: string; det: string; acao: string; cor: '' | 'am' | 'vm'; fazer: () => void }
+  type Linha = { k: string; quem: string; det: string; acao: string; cor: '' | 'am' | 'vm'; v: string; rot: string; manchete: string; fazer: () => void }
   const linhas: Linha[] = []
   for (const [i, g] of Object.entries(gastos)) {
     if (g.limite > 0 && g.reais / g.limite >= 0.8) {
       const c = clientes.find((x) => instituicaoDe(x) === i)
-      if (c) linhas.push({ k: 'ia' + i, quem: c.prefeitura || c.nome, det: `IA em ${Math.round((g.reais / g.limite) * 100)}% do limite do mês`, acao: 'Ver limite', cor: 'vm', fazer: () => abrir(c.id, 'editar') })
+      if (c) linhas.push({ k: 'ia' + i, quem: c.prefeitura || c.nome, det: `IA em ${Math.round((g.reais / g.limite) * 100)}% do limite do mês`, acao: 'Ver limite', v: `${Math.round((g.reais / g.limite) * 100)}%`, rot: 'do limite de IA do mês', manchete: `${c.prefeitura || c.nome} já usou ${Math.round((g.reais / g.limite) * 100)}% do limite de IA`, cor: 'vm', fazer: () => abrir(c.id, 'editar') })
     }
   }
   if (usoCh && usoCh.teto > 0 && usoCh.b / 1e9 / usoCh.teto >= 0.8) {
     const pct = Math.round((usoCh.b / 1e9 / usoCh.teto) * 100)
-    linhas.push({ k: 'chamadas', quem: 'Chamadas de voz e vídeo', det: pct >= 100 ? 'Servidor da Cloudflare no teto do mês: só ligação direta' : `Servidor da Cloudflare em ${pct}% do teto do mês`, acao: 'Ver gasto', cor: pct >= 100 ? 'vm' : 'am', fazer: () => ir('ia') })
+    linhas.push({ k: 'chamadas', quem: 'Chamadas de voz e vídeo', det: pct >= 100 ? 'Servidor da Cloudflare no teto do mês: só ligação direta' : `Servidor da Cloudflare em ${pct}% do teto do mês`, acao: 'Ver gasto', v: `${pct}%`, rot: 'do teto do servidor no mês', manchete: `As chamadas já usaram ${pct}% do teto do mês`, cor: pct >= 100 ? 'vm' : 'am', fazer: () => ir('ia') })
   }
   for (const c of clientes) {
     const x = r[c.id]
-    if (x && x.urgentes > 0) linhas.push({ k: 'u' + c.id, quem: c.nome, det: `${x.urgentes} ${x.urgentes === 1 ? 'chamado urgente' : 'chamados urgentes'}`, acao: 'Abrir', cor: 'vm', fazer: () => abrir(c.id) })
+    if (x && x.urgentes > 0) linhas.push({ k: 'u' + c.id, quem: c.nome, det: `${x.urgentes} ${x.urgentes === 1 ? 'chamado urgente' : 'chamados urgentes'}`, acao: 'Abrir', v: String(x.urgentes), rot: x.urgentes === 1 ? 'chamado urgente' : 'chamados urgentes', manchete: `${x.urgentes} ${x.urgentes === 1 ? 'chamado urgente' : 'chamados urgentes'} em ${c.nome}`, cor: 'vm', fazer: () => abrir(c.id) })
   }
   for (const c of clientes) {
     const x = r[c.id]
-    if (c.status === 'implantando') linhas.push({ k: 'i' + c.id, quem: c.nome, det: `Implantando${x && x.pessoas === 0 ? ', ninguém entrou ainda' : ''}`, acao: x && x.pessoas === 0 ? 'Convidar' : 'Abrir', cor: 'am', fazer: () => abrir(c.id, x && x.pessoas === 0 ? 'convite' : undefined) })
-    else if (c.status === 'ativo' && x && x.pessoas === 0) linhas.push({ k: 'p' + c.id, quem: c.nome, det: 'Ativo sem ninguém dentro', acao: 'Convidar', cor: 'am', fazer: () => abrir(c.id, 'convite') })
-    if (x && x.atrasados >= 5) linhas.push({ k: 'a' + c.id, quem: c.nome, det: `${x.atrasados} comandos atrasados`, acao: 'Abrir', cor: '', fazer: () => abrir(c.id) })
+    const gente = x ? x.pessoas.toLocaleString('pt-BR') : '…'
+    if (c.status === 'implantando') linhas.push({ k: 'i' + c.id, quem: c.nome, det: `Implantando${x && x.pessoas === 0 ? ', ninguém entrou ainda' : ''}`, acao: x && x.pessoas === 0 ? 'Convidar' : 'Abrir', v: gente, rot: x?.pessoas === 1 ? 'pessoa, implantando' : 'pessoas, implantando', manchete: x && x.pessoas === 0 ? `${c.nome} ainda está sem ninguém` : `${c.nome} está em implantação`, cor: 'am', fazer: () => abrir(c.id, x && x.pessoas === 0 ? 'convite' : undefined) })
+    else if (c.status === 'ativo' && x && x.pessoas === 0) linhas.push({ k: 'p' + c.id, quem: c.nome, det: 'Ativo sem ninguém dentro', acao: 'Convidar', v: '0', rot: 'pessoas, e já está ativo', manchete: `Ninguém entrou ainda em ${c.nome}`, cor: 'am', fazer: () => abrir(c.id, 'convite') })
+    if (x && x.atrasados >= 5) linhas.push({ k: 'a' + c.id, quem: c.nome, det: `${x.atrasados} comandos atrasados`, acao: 'Abrir', v: String(x.atrasados), rot: 'comandos atrasados', manchete: `${x.atrasados} comandos atrasados em ${c.nome}`, cor: '', fazer: () => abrir(c.id) })
   }
-  for (const c of clientes.filter((x) => x.status === 'suspenso')) linhas.push({ k: 's' + c.id, quem: c.nome, det: 'Suspenso', acao: 'Ver', cor: '', fazer: () => abrir(c.id, 'modulos') })
+  for (const c of clientes.filter((x) => x.status === 'suspenso')) linhas.push({ k: 's' + c.id, quem: c.nome, det: 'Suspenso', acao: 'Ver', v: (r[c.id]?.pessoas ?? 0).toLocaleString('pt-BR'), rot: r[c.id]?.pessoas === 1 ? 'pessoa, suspenso' : 'pessoas, suspenso', manchete: `${c.nome} está suspenso`, cor: '', fazer: () => abrir(c.id, 'modulos') })
 
   const n = (v: number) => (carregando && v === 0 ? '…' : v.toLocaleString('pt-BR'))
   const agora = new Date()
@@ -95,6 +99,25 @@ export function Inicio4({ clientes: todos, abrir, ir, dono, nome = '', ap = 'mar
     { k: 'aovivo', ic: 'pulse', t: 'Chamados', v: n(soma('chamados')), s: `${n(urg)} ${urg === 1 ? 'urgente' : 'urgentes'} · ${n(soma('inspMes'))} inspeções no mês`, alerta: urg > 0 },
     { k: dono ? 'ia' : 'relatorios', ic: 'chip', t: 'IA no mês', v: reais(totalIa), s: maior ? `maior gasto: ${maior}` : 'gasto dos apps' },
   ]
+  if (layout !== 'hoje') {
+    const casos: Caso[] = linhas.map((l) => ({ ...l, tom: l.cor === 'vm' ? 'r' : l.cor === 'am' || l.k.startsWith('a') ? 'y' : 'a' }))
+    const curtos = [`${ativos} ${ativos === 1 ? 'ativo' : 'ativos'}${implantando ? ` · ${implantando} implantando` : ''}`, nums[1].s, `${n(urg)} ${urg === 1 ? 'urgente' : 'urgentes'}`, 'gasto dos apps']
+    const tons = ['a', 'g', 'r', 'v'] as const
+    const numeros: Numero[] = nums.map((x, i) => ({ v: x.v, t: x.t, s: x.s, c: curtos[i], tom: i === 2 && !x.alerta ? 'c' : tons[i], fazer: () => ir(x.k) }))
+    // cada cliente: quantas pessoas, quem está online e o que mais pesa nele agora
+    const lista: ClienteCena[] = clientes.map((c): ClienteCena => {
+      const x = r[c.id], g = gastos[instituicaoDe(c)], uso = g && g.limite > 0 ? Math.round((g.reais / g.limite) * 100) : 0
+      const [tom, s]: [ClienteCena['tom'], string] = c.status === 'suspenso' ? ['r', 'Suspenso']
+        : x === undefined ? ['a', 'Conferindo…'] : x === null ? ['y', 'Não deu para ler agora']
+        : x.urgentes ? ['r', `${x.urgentes} ${x.urgentes === 1 ? 'chamado urgente' : 'chamados urgentes'}`]
+        : uso >= 80 && (g.orgs[c.id] ?? 0) > 0 && g.orgs[c.id] === Math.max(...Object.values(g.orgs)) ? ['r', `IA em ${uso}% do limite`]
+        : c.status === 'implantando' ? ['a', 'Implantando'] : x.pessoas === 0 ? ['y', 'Ninguém entrou']
+        : x.atrasados ? ['y', `${x.atrasados} ${x.atrasados === 1 ? 'comando atrasado' : 'comandos atrasados'}`] : ['g', 'Tudo em dia']
+      const vazio = Boolean(x && x.pessoas === 0)
+      return { id: c.id, nome: c.nome, lido: Boolean(x), p: x?.pessoas ?? 0, o: x?.online ?? 0, h: x?.chamados ?? 0, tom, s, ia: reais(g?.orgs[c.id] ?? 0), acao: vazio ? 'Convidar' : 'Abrir', fazer: () => abrir(c.id, vazio ? 'convite' : undefined) }
+    }).sort((a, b) => b.p - a.p || a.nome.localeCompare(b.nome, 'pt-BR'))
+    return <CenaInicio layout={layout} casos={casos} numeros={numeros} clientes={lista} carregando={carregando} pessoas={n(soma('pessoas'))} online={n(soma('online'))} verClientes={() => ir('clientes')} convidar={() => ir('pessoas')} dia={dia} />
+  }
   const titulo = ap === 'cockpit'
     ? <><p className="i4-cap">{dia}</p><h1 className="i4-h1">Visão geral</h1></>
     : ap === 'aurora'

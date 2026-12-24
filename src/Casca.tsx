@@ -33,15 +33,16 @@ const NA_BARRA: Record<Aparencia, (AbaNav | '+' | 'mais')[]> = {
 export const naBarra = (ap: Aparencia, a: AbaNav) => NA_BARRA[ap].includes(a)
 
 /** Menu lateral (tablet e computador). Cockpit agrupa por assunto; Aurora mostra ícone e nome curto; Marca vira abas. */
-export function NavLateral({ ap, itens, aba, ir, acoes, extra }: { ap: Aparencia; itens: ItemNav[]; aba: AbaNav; ir: (a: AbaNav) => void; acoes: ReactNode; extra?: ReactNode }) {
+export function NavLateral({ ap, cine, itens, aba, ir, acoes, extra }: { ap: Aparencia; cine?: boolean; itens: ItemNav[]; aba: AbaNav; ir: (a: AbaNav) => void; acoes: ReactNode; extra?: ReactNode }) {
+  const grupos = ap === 'cockpit' && !cine
   const botao = (i: ItemNav) => (
     <button key={i.a} type="button" className={aba === i.a ? 'on' : ''} aria-current={aba === i.a ? 'page' : undefined} onClick={() => ir(i.a)} title={ap === 'aurora' ? i.t : undefined}>
-      <i><Ic n={i.ic} t={ap === 'cockpit' ? 18 : 20} /></i><span>{ap === 'cockpit' ? i.t : i.curto}</span>
+      <i><Ic n={i.ic} t={ap === 'cockpit' ? 18 : 20} /></i><span>{grupos ? i.t : i.curto}</span>
     </button>
   )
   return (
     <nav className="lateral" aria-label="Telas">
-      {ap === 'cockpit'
+      {grupos
         ? (['Operação', 'Pessoas', 'Gestão'] as const).map((g) => {
             const l = itens.filter((i) => i.g === g)
             return l.length ? <div key={g} className="nav-grupo" role="group" aria-label={g}><p className="nav-cap" aria-hidden="true">{g}</p>{l.map(botao)}</div> : null

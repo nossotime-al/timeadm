@@ -8,6 +8,10 @@ import iconeNT from './icone-nt.svg'
 import logoNT from './nossotime-logo.svg'
 import { AvisoVersao, BotaoAtualizar, definirNumeros } from './Atualizar'
 import { BotaoAparencia, useAparencia } from './Aparencia'
+import { useLayout } from './layout'
+import { BotaoLayout } from './BotaoLayout'
+import { CabecaDaAba } from './cine/Cabeca'
+import './cine/cine.css'
 import { BarraInferior, Folha, FolhaCriar, FolhaMais, ITENS, NavLateral } from './Casca'
 import { FotoOu, TrocarFoto } from './fotoPerfil'
 import { Ic, type NomeIcone } from './icones'
@@ -699,6 +703,8 @@ export default function App() {
   const [grupoG, setGrupoG] = useState('')
   const [nivel, setNivel] = useState<'inicio' | 'grupo' | 'cliente'>('inicio')
   const ap = useAparencia()
+  // dono 24/12: 9 layouts cinematográficos no computador, além do visual de hoje
+  const layout = useLayout(), cine = layout !== 'hoje'
   const [folha, setFolha] = useState<'' | 'mais' | 'criar' | 'foto'>('')
   const [avisoFoto, setAvisoFoto] = useState('')
   // acesso: o dono ou alguém ativo na equipe do Time ADM (convite do dono, 30/11)
@@ -767,7 +773,7 @@ export default function App() {
   }
   const titulo = NAV.find((i) => i.a === aba)?.t ?? 'Início'
   return (
-    <div className={'app ap-' + ap}>
+    <div className={'app ap-' + ap + (cine ? ` cine cine-${layout}` : '')}>
       <header className="topo">
         {/* tocar na marca volta sempre para a tela inicial */}
         <button type="button" className="ir-inicio" title="Início" aria-label="Voltar ao início" onClick={irInicio}>
@@ -786,28 +792,30 @@ export default function App() {
           <span className="minha-foto-av"><FotoOu uid={auth.currentUser?.uid}><Ic n="perfil" t={19} /></FotoOu></span>
         </button>
         <BotaoSuporte />
-        <BotaoAparencia />
+        <BotaoLayout />
+        {!cine && <BotaoAparencia />}
         <BotaoAtualizar className="quieto ic-topo" />
         <button type="button" className="quieto sair ic-topo" title="Sair" aria-label="Sair" onClick={() => void sair()}><Ic n="sair" t={19} /><span>Sair</span></button>
         <AvisoVersao />
         <JanelaSenha confirmar={confirmarPin} />
       </header>
-      <NavLateral ap={ap} itens={NAV} aba={aba} ir={irAba} extra={ap === 'cockpit' ? arvore : null} acoes={<>
+      <NavLateral ap={ap} cine={cine} itens={NAV} aba={aba} ir={irAba} extra={ap === 'cockpit' && !cine ? arvore : null} acoes={<>
         <button type="button" className="primario" onClick={criarCliente}><Ic n="plus" t={18} l={2.4} /><span>Novo cliente</span></button>
         <button type="button" className="quieto" onClick={convidarPessoa}><Ic n="mailplus" t={18} /><span>Convidar pessoa</span></button>
         {ehDono(usuario) && <button type="button" className="quieto" onClick={abrirDemo}><Ic n="app" t={18} /><span>Demonstração</span></button>}
       </>} />
-      <main className={'conteudo' + (telaGrande ? ' tg-largo' : '')}>
+      <main className={'conteudo' + (telaGrande ? ' tg-largo' : '') + (cine && aba === 'inicio' ? ' cn-cheio' : '')}>
         {erro && <p className="erro">{erro}</p>}
         {clientes === null ? <p className="dica">Carregando clientes…</p> : (
           <>
-            {aba === 'inicio' && <Inicio4 clientes={clientes} abrir={abrirDoInicio} ir={irAtalho} dono={ehDono(usuario)} nome={(usuario?.displayName ?? '').trim().split(/\s+/)[0] ?? ''} ap={ap} />}
+            {layout !== 'hoje' && aba !== 'inicio' && !novo && <CabecaDaAba layout={layout} aba={aba} clientes={clientes} cliente={niveis && nivel !== 'inicio' ? atualG : undefined} />}
+            {aba === 'inicio' && <Inicio4 layout={layout} clientes={clientes} abrir={abrirDoInicio} ir={irAtalho} dono={ehDono(usuario)} nome={(usuario?.displayName ?? '').trim().split(/\s+/)[0] ?? ''} ap={ap} />}
             {aba === 'clientes' && (novo
               ? <NovoCliente key={novoEm?.id ?? 'novo'} modeloInicial={novo} instituicao={novoEm ?? undefined} dentroDe={novaSecretaria} clientes={clientes} fechar={(l) => { setNovo(null); setNovoEm(null); if (l?.length) { setClientes((x) => [...(x ?? []).filter((y) => !l.some((z) => z.id === y.id)), ...l].sort((a, b) => a.nome.localeCompare(b.nome))); try { localStorage.setItem('adm-cliente', l[0].id) } catch { /* */ } void carregarClientes().then(corrigirMaceio).then(setClientes).catch(() => undefined) } }} />
               : !niveis ? torre(false)
               : (
                 <div className={'tg tg-' + tela}>
-                  {ap !== 'cockpit' && arvore && <div className="tg-arvore-topo">{arvore}</div>}
+                  {(ap !== 'cockpit' || cine) && arvore && <div className="tg-arvore-topo">{arvore}</div>}
                   {nivel !== 'inicio' && <Caminho partes={caminho()} />}
                   {tela !== '3' && nivel === 'inicio' && <CartoesGrupos clientes={clientes} abrirGrupo={(g) => { setGrupoG(g); setNivel('grupo') }} abrirCliente={(id) => { irPara(id, null); setNivel('cliente') }} novoCliente={criarCliente} />}
                   {tela === '1' && nivel !== 'inicio' && atualG && (
