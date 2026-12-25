@@ -1000,12 +1000,21 @@ export type PessoaDemo = {
 export type EstadoDemo =
   | { existe: false }
   | { existe: true; criado_em: number; inst: string; numeros: { unidades: number; comandos: number; vistorias: number; pessoas: number }; pessoas: PessoaDemo[] }
-export const PARTES_DEMO = [
-  { id: 'base', t: 'Prefeitura e secretarias' }, { id: 'pessoas', t: 'Pessoas e unidades' },
-  { id: 'trabalho', t: 'Comandos e vistorias' }, { id: 'chamados', t: 'Chamados' },
-] as const
+/** Modelos prontos (dono 25/12: "crie um modelo pronto pra secretaria de saúde do estado e perfil do governador"). Um não mexe no outro. */
+export type KitDemo = 'prefeitura' | 'estado'
+export const KITS_DEMO: { id: KitDemo; modelo: 'prefeitura' | 'governo'; nome: string; curto: string; titulo: string; texto: string; cria: string[]; partes: { id: string; t: string }[] }[] = [
+  { id: 'prefeitura', modelo: 'prefeitura', nome: 'Prefeitura Demonstração', curto: 'Prefeitura', titulo: 'Uma prefeitura de mentira, completa, para mostrar a quem está vendendo',
+    texto: 'Gabinete, Educação e Saúde, com 9 pessoas, 10 unidades, 14 comandos, 6 vistorias e 3 chamados. Nada toca nos clientes reais, e os robôs não trabalham nela.', cria: [],
+    partes: [{ id: 'base', t: 'Prefeitura e secretarias' }, { id: 'pessoas', t: 'Pessoas e unidades' }, { id: 'trabalho', t: 'Comandos e vistorias' }, { id: 'chamados', t: 'Chamados' }] },
+  { id: 'estado', modelo: 'governo', nome: 'Governo de Alagoas Demonstração', curto: 'Governo do Estado', titulo: 'O Governador e a Secretaria de Estado da Saúde, com tudo preenchido',
+    texto: 'Pessoas, unidades e trabalhos são inventados. Os dados públicos são os oficiais de Alagoas. Nada toca nos clientes reais.',
+    cria: ['10 pessoas: Governador, vice, gabinete, secretária e equipe', '23 comandos, tarefas, monitoramentos e obras', '5 metas na Central, com projetos, etapas, riscos e promessas', '5 reuniões, com ata e decisões, e 6 compromissos na agenda',
+      'Lembretes, assuntos, avisos, chat e férias', '12 unidades de saúde, 7 vistorias, 6 chamados e formulários', 'Dados públicos de Alagoas, com alertas e metas'],
+    partes: [{ id: 'base', t: 'Governo e secretaria' }, { id: 'pessoas', t: 'Pessoas e unidades' }, { id: 'trabalho', t: 'Comandos, metas, reuniões e lembretes' }, { id: 'campo', t: 'Vistorias, chamados e formulários' }, { id: 'dados', t: 'Dados públicos de Alagoas' }] },
+]
+export const kitDemo = (id: KitDemo) => KITS_DEMO.find((k) => k.id === id)!
 /** Fala com a função demoCliente (só o dono). Lança erro com a frase para o dono. */
-export async function pedirDemo<T = EstadoDemo>(corpo: { acao: 'estado' | 'apagar' } | { acao: 'criar'; parte: string }): Promise<T> {
+export async function pedirDemo<T = EstadoDemo>(corpo: { kit: KitDemo } & ({ acao: 'estado' | 'apagar' } | { acao: 'criar'; parte: string })): Promise<T> {
   const tk = await auth.currentUser?.getIdToken()
   if (!tk) throw new Error('Entre de novo no Time ADM.')
   const r = await fetch(URL_DEMO, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk }, body: JSON.stringify(corpo) })
@@ -1017,5 +1026,5 @@ export async function pedirDemo<T = EstadoDemo>(corpo: { acao: 'estado' | 'apaga
   return j
 }
 /** Cliente de demonstração no formato que o "Entrar como" espera. */
-export const clienteDemo = (p: PessoaDemo, inst: string): Cliente =>
-  ({ id: p.org, nome: p.org_nome, modelo: 'prefeitura', status: 'ativo', modulos: {}, instituicao: inst, prefeitura: 'Prefeitura Demonstração', criado_em: 0, demo: true })
+export const clienteDemo = (p: PessoaDemo, inst: string, kit: KitDemo): Cliente =>
+  ({ id: p.org, nome: p.org_nome, modelo: kitDemo(kit).modelo, status: 'ativo', modulos: {}, instituicao: inst, prefeitura: kitDemo(kit).nome, criado_em: 0, demo: true })

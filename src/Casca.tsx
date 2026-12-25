@@ -131,7 +131,7 @@ export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, demo, 
       {ap !== 'marca' && <div className="folha-grupo"><p className="folha-cap">Criar</p>
         <LinhaFolha ic="building" t="Novo cliente" d="Prefeitura, governo ou avulso" onClick={novoCliente} />
         <LinhaFolha ic="mailplus" t="Convidar pessoa" d="Link com secretarias e vistorias" onClick={convidar} />
-        {demo && <LinhaFolha ic="app" t="Demonstração para vendas" d="Prefeitura de mentira para mostrar" onClick={demo} />}
+        {demo && <LinhaFolha ic="app" t="Demonstração para vendas" d="Prefeitura ou Governo do Estado" onClick={demo} />}
       </div>}
       <div className="folha-grupo"><p className="folha-cap">Aparência</p><ListaAparencias /></div>
       {minhaFoto && <div className="folha-grupo"><p className="folha-cap">Conta</p><LinhaFolha ic="perfil" t="Minha foto" d="Foto do perfil nos 4 apps" onClick={minhaFoto} /></div>}
@@ -147,7 +147,7 @@ export function FolhaCriar({ fechar, novoCliente, convidar, demo }: { fechar: ()
       <div className="folha-grupo">
         <LinhaFolha ic="building" t="Novo cliente" d="Prefeitura, governo ou avulso" onClick={novoCliente} />
         <LinhaFolha ic="mailplus" t="Convidar pessoa" d="Link com secretarias e vistorias" onClick={convidar} />
-        {demo && <LinhaFolha ic="app" t="Demonstração para vendas" d="Prefeitura de mentira para mostrar" onClick={demo} />}
+        {demo && <LinhaFolha ic="app" t="Demonstração para vendas" d="Prefeitura ou Governo do Estado" onClick={demo} />}
       </div>
     </Folha>
   )
