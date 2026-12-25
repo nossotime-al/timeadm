@@ -55,8 +55,12 @@ html:not([data-layout]) .btn-layout span{position:absolute;width:1px;height:1px;
 .app.cine nav.lateral .lateral-acoes button.quieto{color:#eaf1fc;background:#071530;box-shadow:inset 0 0 0 1.5px #3a62a5}
 .app.cine nav.lateral .lateral-acoes button.quieto:hover{background:#12305f}
 /* telas de notebook: os textos dos atalhos viram ícone (o nome aparece ao passar o mouse e para o leitor de tela) */
-@media (max-width:1779px){.app.cine nav.lateral .lateral-acoes button{width:42px;padding:0}.app.cine nav.lateral .lateral-acoes span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.app.cine nav.lateral .nav-itens button{padding:0 11px}}
+@media (max-width:1899px){.app.cine nav.lateral .lateral-acoes button:not(.btn-demo){width:42px;padding:0}.app.cine nav.lateral .lateral-acoes button:not(.btn-demo) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.app.cine nav.lateral .nav-itens button{padding:0 11px}}
 @media (max-width:1499px){.app.cine nav.lateral{height:116px;padding:62px 28px 0;gap:8px}.app.cine .topo .ir-inicio{top:10px}.app.cine .topo>.ic-topo,.app.cine .topo>.btn-suporte{top:11px}.app.cine nav.lateral .nav-itens{height:54px}}
+/* dono 25/12 ("não aparece no menu"): só o desenho não dizia nada; a Demonstração fica sempre com o nome escrito */
+.app.cine nav.lateral .lateral-acoes .btn-demo{padding:0 13px}
+@media (min-width:1500px) and (max-width:1619px){.app.cine nav.lateral{gap:8px}.app.cine nav.lateral .nav-itens button{padding:0 8px}.app.cine.cine-capa nav.lateral .nav-itens button{padding:0 5px}}
+@media (max-width:1199px){.app.cine nav.lateral .nav-itens button{padding:0 9px}}
 /* Nascente */
 .app.cine-nascente nav.lateral{border-bottom:3px solid #5bb4f5}
 .cine-nascente nav.lateral .nav-itens button:not(:last-child)::after{content:'';position:absolute;right:-3px;bottom:0;width:2px;height:22px;background:#5bb4f5;opacity:.6;transform:skewX(-20deg)}

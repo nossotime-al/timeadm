@@ -13,6 +13,9 @@ export const travas = {
     certo(/await pedirSenha\(`Criar a demonstração[^\n]*\n\s*setFeitas\(0\)/.test(sala) && /await pedirSenha\(`Apagar a demonstração[^\n]*acao: 'apagar'/.test(sala), 'criar ou apagar a demonstração não pede mais a senha de 6 dígitos')
     certo(/if \(atual\.current === kit\) setEst\(e\)/.test(sala), 'a resposta de um modelo pode aparecer no outro')
     certo(/id: 'estado', modelo: 'governo'/.test(lib) && /modelo: kitDemo\(kit\)\.modelo/.test(lib) && /aria-label="O que vai ser criado"/.test(sala), 'sumiu o modelo do Governo do Estado ou a lista do que vai ser criado')
+    // dono 25/12: no notebook a Demonstração era só um desenho sem nome e não dava para achar
+    const cine = c.ler('src/cine/cine.css')
+    certo(/className="quieto btn-demo" title="Demonstração"/.test(app) && /button:not\(\.btn-demo\) span\{position:absolute/.test(cine), 'o botão Demonstração voltou a aparecer sem o nome no menu')
     certo(/const clientes = todos\.filter\(\(c\) => !c\.demo\)/.test(c.ler('src/Inicio4.tsx')), 'a demonstração voltou a entrar nos números do Início')
     // dono 20/12: com internet, a falha do pedido não pode dizer "sem internet"
     const pedir = lib.slice(lib.indexOf('export async function pedirDemo'), lib.indexOf('/** Cliente de demonstração no formato'))

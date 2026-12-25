@@ -800,9 +800,9 @@ export default function App() {
         <JanelaSenha confirmar={confirmarPin} />
       </header>
       <NavLateral ap={ap} cine={cine} itens={NAV} aba={aba} ir={irAba} extra={ap === 'cockpit' && !cine ? arvore : null} acoes={<>
-        <button type="button" className="primario" onClick={criarCliente}><Ic n="plus" t={18} l={2.4} /><span>Novo cliente</span></button>
-        <button type="button" className="quieto" onClick={convidarPessoa}><Ic n="mailplus" t={18} /><span>Convidar pessoa</span></button>
-        {ehDono(usuario) && <button type="button" className="quieto" onClick={abrirDemo}><Ic n="app" t={18} /><span>Demonstração</span></button>}
+        <button type="button" className="primario" title="Novo cliente" onClick={criarCliente}><Ic n="plus" t={18} l={2.4} /><span>Novo cliente</span></button>
+        <button type="button" className="quieto" title="Convidar pessoa" onClick={convidarPessoa}><Ic n="mailplus" t={18} /><span>Convidar pessoa</span></button>
+        {ehDono(usuario) && <button type="button" className="quieto btn-demo" title="Demonstração" onClick={abrirDemo}><Ic n="app" t={18} /><span>Demonstração</span></button>}
       </>} />
       <main className={'conteudo' + (telaGrande ? ' tg-largo' : '') + (cine && aba === 'inicio' ? ' cn-cheio' : '')}>
         {erro && <p className="erro">{erro}</p>}
