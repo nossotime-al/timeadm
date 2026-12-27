@@ -11,7 +11,7 @@ import './custosTimi.css'
  * Conexão: orgaos/{cliente}/config/ia_modelo/timi. Sem valor = Muse ligado; 'gemini' = desligado (o Timi continua, montado pelo Gemini).
  */
 type Soma = { reais?: number; chamadas?: number }
-export type GastoTimi = Soma & { dias?: Record<string, Soma>; pessoas?: Record<string, Soma & { org?: string }>; orgs?: Record<string, Soma> }
+export type GastoTimi = Soma & { /** igual à conta da Meta */ dolares?: number; dias?: Record<string, Soma>; pessoas?: Record<string, Soma & { org?: string }>; orgs?: Record<string, Soma> }
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const pedidos = (n: number) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'pedido' : 'pedidos'}`
 export const mesDoTimi = (atras: number, agora = Date.now()) => {
@@ -23,9 +23,9 @@ const nomeMes = (m: string) => new Date(m + '-15T12:00:00Z').toLocaleDateString(
 /** Junta o gasto de todas as instituições: total, um valor por dia do mês, por cliente e por pessoa. */
 export function juntarTimi(l: GastoTimi[], mes: string) {
   const [a, m] = mes.split('-').map(Number), dias = Array.from({ length: new Date(Date.UTC(a, m, 0)).getUTCDate() }, () => ({ reais: 0, chamadas: 0 }))
-  const orgs: Record<string, Required<Soma>> = {}, pessoas: Record<string, Required<Soma> & { org: string }> = {}, total = { reais: 0, chamadas: 0 }
+  const orgs: Record<string, Required<Soma>> = {}, pessoas: Record<string, Required<Soma> & { org: string }> = {}, total = { reais: 0, chamadas: 0, dolares: 0 }
   for (const g of l) {
-    total.reais += g.reais ?? 0; total.chamadas += g.chamadas ?? 0
+    total.reais += g.reais ?? 0; total.chamadas += g.chamadas ?? 0; total.dolares += g.dolares ?? 0
     for (const [d, x] of Object.entries(g.dias ?? {})) { const q = dias[Number(d.slice(1)) - 1]; if (q) { q.reais += x.reais ?? 0; q.chamadas += x.chamadas ?? 0 } }
     for (const [o, x] of Object.entries(g.orgs ?? {})) { const q = orgs[o] ??= { reais: 0, chamadas: 0 }; q.reais += x.reais ?? 0; q.chamadas += x.chamadas ?? 0 }
     for (const [u, x] of Object.entries(g.pessoas ?? {})) { const q = pessoas[u] ??= { reais: 0, chamadas: 0, org: x.org ?? '' }; q.reais += x.reais ?? 0; q.chamadas += x.chamadas ?? 0 }
@@ -68,17 +68,18 @@ export function CustosTimi({ clientes }: { clientes: Cliente[] }) {
       <div className="ct-cab"><h3>Timi</h3>
         <div className="ct-troca" role="group" aria-label="Mês">{[0, 1].map((k) => <button key={k} type="button" aria-pressed={atras === k} onClick={() => setAtras(k)}>{nomeMes(mesDoTimi(k))}</button>)}</div></div>
       <p className="ct-total"><b>{reais(j.total.reais)}</b><span>{pedidos(j.total.chamadas)}{j.total.chamadas > 0 && ` · ${reais(j.total.reais / j.total.chamadas)} cada`}</span></p>
+      <p className="ct-meta"><span>Na conta da Meta</span><b>US$ {j.total.dolares.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></p>
       <div className="ct-dias" role="img" aria-label={`Gasto por dia em ${nomeMes(mes)}`}>{j.dias.map((d, k) => <i key={k} title={`Dia ${k + 1}: ${reais(d.reais)}, ${pedidos(d.chamadas)}`}><u style={{ height: `${d.reais ? Math.max(4, (d.reais / maior) * 100) : 0}%` }} /></i>)}</div>
       <p className="ct-eixo"><span>dia 1</span><span>dia {j.dias.length}</span></p>
       <div className="ct-troca" role="group" aria-label="Ver por"><button type="button" aria-pressed={ver === 'clientes'} onClick={() => { setVer('clientes'); setTodos(false) }}>Por cliente</button><button type="button" aria-pressed={ver === 'pessoas'} onClick={() => { setVer('pessoas'); setTodos(false) }}>Por pessoa</button></div>
       <ul className="ct-lista">
-        {ver === 'clientes' ? porCliente.slice(0, corta).map((c) => <li key={c.id}><span><b>{c.nome}</b><small>{pedidos(j.orgs[c.id]?.chamadas ?? 0)}</small></span><strong>{reais(j.orgs[c.id]?.reais ?? 0)}</strong>
+        {ver === 'clientes' ? porCliente.slice(0, corta).map((c) => <li key={c.id}><span><b>{c.nome}</b><small>{c.prefeitura && c.prefeitura !== c.nome && `${c.prefeitura} · `}{pedidos(j.orgs[c.id]?.chamadas ?? 0)}</small></span><strong>{reais(j.orgs[c.id]?.reais ?? 0)}</strong>
           <button type="button" role="switch" className="ct-chave" aria-checked={conexao[c.id] !== 'gemini'} aria-label={`Muse da Meta em ${c.nome}`} onClick={() => ligar(c)}><i /></button></li>)
           : j.pessoas.slice(0, corta).map((p) => <li key={p.uid}><span><b>{nomes[p.uid] ?? '…'}</b><small>{clientes.find((c) => c.id === p.org)?.nome ?? 'Sem cliente'} · {pedidos(p.chamadas)}</small></span><strong>{reais(p.reais)}</strong></li>)}
         {ver === 'pessoas' && !j.pessoas.length && <li><span><small>Ninguém usou o Timi neste mês.</small></span></li>}
       </ul>
       {!todos && lista > 5 && <button type="button" className="ct-mais" onClick={() => setTodos(true)}>Ver todos ({lista})</button>}
-      <p className="dica">{ver === 'clientes' ? 'A chave liga ou desliga o Muse da Meta em cada cliente. Desligado, o Timi continua pelo Gemini. ' : ''}O valor é estimado pelo preço da Meta, com o dólar a R$ 6. Conta desde 27/12.{msg ? ' ' + msg : ''}</p>
+      <p className="dica">{ver === 'clientes' ? 'A chave liga ou desliga o Muse da Meta em cada cliente. Desligado, o Timi continua pelo Gemini. ' : ''}Preço da Meta, no dólar do dia do Banco Central com o IOF de 3,5%. Conta desde 27/12. Testes e outros usos da mesma chave só aparecem na Meta.{msg ? ' ' + msg : ''}</p>
     </section>
   )
 }
