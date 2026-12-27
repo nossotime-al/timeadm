@@ -6,7 +6,7 @@ import {
   DONO, auth, ehDono, SITE_OPERACAO, SITE_NOSSOTIME, instituicaoDe, apagarConvite, atividadeNT, auditoriaNT, carregarConvites, carregarRegistro, carregarUsuarios, chamadosDoCliente, espacoUsado, estaOnline,
   apagarMembroNT, apagarPessoaOp, liberarEmailSeSemAcesso, membrosNT, promoverPessoa, darAcessoNT, editarDadosPessoa, moverPessoa, mesmaInstituicao, trocarEmailLogin, darAcessoOp, setoresNT, TIPOS_GABINETE, editarMembroNT, editarPessoaOp, inspecoesDoCliente, lixeiraDoCliente, normal, pendenciasDoCliente, percentualNT, unidadesDoCliente, marcaDe, mudarAtivo, presencaDoCliente, redefinirSenha, registrarAcesso, revogarConvite, rotuloModulos, situacaoConvite, tamanho, traduzirErro,
   type Acesso, type AgendaNT, type ModulosEquipe, type ChamadoOp, type ItemNT, type ReuniaoNT, type UnidadeOp, type Cliente, type Convite, type InspecaoOp, type ItemLixeira, type MembroNT, type Presenca, type Usuario,
-  chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela, marcarAntessala, chefeDe,
+  chefesDaInstituicao, salvarTelasLiberadas, telasLiberadas, type ChefeTela, marcarAntessala, chefeDe, CHEFES_NT, ciclosDaPasta, guardarCiclo, type Ciclo,
 } from './lib'
 import './torre.css'
 import { Seletor, lembrarRecente } from './Seletor'
@@ -403,6 +403,27 @@ function CuidaAntessala({ cli, p, ocupado, fazer }: { cli: Cliente; p: Pessoa; o
   )
 }
 
+const campoDia = (t?: number) => { if (!t) return ''; const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+/** Dono 27/12: de quando a quando a pessoa chefiou a pasta. O Histórico da Central abre no período dela. */
+function PeriodoNoCargo({ cli, p, ocupado, fazer }: { cli: Cliente; p: Pessoa; ocupado: boolean; fazer: (f: () => Promise<void>, aviso: string) => Promise<void> }) {
+  const [ciclo, setCiclo] = useState<Ciclo | null | undefined>(undefined), [ini, setIni] = useState(''), [fim, setFim] = useState('')
+  useEffect(() => {
+    void ciclosDaPasta(cli).then((l) => { const c = l.filter((x) => x.uid === p.uid).at(-1) ?? null; setCiclo(c); setIni(campoDia(c?.inicio)); setFim(campoDia(c?.fim)) }).catch(() => setCiclo(null))
+  }, [cli, p.uid])
+  if (ciclo === undefined || (!ciclo && !CHEFES_NT.includes(p.nt?.tipo ?? ''))) return null
+  const mudou = ini !== campoDia(ciclo?.inicio) || fim !== campoDia(ciclo?.fim)
+  const guardar = () => guardarCiclo(cli, { uid: p.uid, nome: p.nome, tipo: ciclo?.tipo ?? p.nt?.tipo }, ini ? new Date(ini + 'T00:00:00').getTime() : 0, fim ? new Date(fim + 'T23:59:59').getTime() : null, ciclo?.id)
+  return (
+    <>
+      <p className="rot">Período no cargo</p>
+      <p className="dica">O histórico das metas desta pessoa abre neste período. Deixe o fim vazio enquanto estiver no cargo.</p>
+      <label className="rot">Começou em<input type="date" value={ini} onChange={(e) => setIni(e.target.value)} /></label>
+      <label className="rot">Terminou em<input type="date" value={fim} min={ini} onChange={(e) => setFim(e.target.value)} /></label>
+      {mudou && <button className="primario" disabled={ocupado || !ini} onClick={() => void fazer(guardar, `Período de ${p.nome} guardado.`)}>Salvar período</button>}
+    </>
+  )
+}
+
 /** Dono 08/12: nome, e-mail, secretaria e setor da pessoa (pede a senha de 6 dígitos ao salvar). */
 function DadosPessoa({ cli, p, clientes, ocupado, fazer, avisar }: { cli: Cliente; p: Pessoa; clientes: Cliente[]; ocupado: boolean; fazer: (f: () => Promise<void>, aviso: string) => Promise<void>; avisar: (t: string) => void }) {
   const [nome, setNome] = useState(p.nome)
@@ -640,6 +661,7 @@ function EditarPessoa({ cli, p, clientes, modoInicial, pronto }: { cli: Cliente;
               <button className="primario" disabled={ocupado} onClick={salvarNt}>{p.nt ? 'Salvar no Nosso Time' : 'Dar acesso ao Nosso Time'}</button>
             </>
           )}
+          {p.nt && <PeriodoNoCargo cli={cli} p={p} ocupado={ocupado} fazer={fazer} />}
           {p.nt && <CuidaAntessala cli={cli} p={p} ocupado={ocupado} fazer={fazer} />}
           {p.nt && <VerTelaChefe cli={cli} p={p} ocupado={ocupado} fazer={fazer} />}
         </div>
