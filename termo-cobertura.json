@@ -1,0 +1,111 @@
+{
+  "app": "timeadm",
+  "termo_versao": "1.0",
+  "termo_hash": "1139d6ad60f344713555e6a610192e1e5882752affc72d42323eefdf6e7ce590",
+  "pastas": [
+    "src",
+    "public",
+    "index.html",
+    "robo",
+    "travas"
+  ],
+  "ignorar_hosts": "^(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0|schemas\\.openxmlformats\\.org|(?:www\\.)?w3\\.org|purl\\.org|exemplo.*|example\\.com|.*\\.example|ns\\.adobe\\.com|schemas\\.microsoft\\.com|mal\\.com|site\\.qualquer|x\\.com)$",
+  "permissoes": [
+    "area_transferencia",
+    "microfone",
+    "vibracao",
+    "tela_acesa",
+    "camera",
+    "tela"
+  ],
+  "servicos": {
+    "googleapis.com": {
+      "nome": "Google",
+      "secao": "terceiros"
+    },
+    "wa.me": {
+      "nome": "Meta",
+      "secao": "terceiros"
+    },
+    "cloudfunctions.net": {
+      "nome": "Google",
+      "secao": "terceiros"
+    },
+    "orgao.gov.br": "fonte_publica",
+    "timeadm.site": "proprio",
+    "github.io": {
+      "nome": "GitHub",
+      "secao": "terceiros"
+    },
+    "google.com": {
+      "nome": "Google",
+      "secao": "terceiros"
+    },
+    "timeemcampo.site": "proprio",
+    "nossotime.site": "proprio",
+    "supabase.co": {
+      "nome": "Supabase",
+      "secao": "terceiros"
+    }
+  },
+  "pacotes": {
+    "arquivos": [
+      "package.json"
+    ],
+    "lista": {
+      "firebase": "googleapis.com",
+      "pdf-lib": "interno",
+      "pdfjs-dist": "interno",
+      "react": "interno",
+      "react-dom": "interno",
+      "rrweb": "interno"
+    }
+  },
+  "arquivos": {
+    "telas": {
+      "padrao": "^src/(?:novo/)?[^/]+\\.tsx$",
+      "lista": {
+        "src/Acessos.tsx": "revisado",
+        "src/Aparencia.tsx": "revisado",
+        "src/App.tsx": "revisado",
+        "src/AreaSecretaria.tsx": "revisado",
+        "src/Assistente.tsx": "revisado",
+        "src/Atualizar.tsx": "revisado",
+        "src/AvisoDono.tsx": "revisado",
+        "src/Avisos.tsx": "revisado",
+        "src/AvisosRobos.tsx": "revisado",
+        "src/BotaoLayout.tsx": "revisado",
+        "src/Casca.tsx": "revisado",
+        "src/Conexoes.tsx": "revisado",
+        "src/CustosTimi.tsx": "revisado",
+        "src/DuasEtapas.tsx": "revisado",
+        "src/EntrarComo.tsx": "revisado",
+        "src/EquipeAdm.tsx": "revisado",
+        "src/Formularios.tsx": "revisado",
+        "src/GastoChamadas.tsx": "revisado",
+        "src/IaDosApps.tsx": "revisado",
+        "src/Inicio4.tsx": "revisado",
+        "src/LeitorDocumento.tsx": "revisado",
+        "src/LimiteIa.tsx": "revisado",
+        "src/LugarIbge.tsx": "revisado",
+        "src/NovoCliente.tsx": "revisado",
+        "src/PedirSenha.tsx": "revisado",
+        "src/Protecao.tsx": "revisado",
+        "src/Relatorios.tsx": "revisado",
+        "src/RoboArquivos.tsx": "revisado",
+        "src/SalaDemo.tsx": "revisado",
+        "src/Seletor.tsx": "revisado",
+        "src/SetoresCliente.tsx": "revisado",
+        "src/Suporte.tsx": "revisado",
+        "src/TelaGrande.tsx": "revisado",
+        "src/TelasPadrao.tsx": "revisado",
+        "src/Torre.tsx": "revisado",
+        "src/UnidadesCnes.tsx": "revisado",
+        "src/fotoPerfil.tsx": "revisado",
+        "src/icones.tsx": "revisado",
+        "src/main.tsx": "revisado"
+      }
+    }
+  },
+  "original": "https://raw.githubusercontent.com/nossotime-al/nossotime/main"
+}

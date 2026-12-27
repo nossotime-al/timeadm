@@ -135,6 +135,7 @@ export function FolhaMais({ ap, itens, ir, fechar, novoCliente, convidar, demo, 
       </div>}
       <div className="folha-grupo"><p className="folha-cap">Aparência</p><ListaAparencias /></div>
       {minhaFoto && <div className="folha-grupo"><p className="folha-cap">Conta</p><LinhaFolha ic="perfil" t="Minha foto" d="Foto do perfil nos 4 apps" onClick={minhaFoto} /></div>}
+      <div className="folha-grupo"><LinhaFolha ic="shield" t="Termo de uso e privacidade" d="Regras, dados guardados e permissões" onClick={() => { fechar(); location.hash = '#termo' }} /></div>
       <div className="folha-grupo"><LinhaFolha ic="sair" t="Sair" onClick={sair} perigo /></div>
     </Folha>
   )
