@@ -49,6 +49,7 @@ import { LeitorDocumento } from './LeitorDocumento'
 import { IaDosApps } from './IaDosApps'
 import { RoboArquivos } from './RoboArquivos'
 import { SalaDemo } from './SalaDemo'
+import { useAceiteDoTermo } from './termo/ligar'
 const temPin = () => temPinDb(db, auth.currentUser?.uid ?? '')
 const criarPin = (pin: string) => criarPinDb(db, auth.currentUser?.uid ?? '', pin)
 const confirmarPin = (pin: string) => confirmarPinDb(db, auth.currentUser?.uid ?? '', pin)
@@ -725,9 +726,12 @@ export default function App() {
     return () => { vivo = false }
   }, [usuario, acesso])
 
+  // dono 27/12: o painel só abre depois de aceitar a versão atual do termo de uso (src/termo)
+  const aceitouTermo = useAceiteDoTermo(usuario && acesso ? usuario.uid : undefined)
   if (usuario === undefined || (usuario && acesso === undefined)) return <main className="entrada"><p className="dica">Carregando…</p></main>
   if (conviteAdm && !acesso) return <EntrarConviteAdm token={conviteAdm} logado={Boolean(usuario)} pronto={() => { setConviteAdm(''); conferir(auth.currentUser) }} />
   if (!acesso) return <Entrar usuario={usuario} />
+  if (!aceitouTermo) return <main className="entrada"><p className="dica">Carregando…</p></main>
 
   const implantando = clientes?.filter((c) => c.status === 'implantando').length ?? 0
   // "Seu dia em números": o que aparece ao tocar em 🔄
@@ -792,6 +796,7 @@ export default function App() {
           <span className="minha-foto-av"><FotoOu uid={auth.currentUser?.uid}><Ic n="perfil" t={19} /></FotoOu></span>
         </button>
         <BotaoSuporte />
+        <a className="quieto ic-topo" href="#termo" title="Termo de uso e privacidade" aria-label="Termo de uso e privacidade"><Ic n="shield" t={19} /></a>
         <BotaoLayout />
         {!cine && <BotaoAparencia />}
         <BotaoAtualizar className="quieto ic-topo" />
