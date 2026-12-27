@@ -1,6 +1,6 @@
 import { initializeApp } from 'firebase/app'
 import { EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, type MultiFactorResolver, type User } from 'firebase/auth'
-import { get, getDatabase, ref, remove, set, update } from 'firebase/database'
+import { get, getDatabase, push, ref, remove, set, update } from 'firebase/database'
 import { getDownloadURL, getMetadata, getStorage, listAll, ref as sref, uploadBytes, type StorageReference } from 'firebase/storage'
 import cfg from './firebase.config.json'
 import { comTrava } from './trava'
@@ -705,6 +705,29 @@ export async function aplicarGovernanca(c: Cliente, ligar: boolean, todos: Clien
     ...await marcas(c.id, ligar),
   })
 }
+/*
+ * Período de cada chefe na pasta (dono 27/12: "ele vai ter o histórico do seu ciclo, do período que ele ficou"). O Nosso Time lê em
+ * orgaos/{org}/ciclos para abrir o Histórico no período certo. Só o Time ADM grava (regra do banco).
+ */
+export type Ciclo = { id: string; uid?: string; nome: string; tipo?: string; inicio: number; fim?: number }
+export const CHEFES_NT = ['prefeito', 'vice_prefeito', 'secretario']
+const noCiclos = (c: Cliente) => `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/ciclos`
+export async function ciclosDaPasta(c: Cliente): Promise<Ciclo[]> {
+  const v = ((await get(ref(db, noCiclos(c)))).val() ?? {}) as Record<string, Omit<Ciclo, 'id'>>
+  return Object.entries(v).filter(([, x]) => x && typeof x.inicio === 'number').map(([id, x]) => ({ ...x, id })).sort((a, b) => a.inicio - b.inicio)
+}
+export async function guardarCiclo(c: Cliente, p: { uid: string; nome: string; tipo?: string }, inicio: number, fim: number | null, id?: string) {
+  if (!(inicio > 0)) throw new Error('Diga quando a pessoa começou no cargo.')
+  if (fim != null && fim < inicio) throw new Error('O fim precisa ser depois do começo.')
+  await set(ref(db, `${noCiclos(c)}/${id ?? push(ref(db, noCiclos(c))).key}`), limpo({ uid: p.uid, nome: p.nome.slice(0, 120), tipo: p.tipo, inicio, fim: fim ?? undefined }))
+}
+/** Na promoção: fecha o período de quem saiu e abre o de quem entrou. */
+async function virarCiclo(de: Cliente, para: Cliente, quem: { uid: string; nome: string; tipo: string }, saiu?: string) {
+  const agora = Date.now(), fechar = async (c: Cliente, uid: string) => { for (const x of await ciclosDaPasta(c)) if (x.uid === uid && !x.fim) await update(ref(db, `${noCiclos(c)}/${x.id}`), { fim: Math.max(x.inicio, agora) }) }
+  await fechar(de, quem.uid)
+  if (saiu && saiu !== quem.uid) await fechar(para, saiu)
+  if (CHEFES_NT.includes(quem.tipo)) await guardarCiclo(para, quem, agora, null)
+}
 export async function editarMembroNT(c: Cliente, uid: string, campos: { tipo?: string; adm?: boolean | null; ativo?: boolean }) {
   const b = `instituicoes/${instituicaoDe(c)}/orgaos/${c.id}/membros/${uid}`
   const m: Record<string, unknown> = { ...marcaGabinete(c, uid, campos.tipo, campos.ativo) }
@@ -903,6 +926,8 @@ export async function promoverPessoa(de: Cliente, para: Cliente, uid: string, ti
     }
   }
   await update(ref(db), m)
+  // o período no cargo é gravado à parte: se falhar, a promoção já valeu e o período se corrige em Editar pessoa
+  await virarCiclo(de, para, { uid, nome: (mNt.val() as { nome?: string }).nome ?? '', tipo }, substituido?.uid).catch(() => undefined)
 }
 
 /* B2-18 (dono, 06/12): quem cuida da antessala do Prefeito/Governador. Marca no perfil (membros/{uid}/antessala) e
