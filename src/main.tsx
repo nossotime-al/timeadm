@@ -4,12 +4,15 @@ import App from './App'
 import './estilo.css'
 import { auth, db } from './lib'
 import { ligarSentinela } from './sentinela'
+import { ligarAnexoSeguro } from './anexoSeguro'
 import { Protecao } from './Protecao'
 import { sairPorInatividade } from './inatividade'
 import { aplicarTema } from './Aparencia'
 import { corrigirTecladoIos } from './tecladoIos'
 import { ligarTermo } from './termo/ligar'
 
+// dono 27/12: anexo só abre para quem pode ver (o servidor confere o crachá antes de entregar)
+ligarAnexoSeguro(async () => { await auth.authStateReady(); return auth.currentUser ? auth.currentUser.getIdToken() : null })
 ligarSentinela({ app: 'ADM', db, auth })
 // dono 27/12: antes de o aparelho pedir microfone, câmera ou a tela, o app explica para que serve
 ligarTermo()
