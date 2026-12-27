@@ -25,3 +25,7 @@
 .ct .ct-mais { justify-self:start; min-height:40px; margin:0; background:transparent; border:0; box-shadow:none; color:inherit; text-decoration:underline; font-weight:600; padding:0 }
 @media (prefers-reduced-motion:reduce) { .ct .ct-chave i { transition:none } }
 .ct-meta { display:flex; align-items:baseline; justify-content:space-between; gap:1rem; margin:0; padding:.7rem 0; border:solid var(--linha); border-width:1px 0 } .ct-meta span { color:var(--suave) } .ct-meta b { font-size:1.15rem; font-variant-numeric:tabular-nums }
+/* botão geral do Timi */
+.ct-geral { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.9rem 1rem; border-radius:14px; background:color-mix(in srgb, var(--verde, #1a7f4b) 12%, transparent) }
+.ct-geral.desligado { background:color-mix(in srgb, var(--suave) 14%, transparent) } .ct-geral span { display:grid; gap:.15rem } .ct-geral h3 { margin:0; font-size:1.25rem } .ct-geral small { color:var(--suave); font-size:.88rem }
+.ct .ct-geral .ct-chave { width:68px; min-width:68px; height:40px; min-height:40px; border-radius:20px } .ct .ct-geral .ct-chave i { width:34px; height:34px } .ct .ct-geral .ct-chave[aria-checked=true] i { transform:translateX(28px) }

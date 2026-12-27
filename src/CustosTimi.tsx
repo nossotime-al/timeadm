@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { get, onValue, ref, set } from 'firebase/database'
+import { get, onValue, ref, update } from 'firebase/database'
 import { db, instituicaoDe, traduzirErro, type Cliente } from './lib'
 import { cancelou, pedirSenha } from './PedirSenha'
 import './custosTimi.css'
@@ -8,7 +8,9 @@ import './custosTimi.css'
  * Custos do Timi (dono 26/12: "Crie no Time ADM um monitoramento dos custos do Timi" e "a conexão do Nosso Time ao Muse da Meta").
  * O servidor (functions/ia.js do nossotime, somaTimi) soma cada pedido em
  * instituicoes_extensoes/{inst}/consumo_ia/meses/{AAAA-MM}/timi = { reais, chamadas, dias/d01.., pessoas/{uid}, orgs/{org} }.
- * Conexão: orgaos/{cliente}/config/ia_modelo/timi. Sem valor = Muse ligado; 'gemini' = desligado (o Timi continua, montado pelo Gemini).
+ * Conexão: orgaos/{cliente}/config/ia_modelo/timi. Só 'meta' liga a IA da Meta; qualquer outro valor, ou nenhum, é desligada
+ * (dono 27/12 0h54: "deixar ela configurada, mas desligada. Só volta com o meu comando"). Desligada, o Timi continua, pelo agente de regras.
+ * Botão geral (dono 27/12 0h30): liga ou desliga em todos os clientes de uma vez.
  */
 type Soma = { reais?: number; chamadas?: number }
 export type GastoTimi = Soma & { /** igual à conta da Meta */ dolares?: number; dias?: Record<string, Soma>; pessoas?: Record<string, Soma & { org?: string }>; orgs?: Record<string, Soma> }
@@ -44,7 +46,7 @@ export function CustosTimi({ clientes }: { clientes: Cliente[] }) {
     return () => l.forEach((parar) => parar())
   }, [insts, mes])
   useEffect(() => {
-    const l = ids.split(',').filter(Boolean).map((c) => onValue(ref(db, `orgaos/${c}/config/ia_modelo/timi`), (s) => setConexao((x) => ({ ...x, [c]: String(s.val() ?? 'muse') })), () => undefined))
+    const l = ids.split(',').filter(Boolean).map((c) => onValue(ref(db, `orgaos/${c}/config/ia_modelo/timi`), (s) => setConexao((x) => ({ ...x, [c]: String(s.val() ?? '') })), () => undefined))
     return () => l.forEach((parar) => parar())
   }, [ids])
   const j = useMemo(() => juntarTimi(Object.values(gastos), mes), [gastos, mes])
@@ -55,17 +57,20 @@ export function CustosTimi({ clientes }: { clientes: Cliente[] }) {
       if (c) void get(ref(db, `instituicoes/${instituicaoDe(c)}/orgaos/${org}/membros/${uid}/nome`)).then((s) => setNomes((n) => ({ ...n, [uid]: String(s.val() ?? 'Pessoa que saiu') })), () => undefined)
     }
   }, [faltam])
-  const ligar = (c: Cliente) => {
-    const liga = conexao[c.id] === 'gemini'; setMsg('')
-    void pedirSenha(`${liga ? 'Ligar' : 'Desligar'} o Muse da Meta em ${c.nome}.`)
-      .then(() => set(ref(db, `orgaos/${c.id}/config/ia_modelo/timi`), liga ? 'muse' : 'gemini'))
-      .then(() => setMsg(liga ? `Muse ligado em ${c.nome}.` : `Muse desligado em ${c.nome}. O Timi continua, pelo Gemini.`), (e) => { if (!cancelou(e)) setMsg('Não deu para salvar. Tente de novo.') })
+  const usam = comNt.filter((c) => conexao[c.id] === 'meta'), ligada = usam.length > 0
+  const mudar = (l: Cliente[], liga: boolean, onde: string) => {
+    setMsg('')
+    void pedirSenha(`${liga ? 'Ligar' : 'Desligar'} a IA da Meta em ${onde}.`)
+      .then(() => update(ref(db), Object.fromEntries(l.map((c) => [`orgaos/${c.id}/config/ia_modelo/timi`, liga ? 'meta' : 'desligada']))))
+      .then(() => setMsg(`IA da Meta ${liga ? 'ligada' : 'desligada'} em ${onde}.`), (e) => { if (!cancelou(e)) setMsg('Não deu para salvar. Tente de novo.') })
   }
   const maior = Math.max(...j.dias.map((d) => d.reais), 0.0001), porCliente = [...comNt].sort((a, b) => (j.orgs[b.id]?.reais ?? 0) - (j.orgs[a.id]?.reais ?? 0))
   const lista = ver === 'clientes' ? porCliente.length : j.pessoas.length, corta = todos ? undefined : 5
   return (
     <section className="ct" aria-label="Custos do Timi">
-      <div className="ct-cab"><h3>Timi</h3>
+      <div className={'ct-geral' + (ligada ? '' : ' desligado')}><span><h3>IA da Meta {ligada ? 'ligada' : 'desligada'}</h3><small>{!ligada ? 'O Timi continua funcionando' : usam.length === comNt.length ? 'Em todos os clientes' : `Em ${usam.length} de ${comNt.length} clientes`}</small></span>
+        <button type="button" role="switch" className="ct-chave" aria-checked={ligada} aria-label="IA da Meta em todos os clientes" onClick={() => mudar(comNt, !ligada, 'todos os clientes')}><i /></button></div>
+      <div className="ct-cab"><h3>Gastos do Timi</h3>
         <div className="ct-troca" role="group" aria-label="Mês">{[0, 1].map((k) => <button key={k} type="button" aria-pressed={atras === k} onClick={() => setAtras(k)}>{nomeMes(mesDoTimi(k))}</button>)}</div></div>
       <p className="ct-total"><b>{reais(j.total.reais)}</b><span>{pedidos(j.total.chamadas)}{j.total.chamadas > 0 && ` · ${reais(j.total.reais / j.total.chamadas)} cada`}</span></p>
       <p className="ct-meta"><span>Na conta da Meta</span><b>US$ {j.total.dolares.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></p>
@@ -74,12 +79,13 @@ export function CustosTimi({ clientes }: { clientes: Cliente[] }) {
       <div className="ct-troca" role="group" aria-label="Ver por"><button type="button" aria-pressed={ver === 'clientes'} onClick={() => { setVer('clientes'); setTodos(false) }}>Por cliente</button><button type="button" aria-pressed={ver === 'pessoas'} onClick={() => { setVer('pessoas'); setTodos(false) }}>Por pessoa</button></div>
       <ul className="ct-lista">
         {ver === 'clientes' ? porCliente.slice(0, corta).map((c) => <li key={c.id}><span><b>{c.nome}</b><small>{c.prefeitura && c.prefeitura !== c.nome && `${c.prefeitura} · `}{pedidos(j.orgs[c.id]?.chamadas ?? 0)}</small></span><strong>{reais(j.orgs[c.id]?.reais ?? 0)}</strong>
-          <button type="button" role="switch" className="ct-chave" aria-checked={conexao[c.id] !== 'gemini'} aria-label={`Muse da Meta em ${c.nome}`} onClick={() => ligar(c)}><i /></button></li>)
+          <button type="button" role="switch" className="ct-chave" aria-checked={conexao[c.id] === 'meta'} aria-label={`IA da Meta em ${c.nome}`} onClick={() => mudar([c], conexao[c.id] !== 'meta', c.nome)}><i /></button></li>)
           : j.pessoas.slice(0, corta).map((p) => <li key={p.uid}><span><b>{nomes[p.uid] ?? '…'}</b><small>{clientes.find((c) => c.id === p.org)?.nome ?? 'Sem cliente'} · {pedidos(p.chamadas)}</small></span><strong>{reais(p.reais)}</strong></li>)}
         {ver === 'pessoas' && !j.pessoas.length && <li><span><small>Ninguém usou o Timi neste mês.</small></span></li>}
       </ul>
       {!todos && lista > 5 && <button type="button" className="ct-mais" onClick={() => setTodos(true)}>Ver todos ({lista})</button>}
-      <p className="dica">{ver === 'clientes' ? 'A chave liga ou desliga o Muse da Meta em cada cliente. Desligado, o Timi continua pelo Gemini. ' : ''}Preço da Meta, no dólar do dia do Banco Central com o IOF de 3,5%. Conta desde 27/12. Testes e outros usos da mesma chave só aparecem na Meta.{msg ? ' ' + msg : ''}</p>
+      <p className="dica">{ver === 'clientes' ? 'A chave liga ou desliga a IA da Meta em cada cliente. ' : ''}Preço da Meta, no dólar do dia do Banco Central com o IOF de 3,5%. Conta desde 27/12. Testes e outros usos da mesma chave só aparecem na Meta.</p>
+      {msg && <p className="dica" role="status">{msg}</p>}
     </section>
   )
 }
