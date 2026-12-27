@@ -16,7 +16,8 @@
     "vibracao",
     "tela_acesa",
     "camera",
-    "tela"
+    "tela",
+    "instalar"
   ],
   "servicos": {
     "googleapis.com": {
