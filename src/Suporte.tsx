@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { onValue, push, ref, set, update } from 'firebase/database'
 import { getDownloadURL, ref as sref } from 'firebase/storage'
-import { auth, db, storage } from './lib'
+import { db, storage } from './lib'
 import { Ic } from './icones'
 
 type Chamado = {

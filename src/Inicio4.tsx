@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Aparencia } from './Aparencia'
 import { Ic as Icone } from './icones'
-import { get, onValue, ref } from 'firebase/database'
+import { get, ref } from 'firebase/database'
 import { useResumos } from './TelaGrande'
 import { db, instituicaoDe, type Cliente } from './lib'
 import './inicio4.css'
