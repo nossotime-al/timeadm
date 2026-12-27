@@ -16,6 +16,11 @@ ligarTermo()
 aplicarTema()
 corrigirTecladoIos()
 
+// dono 27/12 ("Instalar app no Android não está funcionando"): o Time ADM instala no Android, no computador e no iPhone.
+// Chrome, Firefox e Edge do iPhone (aba) ficam sem microfone em página com service worker: lá ele não entra.
+// Trava: travas/instalar-android.trava.mjs
+if ('serviceWorker' in navigator && !/(iPhone|iPad|iPod).*(CriOS|FxiOS|EdgiOS)/.test(navigator.userAgent)) navigator.serviceWorker.register('./sw.js').catch(() => {})
+
 // Time ADM é o painel mestre: sai sozinho depois de 2 horas parado, em qualquer aparelho
 sairPorInatividade(auth, 2, true)
 
