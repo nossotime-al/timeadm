@@ -39,8 +39,8 @@ jobs:
         run: node scripts/trava-termo.mjs
       - name: Trava da "Entrar como" (dono 13/12)
         run: node scripts/trava-espelho.mjs
-      # trava (dono 13/12): regras de segurança da chamada de voz e vídeo; se uma voltar atrás, não publica
-      - run: node src/chamada/trava.mjs
+      # trava (dono 27/12): a ligação de voz e vídeo saiu dos apps; se voltar, não publica
+      - run: node scripts/trava-sem-ligacao.mjs
       - uses: actions/configure-pages@v5
         with: { enablement: true }
       - uses: actions/upload-pages-artifact@v3
