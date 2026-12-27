@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { get, ref, update } from 'firebase/database'
 import { db, instituicaoDe, traduzirErro, type Cliente } from './lib'
 import { cancelou, pedirSenha } from './PedirSenha'
+import { CustosTimi } from './CustosTimi'
 import { GastoChamadas, ResumoChamadas } from './GastoChamadas'
 
 /*
@@ -76,6 +77,7 @@ export function IaDosApps({ clientes }: { clientes: Cliente[] }) {
   return (
     <section className="ia-apps">
       <div className="ar-cab"><span className="ar-cab-ic" aria-hidden="true"><Ic n="chip" t={20} /></span><div className="ar-cab-txt"><p className="ar-cap">Só você vê esta tela</p><h2>IA e gastos</h2></div></div>
+      <CustosTimi clientes={clientes} />
       <p className="dica">Escolha, cliente por cliente, qual IA cada parte usa. O Claude custa mais que o Gemini. O áudio vira texto sempre pelo Gemini. O limite de gasto de cada prefeitura soma as duas IAs.</p>
       <div className="ia-resumo">
         <span><small>Gemini no mês</small><b>{reais(totalIa('gemini'))}</b></span>
