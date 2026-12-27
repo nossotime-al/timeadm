@@ -1,0 +1,15 @@
+/* Dono 26/12 23h27: "Crie no Time ADM um monitoramento dos custos do Timi", e 23h28 a conexão com o Muse da Meta. Só o dono vê. */
+const certo = (ok, msg) => { if (!ok) throw new Error(msg) }
+export const travas = {
+  'Custos do Timi: soma certa por dia, por cliente e por pessoa': async (c) => {
+    const { juntarTimi, mesDoTimi } = await c.carregar('/src/CustosTimi.tsx')
+    const j = juntarTimi([{ reais: 3, chamadas: 3, dias: { d01: { reais: 1, chamadas: 1 }, d28: { reais: 2, chamadas: 2 } }, orgs: { a: { reais: 3, chamadas: 3 } }, pessoas: { u: { reais: 1, chamadas: 1, org: 'a' }, v: { reais: 2, chamadas: 2, org: 'a' } } }, { reais: 1, chamadas: 1, dias: { d01: { reais: 1, chamadas: 1 } }, orgs: { b: { reais: 1, chamadas: 1 } } }], '2026-02')
+    certo(j.total.reais === 4 && j.dias.length === 28 && j.dias[0].reais === 2 && j.dias[27].reais === 2 && j.orgs.a.reais === 3 && j.orgs.b.chamadas === 1 && j.pessoas[0].uid === 'v', 'o total do Timi não bate')
+    certo(mesDoTimi(1, Date.parse('2026-01-01T02:00:00Z')) === '2025-11' && mesDoTimi(0, Date.parse('2026-01-01T12:00:00Z')) === '2026-01', 'o mês do Timi saiu do horário de Maceió')
+  },
+  'Custos do Timi: só o dono vê, e ligar ou desligar o Muse pede a senha': (c) => {
+    const t = c.ler('src/CustosTimi.tsx'), ia = c.ler('src/IaDosApps.tsx'), app = c.ler('src/App.tsx')
+    certo(/<CustosTimi clientes=\{clientes\} \/>/.test(ia) && /aba === 'ia' && ehDono\(usuario\) && <IaDosApps/.test(app), 'o quadro do Timi saiu da tela do dono')
+    certo(/void pedirSenha\([\s\S]{0,120}\.then\(\(\) => set\(ref\(db, `orgaos\/\$\{c\.id\}\/config\/ia_modelo\/timi`\)/.test(t), 'a chave do Muse muda sem a senha')
+  },
+}
