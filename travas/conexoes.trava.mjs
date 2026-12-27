@@ -44,6 +44,19 @@ export const travas = {
     const d = ler('src/conexoesDados.ts')
     certo(/partes\.flat\(\)\.sort\(\(a, b\) => b\.em - a\.em\)/.test(d), 'o registro de todos deixou de vir do mais novo ao mais antigo')
   },
+  // dono 27/12: "escolher mais clientes na opção de receber API", "perguntar pra qual página aquele dado vai alimentar", "saber como vai ser coletada"
+  'Conexões: receber dado vale para vários clientes, pergunta a página de cada um e explica como é coletado': async ({ ler, carregar }) => {
+    const t = ler('src/Conexoes.tsx')
+    certo((t.match(/<ParaOnde /g) ?? []).length === 2 && (t.match(/<ComoColeta /g) ?? []).length === 2, 'a escolha de clientes e páginas ou a explicação da coleta sumiu da nova conexão ou da ficha')
+    certo(/Qual página este dado vai alimentar\?/.test(t) && /Página nova, só deste dado/.test(t), 'a tela não pergunta mais a página do dado')
+    const { destinosDe, faltaDestino, nomeDaPagina, paginasPorAssunto } = await carregar('/src/conexoesDados.ts')
+    const nome = (id) => id.toUpperCase()
+    certo(faltaDestino({}, nome) && faltaDestino({ a: { pagina: 'ibge' }, b: { pagina: '' } }, nome) === 'Escolha a página de B.' && faltaDestino({ a: { pagina: 'nova' } }, nome) === '', 'deixa guardar sem cliente ou sem página')
+    certo(destinosDe({ cliente: 'a', cliente_nome: 'A' }).a.pagina === '' && destinosDe({ cliente: 'a', destinos: { b: { pagina: 'ibge' } } }).b.pagina === 'ibge', 'conexão antiga, de um cliente só, não abre')
+    const p = { paginas: [{ id: 'x', nome: 'X', assunto: 'Saúde' }, { id: 'y', nome: 'Y', assunto: 'Educação' }], por_cliente: { a: ['x'] } }
+    certo(JSON.stringify(paginasPorAssunto(p, 'a').map(([s, l]) => [s, l.length])) === '[["Saúde",1]]' && paginasPorAssunto(p, 'z').length === 0, 'mostra página que o painel do cliente não tem')
+    certo(nomeDaPagina({ pagina: 'nova', titulo: 'Leitos' }, p) === 'Leitos' && nomeDaPagina({ pagina: 'x' }, p) === 'X' && nomeDaPagina({ pagina: '' }, p) === 'Sem página ainda', 'o nome da página aparece errado')
+  },
   'Conexões: nenhum texto fala em IA': ({ ler }) => {
     const sem = (x) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1')
     certo(!/\bIA\b|intelig[eê]ncia artificial/i.test(sem(ler('src/Conexoes.tsx') + ler('src/conexoesDados.ts'))), 'apareceu "IA" num texto da Central de conexões')
