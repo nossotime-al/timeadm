@@ -1,5 +1,6 @@
 import { get, ref, set, update } from 'firebase/database'
-import { getDownloadURL, ref as sref, uploadBytes } from 'firebase/storage'
+import { ref as sref, uploadBytes } from 'firebase/storage'
+import { enderecoSemChave } from './anexoSeguro'
 import { NIVEIS_CONVITE, auth, criarConvite, dadosEquipe, db, existeOrgao, limpo, salvarCliente, storage, type Cliente } from './lib'
 
 /*
@@ -149,7 +150,7 @@ export async function importarSaude(email: string, senha: string, passo: Passo):
       if (blob) {
         const r = sref(storage, O('inspecoes', id, m.room ?? 'geral', m.id + (blob.type.includes('png') ? '.png' : '.jpg')))
         await uploadBytes(r, blob, { contentType: blob.type || 'image/jpeg' })
-        fotos[m.id] = m.drive = await getDownloadURL(r); nFotos++
+        fotos[m.id] = m.drive = enderecoSemChave(r.fullPath); nFotos++ // dono 27/12: sem chave, abre só pelo servidor
       } else { fotos[m.id] = m.drive = driveThumb(idDrive); nDrive++ }
     }
     const resumo = v.summary as Record<string, unknown> | null

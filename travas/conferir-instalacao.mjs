@@ -63,3 +63,41 @@ export function conferirInstalacao(raiz, { publico = 'public', html = 'index.htm
   if (csp && !/"worker-src 'self'/.test(csp)) p.push("a proteção do site deixou de permitir o service worker do próprio site (worker-src 'self')")
   return p
 }
+
+/** Ícone do aviso na barra de cima do Android (dono 27/12: "Essa notificação branca aí quadrada no Android é do nosso time, coloca a logo nosso").
+ *  O Android pinta de branco tudo o que não é transparente: o ícone tem de ser a logo em branco sobre fundo transparente. */
+export function conferirAviso(raiz, { publico = 'public' } = {}) {
+  const p = []
+  const ler = (f) => (existsSync(join(raiz, f)) ? readFileSync(join(raiz, f), 'utf8') : '')
+  const arquivos = [...fontesDe(raiz, 'src'), ...fontesDe(raiz, publico)].map((f) => [f, ler(f)]).filter(([, t]) => /showNotification\(/.test(t))
+  for (const [f, t] of arquivos) {
+    const n = (t.match(/showNotification\(/g) || []).length, b = (t.match(/badge: '\.?\/?icones\/aviso-badge\.png'/g) || []).length
+    if (b < n) p.push(`${f}: aviso sem a logo da barra do Android (badge icones/aviso-badge.png)`)
+  }
+  if (arquivos.length) {
+    const f = join(raiz, publico, 'icones/aviso-badge.png')
+    if (!existsSync(f)) p.push('sumiu o ícone do aviso (icones/aviso-badge.png)')
+    else {
+      const b = readFileSync(f)
+      // PNG com transparência (tipo de cor 6), pelo menos 72 px
+      if (b.toString('latin1', 1, 4) !== 'PNG' || b[25] !== 6 || b.readUInt32BE(16) < 72 || b.readUInt32BE(16) !== b.readUInt32BE(20)) p.push('o ícone do aviso tem de ser PNG quadrado com fundo transparente, de 72 px ou mais')
+    }
+  }
+  return p
+}
+
+/** App instalado nunca fica branco parado (dono 27/12: "Quando a gente clica no aplicativo baixado, ele fica assim branco").
+ *  A página carrega o arranque.js antes do app (aviso "Tentar de novo" se o app não abrir), e o service worker nunca
+ *  responde a página no lugar de um arquivo do app. O robô robo/abrir-instalado.mjs abre de verdade antes de publicar. */
+export function conferirAbrir(raiz, { publico = 'public', html = 'index.html' } = {}) {
+  const p = []
+  const ler = (f) => (existsSync(join(raiz, f)) ? readFileSync(join(raiz, f), 'utf8') : '')
+  const idx = ler(html), arr = ler(join(publico, 'arranque.js')), sw = ler(join(publico, 'sw.js'))
+  const iArr = idx.indexOf('<script src="./arranque.js"></script>'), iApp = idx.indexOf('<script type="module"')
+  if (iArr < 0 || iApp < 0 || iArr > iApp) p.push('a página tem de carregar o arranque.js antes do app')
+  if (!/setTimeout\(aviso, 15000\)/.test(arr) || !/Tentar de novo/.test(arr) || !/serviceWorker\.getRegistrations/.test(arr) || !/addEventListener\('error'/.test(arr)) p.push('o arranque.js perdeu o aviso "Tentar de novo" da tela que não abriu')
+  if (/caches\.match\(\s*['"]\.\/['"]\s*\)/.test(sw)) p.push('o service worker voltou a responder a página no lugar de um arquivo (tela branca)')
+  if (/caches\.(open|match)/.test(sw) && (!/req\.mode === 'navigate'/.test(sw) || !/Response\.error\(\)/.test(sw))) p.push('o service worker tem de separar a página dos arquivos e nunca trocar um pelo outro')
+  if (!existsSync(join(raiz, 'robo/abrir-instalado.mjs'))) p.push('sumiu o robô que abre o app instalado (robo/abrir-instalado.mjs)')
+  return p
+}

@@ -1,7 +1,7 @@
 {
   "app": "timeadm",
-  "termo_versao": "1.2",
-  "termo_hash": "f7e7c3d795079de0261274eed997ee75ab08fdf5597e8883a1a93ddb58873d80",
+  "termo_versao": "1.4",
+  "termo_hash": "adb4dd23a9109ce2f98868788e73d365a1811ba93eae2eb423e2960bcc32683c",
   "pastas": [
     "src",
     "public",
@@ -83,7 +83,6 @@
         "src/EntrarComo.tsx": "revisado",
         "src/EquipeAdm.tsx": "revisado",
         "src/Formularios.tsx": "revisado",
-        "src/GastoChamadas.tsx": "revisado",
         "src/IaDosApps.tsx": "revisado",
         "src/Inicio4.tsx": "revisado",
         "src/LeitorDocumento.tsx": "revisado",
