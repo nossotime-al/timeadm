@@ -135,3 +135,18 @@
 @media (max-width:1100px){.cx{grid-template-columns:minmax(0,1fr)}.cx-lista{position:static;max-height:none}}
 @media (max-width:700px){.cx-tres,.cx-tres-c,.cx-duas,.cx-zero-op{grid-template-columns:minmax(0,1fr)}.cx-ficha{padding:18px}.cx-reg li{grid-template-columns:86px 14px minmax(0,1fr)}.cx-folha{padding:18px}}
 @media (prefers-reduced-motion:reduce){.cx *{animation:none!important;transition:none!important}}
+
+/* para quais clientes e em qual página (dono 27/12) */
+.cx-onde,.cx-dest{display:flex;flex-direction:column;gap:12px}
+.cx-dest-l{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 44px;gap:12px;align-items:center;padding:12px 0 0;border-top:1px solid var(--linha)}
+.cx-dest-n{display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.cx-dest-n small{font-size:.8rem;font-weight:600}
+.cx-dest-p{display:flex;flex-direction:column;gap:8px}
+.cx-dest-p select,.cx-dest-p input,.cx-de select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border-radius:var(--raio-p);border:1px solid var(--linha);background:var(--cartao-cheio);color:var(--tinta);width:100%}
+.cx-de{display:flex;flex-direction:column;gap:5px;max-width:420px}
+.cx-coleta ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.cx-coleta li{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;padding:9px 0;border-top:1px solid var(--linha);font-size:.92rem;line-height:1.45}
+.cx-coleta li:first-child{border-top:0}
+.cx-coleta li span{color:var(--suave);overflow-wrap:anywhere}
+.cx-coleta li span b{color:var(--tinta)}
+@media (max-width:700px){.cx-dest-l{grid-template-columns:minmax(0,1fr) 44px}.cx-dest-p{grid-column:1/-1;grid-row:2}.cx-coleta li{grid-template-columns:minmax(0,1fr);gap:2px}}

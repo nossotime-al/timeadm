@@ -2,16 +2,16 @@
  * Central de conexões (dono 22/12, escolheu o desenho C · Mesa por órgão).
  * Esquerda: os órgãos, em "Entregamos a" (leem o Nosso Time com uma chave) e "Recebemos de" (o Nosso Time busca nos sistemas deles).
  * Direita: a ficha do órgão. Entregamos: quadro de cliente × tipo de dado (toque dá ou tira, vale na hora, sem chave nova),
- * prazo, limite e o uso de hoje. Recebemos: o que traz, para qual cliente, de quanto em quanto tempo, e o que chegou.
- * "Nova conexão" abre os 3 passos. A chave nova aparece uma vez só, nesta tela, e some ao fechar.
+ * prazo, limite e o uso de hoje. Recebemos: o que traz, para quais clientes, em qual página do painel de cada um (dono 27/12), como é
+ * coletado e o que chegou. "Nova conexão" abre em passos (3 para entregar, 4 para receber). A chave nova aparece uma vez só, nesta tela, e some ao fechar.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Ic } from './icones'
 import { traduzirErro, type Cliente } from './lib'
 import {
-  A_CADA, CABECALHOS, DIAS, LIMITES, PERIODOS, TIPOS, URL_API, apagarConexao, buscarAgora, carregarConexoes, carregarRecebido, carregarRegistro, carregarRegistroTodos, cortar, criarSaida,
-  dataCurta, diaDe, guardarEntrada, iniciais, mudarEntrada, mudarPermissoes, noPeriodo, quandoCurto, reativar, renovar, situacao, trocarChave,
-  type Conexao, type LinhaRegistro, type LinhaTodos, type Periodo, type Permissoes, type Tipo,
+  A_CADA, CABECALHOS, DIAS, LIMITES, NOVA, PERIODOS, SEM_CHAVE, TIPOS, URL_API, apagarConexao, buscarAgora, carregarConexoes, carregarPaginas, carregarRecebido, carregarRegistro, carregarRegistroTodos, cortar, criarSaida,
+  dataCurta, destinosDe, diaDe, faltaDestino, guardarEntrada, iniciais, mudarEntrada, mudarPermissoes, noPeriodo, nomeDaPagina, paginasPorAssunto, quandoCurto, reativar, renovar, situacao, trocarChave,
+  type Conexao, type Destinos, type LinhaRegistro, type LinhaTodos, type Paginas, type Periodo, type Permissoes, type Tipo,
 } from './conexoesDados'
 import './conexoes.css'
 
@@ -236,13 +236,89 @@ function AcessoSaida({ c, clientes, mudou }: { c: Conexao; clientes: Cliente[]; 
   )
 }
 
-/** Recebemos: de onde, para qual cliente, de quanto em quanto tempo, trocar a chave deles. */
+/** As páginas do painel de cada cliente, ditas pelo servidor. */
+function usePaginas(ligado = true) {
+  const [paginas, setPaginas] = useState<Paginas | null>(null)
+  const [erroPag, setErroPag] = useState('')
+  const lerPaginas = () => { setErroPag(''); void carregarPaginas().then(setPaginas).catch((x) => setErroPag(msg(x))) }
+  useEffect(() => { if (ligado && !paginas) lerPaginas() }, [ligado])
+  return { paginas, erroPag, lerPaginas }
+}
+const hostDe = (u: string) => { try { return new URL(u.trim()).hostname } catch { return '' } }
+
+/** Dono 27/12: "escolher mais clientes" e "quando escolher o cliente, perguntar pra qual página aquele dado vai alimentar". */
+function ParaOnde({ clientes, paginas, erro, tentar, valor, mudar, traz, travado, situacao }: { clientes: Cliente[]; paginas: Paginas | null; erro: string; tentar: () => void; valor: Destinos; mudar: (d: Destinos) => void; traz: string; travado: boolean; situacao?: boolean }) {
+  const [filtro, setFiltro] = useState('')
+  const [abrir, setAbrir] = useState(!situacao)
+  const norm = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+  const nome = (id: string) => clientes.find((x) => x.id === id)?.nome ?? valor[id]?.nome ?? id
+  const lista = clientes.filter((c) => (c.status !== 'suspenso' || valor[c.id]) && (!filtro || norm(c.nome).includes(norm(filtro))))
+  const tirar = (id: string) => { const d = { ...valor }; delete d[id]; mudar(d) }
+  const alternar = (id: string) => (valor[id] ? tirar(id) : mudar({ ...valor, [id]: { pagina: '' } }))
+  const escolhidos = Object.keys(valor)
+  return (
+    <div className="cx-onde">
+      {abrir ? <div>
+        <div className="cx-quadro-cab"><p className="cx-forte">Quais clientes recebem?</p>{clientes.length > 8 && <input type="search" className="cx-filtro" placeholder="Filtrar" aria-label="Filtrar clientes" value={filtro} onChange={(e) => setFiltro(e.target.value)} />}</div>
+        <div className="cx-fila">{lista.map((c) => <button key={c.id} type="button" className={'cx-tog' + (valor[c.id] ? ' on' : '')} aria-pressed={Boolean(valor[c.id])} disabled={travado} onClick={() => alternar(c.id)}>{c.nome}</button>)}{!lista.length && <p className="dica">Nenhum cliente com esse nome.</p>}</div>
+      </div> : <button type="button" disabled={travado} onClick={() => setAbrir(true)}><Ic n="plus" t={17} />Escolher mais clientes</button>}
+      {erro && <p className="erro" role="alert">{erro} <button type="button" className="quieto" onClick={tentar}>Tentar de novo</button></p>}
+      {escolhidos.length > 0 && !erro && <div className="cx-dest">
+        <p className="cx-forte">Qual página este dado vai alimentar?</p>
+        {!paginas ? <p className="dica">Carregando as páginas…</p> : escolhidos.map((id) => {
+          const d = valor[id], por = paginasPorAssunto(paginas, id)
+          return (
+            <div key={id} className="cx-dest-l">
+              <div className="cx-dest-n"><b>{nome(id)}</b>{situacao && d.resultado && <small className={'cx-tom-' + (d.ok ? 'ok' : 'erro')}>{d.resultado}</small>}</div>
+              <div className="cx-dest-p">
+                <select aria-label={`Página do painel de ${nome(id)}`} value={d.pagina} disabled={travado} onChange={(e) => mudar({ ...valor, [id]: { ...d, pagina: e.target.value } })}>
+                  <option value="" disabled>Escolha a página</option>
+                  <option value={NOVA}>Página nova, só deste dado</option>
+                  {por.map(([assunto, l]) => <optgroup key={assunto} label={assunto}>{l.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</optgroup>)}
+                </select>
+                {d.pagina === NOVA && <input aria-label={`Nome da página nova de ${nome(id)}`} placeholder={traz ? `Nome da página (${traz})` : 'Nome da página'} maxLength={60} value={d.titulo ?? ''} disabled={travado} onChange={(e) => mudar({ ...valor, [id]: { ...d, titulo: e.target.value } })} />}
+              </div>
+              <button type="button" className="quieto cx-x" aria-label={`Tirar ${nome(id)}`} title="Tirar" disabled={travado} onClick={() => tirar(id)}><Ic n="x" t={18} l={2} /></button>
+            </div>
+          )
+        })}
+      </div>}
+    </div>
+  )
+}
+
+/** Dono 27/12: "quero saber como aquela informação vai ser coletada". */
+function ComoColeta({ orgao, host, aCada, semChave, ultima, proxima, destinos, nome, paginas }: { orgao: string; host?: string; aCada: number; semChave: boolean; ultima?: number; proxima?: number; destinos: Destinos; nome: (id: string) => string; paginas: Paginas | null }) {
+  const vai = Object.entries(destinos).filter(([, d]) => d.pagina), cada = A_CADA.find((x) => x.v === aCada)?.t
+  return (
+    <div className="cx-caixa cx-coleta">
+      <p className="cx-rot">Como a informação é coletada</p>
+      <ol>
+        <li><b>De onde vem</b><span>{orgao || 'Sistema do órgão'}{host ? <>, no endereço <code>{host}</code></> : ''}. {semChave ? 'É um dado público, sem chave.' : 'O servidor entra com a chave que eles deram, e só lê.'}</span></li>
+        <li><b>Quando</b><span>Sozinho, a cada {cada}.{ultima ? ` Última busca: ${quandoCurto(ultima)}.` : ''}{proxima ? ` Próxima: ${proxima <= Date.now() ? 'na próxima hora' : 'por volta de ' + new Date(proxima).toLocaleString('pt-BR', { timeZone: 'America/Maceio', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.` : ''}</span></li>
+        <li><b>Para onde vai</b><span>{vai.length ? vai.map(([id, d], i) => <Fragment key={id}>{i > 0 && <br />}{nome(id)}: <b>{nomeDaPagina(d, paginas)}</b></Fragment>) : 'Escolha o cliente e a página.'}</span></li>
+        <li><b>Como aparece</b><span>Num quadro só dele, com o nome do órgão e a data. Os números que a página já tem não mudam, e dados que identificam pessoas não aparecem.</span></li>
+        <li><b>Se falhar</b><span>O último dado bom continua na tela, você recebe um aviso e o Nosso Time tenta de novo.</span></li>
+      </ol>
+    </div>
+  )
+}
+
+/** Recebemos: de onde, para quais clientes e páginas, de quanto em quanto tempo, trocar a chave deles. */
 function BuscaEntrada({ c, clientes, mudou }: { c: Conexao; clientes: Cliente[]; mudou: () => void }) {
   const [trocando, setTrocando] = useState(false)
   const [chave, setChave] = useState('')
   const [fazendo, setFazendo] = useState(false)
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
+  const { paginas, erroPag, lerPaginas } = usePaginas()
+  const guardados = useMemo(() => destinosDe(c), [c])
+  const [destinos, setDestinos] = useState<Destinos>(guardados)
+  useEffect(() => setDestinos(guardados), [guardados])
+  const nomeCli = (id: string) => clientes.find((x) => x.id === id)?.nome ?? guardados[id]?.nome ?? id
+  const resumo = (d: Destinos) => JSON.stringify(Object.entries(d).map(([k, x]) => [k, x.pagina, x.pagina === NOVA ? x.titulo ?? '' : '']).sort())
+  const alterou = resumo(destinos) !== resumo(guardados), tirados = Object.keys(guardados).filter((k) => !destinos[k])
+  const semPagina = Object.values(guardados).some((d) => !d.pagina)
   const mudar = async (b: Parameters<typeof mudarEntrada>[1]) => {
     setErro(''); setOk(''); setFazendo(true)
     try { const r = await mudarEntrada(c.id, b); if (r.resultado) setOk(r.resultado); setChave(''); setTrocando(false); mudou() } catch (x) { setErro(msg(x)) } finally { setFazendo(false) }
@@ -251,10 +327,7 @@ function BuscaEntrada({ c, clientes, mudou }: { c: Conexao; clientes: Cliente[];
     <div className="cx-corpo">
       <div className="cx-tres">
         <Caixa rot="Traz"><p className="cx-grande">{c.traz || 'Dados'}</p><p className="dica">de {c.host}</p></Caixa>
-        <Caixa rot="Entra em">
-          <select aria-label="Cliente onde os dados entram" value={c.cliente} disabled={fazendo} onChange={(e) => void mudar({ cliente: e.target.value })}>{clientes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
-          <p className="dica">Só a equipe do Time ADM e o Gabinete veem, até ganhar lugar nas telas do Nosso Time.</p>
-        </Caixa>
+        <Caixa rot="Vai para"><p className="cx-grande">{Object.keys(guardados).length} {Object.keys(guardados).length === 1 ? 'cliente' : 'clientes'}</p><p className="dica">{semPagina ? 'Falta escolher a página do painel.' : 'Cada um na página escolhida abaixo.'}</p></Caixa>
         <Caixa rot="Busca a cada">
           <select aria-label="Buscar a cada" value={c.a_cada_h ?? 6} disabled={fazendo} onChange={(e) => void mudar({ a_cada_h: Number(e.target.value) })}>{A_CADA.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}</select>
           <p className="dica">Última: {c.ultima_busca ? quandoCurto(c.ultima_busca) : 'ainda não buscou'}</p>
@@ -265,6 +338,18 @@ function BuscaEntrada({ c, clientes, mudou }: { c: Conexao; clientes: Cliente[];
         <span>{c.ultimo_resultado ?? 'Esperando a primeira busca'}</span>
       </div>
       <div className="cx-caixa">
+        <p className="cx-rot">Para quais clientes e em qual página</p>
+        <ParaOnde clientes={clientes} paginas={paginas} erro={erroPag} tentar={lerPaginas} valor={destinos} mudar={setDestinos} traz={c.traz ?? ''} travado={fazendo || c.estado === 'cortada'} situacao />
+        {alterou && <div className="linha">
+          <button type="button" className="primario" disabled={fazendo} aria-busy={fazendo} onClick={() => { const f = faltaDestino(destinos, nomeCli); if (f) setErro(f); else void mudar({ destinos }) }}>{fazendo ? 'Guardando…' : 'Guardar e buscar agora'}</button>
+          <button type="button" className="quieto" disabled={fazendo} onClick={() => { setDestinos(guardados); setErro('') }}>Voltar como estava</button>
+        </div>}
+        {tirados.length > 0 && <p className="dica">Ao guardar, o dado sai do painel de {tirados.map(nomeCli).join(', ')}.</p>}
+      </div>
+      <ComoColeta orgao={c.orgao} host={c.host} aCada={c.a_cada_h ?? 6} semChave={c.cabecalho === SEM_CHAVE} ultima={c.ultima_busca} proxima={c.estado === 'cortada' ? undefined : c.proxima} destinos={guardados} nome={nomeCli} paginas={paginas} />
+      {erro && <p className="erro" role="alert">{erro}</p>}
+      {ok && <p className="ok-txt" role="status">{ok}</p>}
+      {c.cabecalho !== SEM_CHAVE && <div className="cx-caixa">
         <p className="cx-rot">Chave deles</p>
         <p className="cx-forte"><Ic n="lock" t={16} /> Trancada no servidor. Nem esta tela volta a mostrar.</p>
         {trocando ? (
@@ -274,22 +359,24 @@ function BuscaEntrada({ c, clientes, mudou }: { c: Conexao; clientes: Cliente[];
             <button type="button" className="quieto" onClick={() => { setTrocando(false); setChave('') }}>Voltar</button>
           </form>
         ) : <button type="button" onClick={() => setTrocando(true)}><Ic n="key" t={17} />Trocar a chave deles</button>}
-        {erro && <p className="erro" role="alert">{erro}</p>}
-        {ok && <p className="ok-txt" role="status">{ok}</p>}
-      </div>
+      </div>}
     </div>
   )
 }
 
 function Recebido({ c, clientes }: { c: Conexao; clientes: Cliente[] }) {
   const [r, setR] = useState<Awaited<ReturnType<typeof carregarRecebido>> | undefined>(undefined)
-  useEffect(() => { void carregarRecebido(c, clientes).then(setR).catch(() => setR(null)) }, [c.id, c.ultima_busca])
+  const ids = Object.keys(destinosDe(c)), nomeCli = (id: string) => clientes.find((x) => x.id === id)?.nome ?? c.destinos?.[id]?.nome ?? id
+  const [escolhido, setEscolhido] = useState(''), de = ids.includes(escolhido) ? escolhido : ids[0] ?? ''
+  useEffect(() => { let vale = true; void carregarRecebido(c, clientes, de).then((x) => vale && setR(x)).catch(() => vale && setR(null)); return () => { vale = false } }, [c.id, c.ultima_busca, de])
+  const qualCliente = ids.length > 1 && <label className="cx-de"><span className="cx-rot">Ver o que chegou para</span><select value={de} onChange={(e) => setEscolhido(e.target.value)}>{ids.map((id) => <option key={id} value={id}>{nomeCli(id)}</option>)}</select></label>
   const texto = useMemo(() => (r?.dados ? JSON.stringify(r.dados, null, 2).split('\n').slice(0, 60).join('\n') : ''), [r])
   if (r === undefined) return <p className="dica">Carregando…</p>
-  if (!r) return <p className="dica cx-corpo">Nada chegou ainda. Os dados aparecem aqui depois da primeira busca que der certo.</p>
+  if (!r) return <div className="cx-corpo">{qualCliente}<p className="dica">Nada chegou ainda. Os dados aparecem aqui depois da primeira busca que der certo.</p></div>
   return (
     <div className="cx-corpo">
-      <p className="cx-forte">{r.registros.toLocaleString('pt-BR')} registros, de {quandoCurto(r.em)}, guardados em {c.cliente_nome}</p>
+      {qualCliente}
+      <p className="cx-forte">{r.registros.toLocaleString('pt-BR')} registros, de {quandoCurto(r.em)}, guardados em {nomeCli(de)}</p>
       {r.grande_demais ? <p className="dica">A resposta passou de 2 MB e não foi guardada inteira. Peça ao órgão um endereço com menos dados por vez.</p>
         : <pre className="cx-pre" tabIndex={0} aria-label="Começo dos dados recebidos">{texto}</pre>}
     </div>
@@ -371,7 +458,8 @@ function NovaConexao({ inicio, clientes, fechar }: { inicio: 'sai' | 'entra' | '
   const [url, setUrl] = useState('')
   const [cab, setCab] = useState('Authorization')
   const [chaveDeles, setChaveDeles] = useState('')
-  const [cliente, setCliente] = useState(clientes[0]?.id ?? '')
+  const [destinos, setDestinos] = useState<Destinos>({})
+  const { paginas, erroPag, lerPaginas } = usePaginas(sentido === 'entra')
   const [aCada, setACada] = useState(6)
   const [filtro, setFiltro] = useState('')
   const [fazendo, setFazendo] = useState(false)
@@ -388,12 +476,21 @@ function NovaConexao({ inicio, clientes, fechar }: { inicio: 'sai' | 'entra' | '
   }, [feito?.id])
   useEffect(() => { caixa.current?.querySelector<HTMLElement>('input, button.cx-op, .primario')?.focus() }, [passo])
   const lista = clientes.filter((c) => !filtro || c.nome.toLowerCase().includes(filtro.toLowerCase()))
-  const titulo = passo === 1 ? 'Para que lado vai o dado?' : passo === 2 ? (sentido === 'sai' ? 'O que o órgão pode ver' : 'Onde o Nosso Time vai buscar') : sentido === 'sai' ? 'Chave pronta' : feito?.ok ? 'Conexão funcionando' : 'Conexão guardada'
+  // receber tem um passo a mais: para quais clientes e em qual página (dono 27/12)
+  const total = sentido === 'sai' ? 3 : 4, ondeVai = sentido === 'entra' && passo === 3, fim = passo === total
+  const nomeCli = (id: string) => clientes.find((x) => x.id === id)?.nome ?? id
+  const titulo = passo === 1 ? 'Para que lado vai o dado?' : passo === 2 ? (sentido === 'sai' ? 'O que o órgão pode ver' : 'Onde o Nosso Time vai buscar') : ondeVai ? 'Para quem vai e em qual página' : sentido === 'sai' ? 'Chave pronta' : feito?.ok ? 'Conexão funcionando' : 'Conexão guardada'
   async function seguir() {
     setErro('')
     if (passo === 1) return setPasso(2)
-    if (passo === 3) return fechar(feito?.id)
+    if (fim) return fechar(feito?.id)
     if (orgao.trim().length < 2) return setErro('Escreva o nome do órgão.')
+    if (sentido === 'entra' && passo === 2) {
+      if (!/^https:\/\//i.test(url.trim())) return setErro('O endereço tem que começar com https://')
+      if (cab !== SEM_CHAVE && !chaveDeles.trim()) return setErro('Cole a chave que o órgão te deu, ou marque que não precisa de chave.')
+      return setPasso(3)
+    }
+    if (ondeVai) { const f = faltaDestino(destinos, nomeCli); if (f) return setErro(f) }
     setFazendo(true)
     try {
       if (sentido === 'sai') {
@@ -404,23 +501,21 @@ function NovaConexao({ inicio, clientes, fechar }: { inicio: 'sai' | 'entra' | '
         const r = await criarSaida({ orgao: orgao.trim(), sub: sub.trim(), permissoes, dias, limite })
         setFeito({ id: r.id, chave: r.chave })
       } else {
-        if (!/^https:\/\//i.test(url.trim())) throw new Error('O endereço tem que começar com https://')
-        if (!chaveDeles.trim()) throw new Error('Cole a chave que o órgão te deu.')
-        const r = await guardarEntrada({ orgao: orgao.trim(), sub: sub.trim(), traz: traz.trim(), url: url.trim(), cabecalho: cab, chave: chaveDeles.trim(), cliente, a_cada_h: aCada })
+        const r = await guardarEntrada({ orgao: orgao.trim(), sub: sub.trim(), traz: traz.trim(), url: url.trim(), cabecalho: cab, chave: cab === SEM_CHAVE ? '' : chaveDeles.trim(), destinos, a_cada_h: aCada })
         setChaveDeles('')
         setFeito({ id: r.id, ok: r.ok, resultado: r.resultado })
       }
-      setPasso(3)
+      setPasso(total)
     } catch (x) { setErro(msg(x)) } finally { setFazendo(false) }
   }
   return (
     <div className="cx-veu" onClick={() => !fazendo && fechar(feito?.id)}>
       <div ref={caixa} className="cx-folha" role="dialog" aria-modal="true" aria-label="Nova conexão" onClick={(e) => e.stopPropagation()}>
         <div className="cx-folha-cab">
-          <div><p className="cx-rot">Nova conexão · passo {passo} de 3</p><h2>{titulo}</h2></div>
+          <div><p className="cx-rot">Nova conexão · passo {passo} de {total}</p><h2>{titulo}</h2></div>
           <button type="button" className="quieto cx-x" aria-label="Fechar" onClick={() => fechar(feito?.id)}><Ic n="x" t={20} l={2} /></button>
         </div>
-        <div className="cx-passos" aria-hidden="true">{[1, 2, 3].map((p) => <span key={p} className={p <= passo ? 'on' : ''} />)}</div>
+        <div className="cx-passos" aria-hidden="true">{Array.from({ length: total }, (_, i) => i + 1).map((p) => <span key={p} className={p <= passo ? 'on' : ''} />)}</div>
         {passo === 1 && (
           <div className="cx-zero-op">
             <button type="button" className={'cx-op cx-sai' + (sentido === 'sai' ? ' sel' : '')} aria-pressed={sentido === 'sai'} onClick={() => setSentido('sai')}><span className="cx-chip">→ O Nosso Time entrega</span><b>Dar acesso a um órgão</b><span className="dica">O órgão recebe uma chave e lê só o que você escolher, pelo tempo que você marcar.</span></button>
@@ -449,22 +544,27 @@ function NovaConexao({ inicio, clientes, fechar }: { inicio: 'sai' | 'entra' | '
               </div>
               <p className="dica">Nomes, e-mails e fotos de pessoas nunca saem por aqui. Depois dá para ajustar cliente por cliente.</p>
             </> : <>
-              <label><span className="cx-rot">Endereço do sistema deles</span><input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.orgao.gov.br/dados" required /></label>
+              <label><span className="cx-rot">Endereço do sistema deles</span><input type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.orgao.gov.br/dados" required /><small className="dica">Se cada cidade tem o seu endereço, escreva <code>{'{ibge}'}</code> ou <code>{'{uf}'}</code> no lugar do código. O Nosso Time troca pelo de cada cliente.</small></label>
               <div className="cx-duas">
-                <label><span className="cx-rot">Chave que eles te deram</span><input type="password" autoComplete="off" value={chaveDeles} onChange={(e) => setChaveDeles(e.target.value)} required /></label>
                 <label><span className="cx-rot">Como a chave vai</span><select value={cab} onChange={(e) => setCab(e.target.value)}>{CABECALHOS.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}</select></label>
+                {cab !== SEM_CHAVE && <label><span className="cx-rot">Chave que eles te deram</span><input type="password" autoComplete="off" value={chaveDeles} onChange={(e) => setChaveDeles(e.target.value)} required /></label>}
               </div>
-              <div className="cx-tres-c">
+              <div className="cx-duas">
                 <label><span className="cx-rot">O que traz</span><input value={traz} onChange={(e) => setTraz(e.target.value)} placeholder="Unidades e leitos" maxLength={80} /></label>
-                <label><span className="cx-rot">Entra no cliente</span><select value={cliente} onChange={(e) => setCliente(e.target.value)}>{clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></label>
                 <label><span className="cx-rot">Buscar a cada</span><select value={aCada} onChange={(e) => setACada(Number(e.target.value))}>{A_CADA.map((x) => <option key={x.v} value={x.v}>{x.t}</option>)}</select></label>
               </div>
-              <p className="dica">A chave fica trancada no servidor. Nem a tela do Time ADM volta a mostrar.</p>
+              {cab !== SEM_CHAVE && <p className="dica">A chave fica trancada no servidor. Nem a tela do Time ADM volta a mostrar.</p>}
             </>}
             <button type="submit" hidden />
           </form>
         )}
-        {passo === 3 && feito && (sentido === 'sai' && feito.chave ? (
+        {ondeVai && (
+          <div className="cx-form">
+            <ParaOnde clientes={clientes} paginas={paginas} erro={erroPag} tentar={lerPaginas} valor={destinos} mudar={(d) => { setErro(''); setDestinos(d) }} traz={traz} travado={fazendo} />
+            <ComoColeta orgao={orgao} host={hostDe(url)} aCada={aCada} semChave={cab === SEM_CHAVE} destinos={destinos} nome={nomeCli} paginas={paginas} />
+          </div>
+        )}
+        {fim && feito && (sentido === 'sai' && feito.chave ? (
           <div className="cx-form">
             <div className="cx-chave"><p className="cx-rot">Chave do {orgao}</p><code>{feito.chave}</code>
               <button type="button" className="primario" onClick={async () => { await navigator.clipboard.writeText(feito.chave ?? '').catch(() => undefined); setCopiado(true) }}><Ic n={copiado ? 'check' : 'copy'} t={17} />{copiado ? 'Copiada' : 'Copiar chave'}</button></div>
@@ -479,9 +579,9 @@ function NovaConexao({ inicio, clientes, fechar }: { inicio: 'sai' | 'entra' | '
         ))}
         {erro && <p className="erro" role="alert">{erro}</p>}
         <div className="cx-folha-pe">
-          {passo < 3 ? <button type="button" className="quieto" disabled={fazendo} onClick={() => (passo === 1 || inicio !== 'escolher' ? fechar() : setPasso(1))}>{passo === 1 || inicio !== 'escolher' ? 'Cancelar' : 'Voltar'}</button> : <span />}
+          {!fim ? <button type="button" className="quieto" disabled={fazendo} onClick={() => { setErro(''); if (ondeVai) setPasso(2); else if (passo === 1 || inicio !== 'escolher') fechar(); else setPasso(1) }}>{!ondeVai && (passo === 1 || inicio !== 'escolher') ? 'Cancelar' : 'Voltar'}</button> : <span />}
           <button type="button" className="primario" disabled={fazendo} aria-busy={fazendo} onClick={() => void seguir()}>
-            {fazendo ? <><span className="gira-p" aria-hidden="true" />{sentido === 'sai' ? 'Gerando…' : 'Testando…'}</> : passo === 1 ? 'Continuar' : passo === 2 ? (sentido === 'sai' ? 'Gerar a chave' : 'Testar e guardar') : 'Pronto'}
+            {fazendo ? <><span className="gira-p" aria-hidden="true" />{sentido === 'sai' ? 'Gerando…' : 'Testando…'}</> : fim ? 'Pronto' : passo === 1 || (passo === 2 && sentido === 'entra') ? 'Continuar' : sentido === 'sai' ? 'Gerar a chave' : 'Testar e guardar'}
           </button>
         </div>
       </div>

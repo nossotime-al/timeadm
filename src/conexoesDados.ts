@@ -2,7 +2,8 @@
  * Central de conexões (dono 22/12, desenho C · Mesa por órgão). Os dois sentidos:
  *  - "Entregamos": um órgão recebe uma chave para LER dados do Nosso Time (clientes e tipos escolhidos, só leitura,
  *    com prazo e limite por dia; corta na hora).
- *  - "Recebemos": o Time ADM guarda a chave que o órgão deu, e o servidor busca os dados sozinho.
+ *  - "Recebemos": o Time ADM guarda a chave que o órgão deu, e o servidor busca os dados sozinho. Dono 27/12: vale para vários
+ *    clientes, e cada um diz em qual página do painel do Nosso Time o dado entra (destinos).
  * Tudo que muda passa pelo servidor (functions/conexoes.js do nossotime, função conexoesAdm em São Paulo).
  * O app só LÊ conexoes, conexoes_registro e conexoes_eventos. A chave nova aparece uma vez, só na resposta,
  * e nunca é gravada aqui (nem no banco, nem no aparelho).
@@ -28,15 +29,22 @@ export const LIMITES = [{ v: 300, t: '300 leituras' }, { v: 500, t: '500 leitura
 export const A_CADA = [{ v: 1, t: '1 hora' }, { v: 2, t: '2 horas' }, { v: 6, t: '6 horas' }, { v: 24, t: '1 dia' }]
 export const CABECALHOS = [
   { v: 'Authorization', t: 'Authorization (Bearer)' }, { v: 'X-API-Key', t: 'X-API-Key' }, { v: 'apikey', t: 'apikey' }, { v: 'chave-api-dados', t: 'chave-api-dados (Portal da Transparência)' },
+  { v: 'nenhum', t: 'Não precisa de chave (dado público)' },
 ]
+export const SEM_CHAVE = 'nenhum'
+/** Página só do dado recebido, no fim das páginas do painel. */
+export const NOVA = 'nova'
 
+/** Para onde o dado vai: a página do painel de cada cliente. */
+export type Destino = { pagina: string; titulo?: string; nome?: string; em?: number; ok?: boolean; resultado?: string }
+export type Destinos = Record<string, Destino>
 export type Permissoes = Record<string, Partial<Record<Tipo, true>>>
 export type Conexao = {
   id: string; sentido: 'sai' | 'entra'; orgao: string; sub?: string; estado: 'ativa' | 'cortada'; criado_em: number; criado_por?: string; cortada_em?: number
   // entregamos
   prefixo?: string; permissoes?: Permissoes; vale_ate?: number; limite_dia?: number; total?: number; ultimo_acesso?: number; uso?: Record<string, number>
   // recebemos
-  traz?: string; host?: string; cliente?: string; cliente_nome?: string; a_cada_h?: number; cabecalho?: string; ultima_busca?: number; busca_ok?: boolean; ultimo_resultado?: string; registros?: number; proxima?: number; erro_desde?: number
+  traz?: string; host?: string; cliente?: string; cliente_nome?: string; destinos?: Destinos; a_cada_h?: number; cabecalho?: string; ultima_busca?: number; busca_ok?: boolean; ultimo_resultado?: string; registros?: number; proxima?: number; erro_desde?: number
 }
 export type Situacao = { t: string; tom: 'ok' | 'aviso' | 'erro' | 'novo' }
 
@@ -110,15 +118,15 @@ export function noPeriodo(em: number, p: Periodo, agora = Date.now()): boolean {
 }
 
 /** O que a última busca trouxe (guardado no cliente onde os dados entram). */
-export async function carregarRecebido(c: Conexao, clientes: Cliente[]): Promise<{ em: number; registros: number; dados?: unknown; grande_demais?: boolean } | null> {
-  const cli = clientes.find((x) => x.id === c.cliente)
+export async function carregarRecebido(c: Conexao, clientes: Cliente[], cliente = c.cliente): Promise<{ em: number; registros: number; dados?: unknown; grande_demais?: boolean } | null> {
+  const cli = clientes.find((x) => x.id === cliente)
   if (!cli) return null
   const s = await get(ref(db, `instituicoes_extensoes/${instituicaoDe(cli)}/conexoes/${c.id}`)).catch(() => null)
   return (s?.val() ?? null) as { em: number; registros: number; dados?: unknown } | null
 }
 
 export const criarSaida = (b: { orgao: string; sub: string; permissoes: Permissoes; dias: number; limite: number }) => chamar<{ id: string; chave: string }>({ acao: 'criar', ...b })
-export const guardarEntrada = (b: { orgao: string; sub: string; traz: string; url: string; cabecalho: string; chave: string; cliente: string; a_cada_h: number }) =>
+export const guardarEntrada = (b: { orgao: string; sub: string; traz: string; url: string; cabecalho: string; chave: string; destinos: Destinos; a_cada_h: number }) =>
   chamar<{ id: string; ok: boolean; resultado: string; registros: number }>({ acao: 'guardarEntrada', ...b })
 export const cortar = (id: string) => chamar<{ ok: true }>({ acao: 'cortar', id })
 export const reativar = (id: string) => chamar<{ ok: true }>({ acao: 'reativar', id })
@@ -127,8 +135,28 @@ export const mudarPermissoes = (id: string, permissoes: Permissoes, limite?: num
 export const trocarChave = (id: string) => chamar<{ chave: string }>({ acao: 'novaChave', id })
 export const apagarConexao = (id: string) => chamar<{ ok: true }>({ acao: 'apagar', id })
 export const buscarAgora = (id: string) => chamar<{ ok: boolean; resultado: string; registros: number }>({ acao: 'buscar', id })
-export const mudarEntrada = (id: string, b: { chave?: string; url?: string; a_cada_h?: number; cliente?: string; cabecalho?: string }) =>
+export const mudarEntrada = (id: string, b: { chave?: string; url?: string; a_cada_h?: number; destinos?: Destinos; cabecalho?: string }) =>
   chamar<{ ok: boolean; resultado?: string }>({ acao: 'mudarEntrada', id, ...b })
+
+export type Paginas = { paginas: { id: string; nome: string; assunto: string }[]; por_cliente: Record<string, string[]> }
+/** As páginas que o painel de cada cliente tem: quem diz é o servidor, com a mesma lista do Nosso Time. */
+export const carregarPaginas = () => chamar<Paginas>({ acao: 'paginas' })
+/** As páginas de um cliente, juntas por assunto, na ordem do painel. */
+export function paginasPorAssunto(p: Paginas, cliente: string): [string, Paginas['paginas']][] {
+  const dele = new Set(p.por_cliente[cliente] ?? []), l = new Map<string, Paginas['paginas']>()
+  for (const x of p.paginas) if (dele.has(x.id)) l.set(x.assunto, [...(l.get(x.assunto) ?? []), x])
+  return [...l]
+}
+export const nomeDaPagina = (d: Destino, p: Paginas | null) => (d.pagina === NOVA ? d.titulo || 'Página nova' : !d.pagina ? 'Sem página ainda' : p?.paginas.find((x) => x.id === d.pagina)?.nome ?? 'Página do painel')
+/** Conexão de antes de 27/12: um cliente só, sem página escolhida. */
+export const destinosDe = (c: Conexao): Destinos => c.destinos ?? (c.cliente ? { [c.cliente]: { pagina: '', nome: c.cliente_nome } } : {})
+/** O que falta para guardar; vazio = pode. */
+export function faltaDestino(d: Destinos, nome: (id: string) => string): string {
+  const l = Object.entries(d)
+  if (!l.length) return 'Escolha pelo menos um cliente.'
+  const sem = l.find(([, x]) => !x.pagina)
+  return sem ? `Escolha a página de ${nome(sem[0])}.` : ''
+}
 
 /** Iniciais do órgão para o avatar. */
 export const iniciais = (n: string) => n.split(/\s+/).filter((w) => w.length > 2).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || n.slice(0, 2).toUpperCase()
