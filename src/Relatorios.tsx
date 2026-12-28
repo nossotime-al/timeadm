@@ -35,7 +35,7 @@ const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 
 /** Baixa o arquivo. No iPhone com o Time ADM instalado na tela inicial o download por link não faz nada:
  *  lá aparece o cartão "Seu arquivo está pronto" e o toque abre o Compartilhar (trava: travas/relatorios.trava.mjs). */
-function salvar(blob: Blob, nome: string) {
+export function salvar(blob: Blob, nome: string) {
   if (appDoIphone()) { cartaoArquivoPronto(blob, nome); return }
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
