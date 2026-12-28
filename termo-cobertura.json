@@ -1,7 +1,7 @@
 {
   "app": "timeadm",
-  "termo_versao": "1.12",
-  "termo_hash": "b1dd7efee645f462d74287a87ba24691f5f042bd49e0d8cf911ce232531fccde",
+  "termo_versao": "1.14",
+  "termo_hash": "b990902d94eb9bb616cc8ce9cb63dc9a48d6990c51d7a4118439de5d47576a3c",
   "pastas": [
     "src",
     "public",
@@ -88,6 +88,7 @@
         "src/LeitorDocumento.tsx": "revisado",
         "src/LimiteIa.tsx": "revisado",
         "src/LugarIbge.tsx": "revisado",
+        "src/MemoriaTimi.tsx": "revisado",
         "src/NovoCliente.tsx": "revisado",
         "src/PedirSenha.tsx": "revisado",
         "src/Protecao.tsx": "revisado",

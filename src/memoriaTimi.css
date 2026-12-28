@@ -1,0 +1,25 @@
+/* Memória do Timi: usa as cores da aparência escolhida */
+.mt { display:grid; gap:1rem; padding:1.1rem; border:1px solid var(--linha); border-radius:16px; background:var(--cartao) }
+.mt h3, .mt h4 { margin:0 } .mt h3 { font-size:1.2rem } .mt h4 { font-size:1.02rem }
+.mt ul, .mt ol { list-style:none; margin:0; padding:0 }
+.mt-cab { display:flex; align-items:center; justify-content:space-between; gap:.8rem; flex-wrap:wrap } .mt-cab select { width:auto; max-width:100%; min-height:44px; padding-inline:.7rem }
+.mt-dois { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:1rem }
+.mt-cartao { display:flex; flex-direction:column; gap:.75rem; min-width:0; padding:1rem; border:1px solid var(--linha); border-radius:14px }
+.mt-num { display:grid; gap:.35rem; margin:0 } .mt-num b { font-size:3.2rem; line-height:1; letter-spacing:-.03em; font-variant-numeric:tabular-nums } .mt-num span { color:var(--suave); font-size:.92rem }
+.mt-meta, .mt-barras i { display:block; height:10px; border-radius:5px; overflow:hidden; background:color-mix(in srgb, var(--suave) 22%, transparent) }
+.mt-meta u, .mt-barras u { display:block; height:100%; border-radius:5px; background:var(--acento, #1f4fd1) }
+.mt-eixo { display:flex; justify-content:space-between; margin:-.45rem 0 0; color:var(--suave); font-size:.8rem }
+.mt-rot { margin:.2rem 0 0; color:var(--suave); font-size:.85rem; font-weight:600 }
+.mt-barras { display:grid; gap:.65rem } .mt-barras li { display:grid; grid-template-columns:1fr auto; gap:.25rem .8rem; font-size:.92rem } .mt-barras i { grid-column:1 / -1; height:7px } .mt-barras b { font-variant-numeric:tabular-nums }
+.mt-treino { display:flex; flex-wrap:wrap; gap:.3rem 1.1rem; margin:0; color:var(--suave); font-size:.9rem } .mt-treino b { color:var(--tinta) }
+.mt-ultimas li { display:grid; gap:.1rem; padding:.55rem 0; border-top:1px solid var(--linha); overflow-wrap:anywhere } .mt-ultimas small, .mt-tudo small { color:var(--suave); font-size:.82rem }
+.mt-botoes { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:auto; padding-top:.3rem }
+.mt .mt-bt { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; flex:1 1 130px; min-height:44px; margin:0; padding-inline:.6rem; white-space:nowrap }
+.mt-lista, .mt-quem { display:grid; gap:.75rem; padding-top:1rem; border-top:1px solid var(--linha); min-width:0 }
+.mt-tudo { display:grid; gap:.1rem } .mt-tudo input { width:100%; min-height:44px; margin-bottom:.4rem }
+.mt-tudo summary { display:flex; align-items:center; justify-content:space-between; gap:1rem; min-height:46px; border-bottom:1px solid var(--linha); cursor:pointer; font-weight:600 }
+.mt-tudo li { display:grid; gap:.2rem; padding:.65rem 0; border-bottom:1px solid var(--linha); overflow-wrap:anywhere } .mt-tudo li span { white-space:pre-line }
+.mt-pilha { display:flex; gap:2px; height:18px; border-radius:9px; overflow:hidden } .mt-pilha i { min-width:4px }
+.mt .ele { background:var(--acento, #1f4fd1) } .mt .lem { background:var(--verde, #1a7f37) } .mt .gem { background:#d08700 } .mt .nao { background:color-mix(in srgb, var(--suave) 60%, transparent) }
+.mt-legenda { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap:.4rem 1.5rem } .mt-legenda li { display:flex; align-items:center; gap:.5rem; font-size:.92rem } .mt-legenda i { flex:none; width:11px; height:11px; border-radius:3px } .mt-legenda span { flex:1 } .mt-legenda b, .mt-legenda small { font-variant-numeric:tabular-nums } .mt-legenda small { min-width:2.2rem; text-align:right; color:var(--suave) }
+.mt-provas { display:grid; gap:.5rem } .mt-provas li { display:grid; justify-items:center; gap:.3rem; min-width:0; text-align:center } .mt-provas i { display:flex; align-items:flex-end; width:100%; max-width:64px; height:90px; border-radius:6px; overflow:hidden; background:color-mix(in srgb, var(--suave) 14%, transparent) } .mt-provas u { display:block; width:100%; background:var(--acento, #1f4fd1) } .mt-provas small { color:var(--suave); font-size:.75rem }
