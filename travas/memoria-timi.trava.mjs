@@ -20,6 +20,11 @@ export const travas = {
     const sabe = { perguntas: [{ nome: 'Dia a dia', itens: [{ p: 'Como começo?', r: 'Por mim.' }, { p: 'O que tenho hoje?', de: 'a sua agenda' }] }], pedidos: [{ nome: 'Saúde', itens: [{ p: 'Ana, conferir', r: 'Conferir' }] }], funcoes: [{ nome: 'Chat', itens: [{ p: 'áudio', r: 'Toque no microfone.' }] }], acoes: ['cobrar'] }
     const h = c.desenhar(MemoriaTimi, { clientes: [{ id: 'a', nome: 'Maceió', modulos: { nosso_time: true } }], exemplo: { placar, sabe } })
     certo(/O que ele já sabe/.test(h) && /O que aprendeu com o Gemini/.test(h) && (h.match(/Baixar PDF/g) ?? []).length === 2 && (h.match(/Ver tudo/g) ?? []).length === 2, 'sumiu um cartão, uma lista ou um PDF')
+    // dono 29/12: "Timi sozinho" e "Timi com o Gemini" lado a lado; prova antiga, sem a segunda nota, não inventa número
+    const nova = { ...placar, treino: [...treino, { em: '2026-12-29T06:17:00-03:00', criar: [6, 10], agir: [3, 10], perguntar: [3, 10], conversar: [6, 10], ofensa: [1, 10], juntos: [35, 50] }] }
+    const d = c.desenhar(MemoriaTimi, { clientes: [{ id: 'a', nome: 'Maceió', modulos: { nosso_time: true } }], exemplo: { placar: nova, sabe } })
+    certo(/Timi sozinho<\/strong><b>38%/.test(d.replace(/<!-- -->/g, '')) && /Timi com o Gemini<\/strong><b>70%/.test(d.replace(/<!-- -->/g, '')), 'as duas notas da prova não estão lado a lado')
+    certo(!/Timi com o Gemini/.test(h), 'prova sem a nota com o Gemini mostrou uma nota inventada')
     certo(tudoQueSabe(sabe).reduce((n, g) => n + g.itens.length, 0) === 5, 'a lista do que ele sabe perdeu itens')
     certo(/<MemoriaTimi clientes=\{clientes\} \/>/.test(c.ler('src/IaDosApps.tsx')) && /aba === 'ia' && ehDono\(usuario\) && <IaDosApps/.test(c.ler('src/App.tsx')), 'a memória do Timi saiu da tela do dono')
   },

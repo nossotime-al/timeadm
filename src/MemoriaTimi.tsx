@@ -67,13 +67,14 @@ export function MemoriaTimi({ clientes, exemplo }: { clientes: Cliente[]; /** s�
   if (!r) return <section className="mt"><div className="mt-cab"><h3>Memória do Timi</h3></div>{erro ? <><p className="erro">{erro}</p><button type="button" className="mt-bt" onClick={() => setVez((v) => v + 1)}>Tentar de novo</button></> : <p className="dica">Abrindo a memória…</p>}</section>
 
   const treino = placar!.treino, ultima = treino[treino.length - 1]
+  const notaDe = [...treino].reverse().find((t) => t.juntos), duas = notaDe ? daRodada(notaDe) : null
   const baixar = async (qual: 'sabe' | 'gemini') => {
     setGerando(qual); setAviso('')
     try {
       const { pdfMemoria } = await import('./pdfMemoria'), hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Maceio' }), feito = `Feito em ${dataHora(Date.now())}`
       const bytes = await pdfMemoria(qual === 'sabe' ? {
         titulo: 'Memória do Timi: o que ele já sabe', sub: `${onde}. ${feito}.`, vazio: '', grupos: conhece,
-        numeros: [{ v: `${r.sabe}%`, t: r.uso ? 'das perguntas ele respondeu sozinho, em 30 dias' : 'de acerto de primeira na última prova' }, { v: num(quantos(sabe!.perguntas)), t: 'perguntas treinadas' }, { v: num(quantos(sabe!.pedidos)), t: 'jeitos de pedir que ele entende' }, { v: num(quantos(sabe!.funcoes)), t: 'funções do app que ele explica' }],
+        numeros: [{ v: `${r.sabe}%`, t: r.uso ? 'das perguntas ele respondeu sozinho, em 30 dias' : 'de acerto de primeira na última prova' }, ...(duas ? [{ v: `${duas.juntos!.pct}%`, t: 'de acerto na prova, com o Gemini junto' }] : []), { v: num(quantos(sabe!.perguntas)), t: 'perguntas treinadas' }, { v: num(quantos(sabe!.pedidos)), t: 'jeitos de pedir que ele entende' }, { v: num(quantos(sabe!.funcoes)), t: 'funções do app que ele explica' }],
       } : {
         titulo: 'Memória do Timi: o que aprendeu com o Gemini', sub: `${onde}. ${feito}.`, vazio: 'Ele ainda não guardou nenhuma resposta do Gemini.', grupos: aprendidas,
         numeros: [{ v: num(r.aprendeu.length), t: 'respostas guardadas na memória' }, { v: `${r.doGemini}%`, t: 'das perguntas o Gemini respondeu por ele, em 30 dias' }, { v: `${r.jaAprendeu}%`, t: 'do que ele não sabia já responde de memória' }],
@@ -92,6 +93,11 @@ export function MemoriaTimi({ clientes, exemplo }: { clientes: Cliente[]; /** s�
     <section className="mt" aria-label="Memória do Timi">
       <div className="mt-cab"><h3>Memória do Timi</h3>
         {insts.length > 1 && <select value={sel} onChange={(e) => setSel(e.target.value)} aria-label="Cliente"><option value="">Todos os clientes</option>{insts.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</select>}</div>
+      {duas && <div className="mt-notas"><h4>As duas notas da prova de {dataHora(notaDe!.em)}</h4>
+        <div className="mt-par">
+          <p className="mt-num"><strong>Timi sozinho</strong><b>{duas.pct}%</b><span>{duas.certas} de {duas.total} certas de primeira</span></p>
+          <p className="mt-num junto"><strong>Timi com o Gemini</strong><b>{duas.juntos!.pct}%</b><span>{duas.juntos!.certas} de {duas.juntos!.total} certas de primeira. É o que a pessoa recebe</span></p>
+        </div></div>}
       <div className="mt-dois">
         <article className="mt-cartao">
           <h4>O que ele já sabe</h4>
@@ -124,7 +130,8 @@ export function MemoriaTimi({ clientes, exemplo }: { clientes: Cliente[]; /** s�
           : <p className="dica">A contagem começa agora, com as próximas perguntas.</p>}
       </div>
       {treino.length > 1 && <div className="mt-quem"><h4>Evolução nas provas</h4>
-        <ol className="mt-provas" style={{ gridTemplateColumns: `repeat(${Math.min(12, treino.length)}, 1fr)` }}>{treino.slice(-12).map((t) => { const x = daRodada(t); return <li key={t.em}><b>{x.pct}%</b><i><u style={{ height: `${x.pct}%` }} /></i><small>{dataHora(t.em)}</small></li> })}</ol></div>}
+        <ol className="mt-provas" style={{ gridTemplateColumns: `repeat(${Math.min(12, treino.length)}, 1fr)` }}>{treino.slice(-12).map((t) => { const x = daRodada(t); return <li key={t.em}><b>{x.pct}%{x.juntos && <em> e {x.juntos.pct}%</em>}</b><span className="mt-cols"><i><u style={{ height: `${x.pct}%` }} /></i>{x.juntos && <i className="junto"><u style={{ height: `${x.juntos.pct}%` }} /></i>}</span><small>{dataHora(t.em)}</small></li> })}</ol>
+        {duas && <ul className="mt-legenda"><li><i className="ele" /><span>Timi sozinho</span></li><li><i className="lem" /><span>Timi com o Gemini</span></li></ul>}</div>}
       <p className="dica">{!r.uso && `A porcentagem passa a ser a do uso de verdade quando houver ${MINIMO} perguntas. `}Na prova, ele recebe frases que nunca viu. Pergunta de fora do Nosso Time não entra na conta{r.fora > 0 && ` (${num(r.fora)} em 30 dias)`}. Resposta do Gemini sobre a vida de uma pessoa é dada e não fica guardada.</p>
     </section>
   )
