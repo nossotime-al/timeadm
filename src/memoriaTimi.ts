@@ -10,13 +10,13 @@ const URL_SABE = 'https://nossotime.site/timi-sabe.json'
 export type Dia = { sozinho?: number; lembrou?: number; gemini?: number; nao?: number; fora?: number }
 export type Aprendida = { pergunta: string; resposta: string; em: number }
 type Par = [certas: number, total: number]
-export type Rodada = { em: string; criar: Par; agir: Par; perguntar: Par; conversar: Par; ofensa: Par }
+export type Rodada = { em: string; criar: Par; agir: Par; perguntar: Par; conversar: Par; ofensa: Par; /** a mesma prova, com o Gemini respondendo o que ele não sabe (dono 29/12) */ juntos?: Par }
 export type Placar = { clientes: Record<string, { dias: Record<string, Dia>; aprendeu: Aprendida[] }>; treino: Rodada[] }
 export type Item = { p: string; /** a resposta */ r?: string; /** de onde ele busca na hora */ de?: string }
 export type Grupo = { nome: string; itens: Item[] }
 export type Sabe = { perguntas: Grupo[]; pedidos: Grupo[]; funcoes: Grupo[]; acoes: string[] }
 
-export const ASSUNTOS: { k: keyof Omit<Rodada, 'em'>; nome: string }[] = [
+export const ASSUNTOS: { k: keyof Omit<Rodada, 'em' | 'juntos'>; nome: string }[] = [
   { k: 'criar', nome: 'Criar comandos, reuniões e lembretes' }, { k: 'agir', nome: 'Cobrar, mudar prazo, concluir' }, { k: 'perguntar', nome: 'Responder perguntas' },
   { k: 'conversar', nome: 'Manter a conversa' }, { k: 'ofensa', nome: 'Lidar com xingamento e fala sem sentido' },
 ]
@@ -27,7 +27,7 @@ const diaDe = (ms: number) => new Date(ms).toLocaleDateString('sv-SE', { timeZon
 
 export function daRodada(r: Rodada) {
   const [certas, total] = ASSUNTOS.reduce(([a, b], { k }) => [a + r[k][0], b + r[k][1]], [0, 0])
-  return { certas, total, pct: pct(certas, total) }
+  return { certas, total, pct: pct(certas, total), juntos: r.juntos ? { certas: r.juntos[0], total: r.juntos[1], pct: pct(...r.juntos) } : null }
 }
 /** Tudo que a tela e os PDFs mostram, para um cliente ou para todos. */
 export function resumoDoTimi(p: Placar, insts: string[], agora = Date.now(), dias = 30) {
